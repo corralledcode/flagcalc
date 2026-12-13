@@ -88,11 +88,27 @@ END
 
 mtbool HpathsmeetXorF( mtset H, mtset X, mtset F )
 
-FORALL (v1 IN H, FORALL (v2 IN H, v1 != v2, FORALL (p IN Pathss(v1,v2), (p CAP H) == {v1,v2}, st(p CAP X) > 0 OR EXISTS (n IN st(p)-1, {p[n],p[n+1]} ELT F))))
+FORALL (v1 IN H, v2 IN H, v1 < v2, FORALL (p IN Pathss(v1,v2), st(p) > 2 AND (p CAP H) == {v1,v2}, st(p CAP X) > 0 OR EXISTS (n IN st(p)-1, {p[n],p[n+1]} ELT F)))
 
 END
 
 mtcontinuous M_H( mtset H )
+
+NAMING (VminusH AS V SETMINUS H,
+NAMING (EminusH AS Edgess(VminusH),
+    MIN (X IN Ps(VminusH), F IN Ps(EminusH), HpathsmeetXorF( H, X, F ),
+        st(X) +
+        NAMING (Y AS V SETMINUS (H CUPD X),
+        NAMING (C_F AS Componentss(GraphonVEg(Y,F)),
+            SUM (C IN C_F, floor(st(
+
+            delC(X,C)
+
+            )/2)))))))
+
+END
+
+mtcontinuous M_H2( mtset H )
 
 NAMING (VminusH AS V SETMINUS H,
 NAMING (EminusH AS Edgess(VminusH),
@@ -106,6 +122,8 @@ NAMING (EminusH AS Edgess(VminusH),
             )/2))))))))
 
 END
+
+
 
 mtset M_Hset( mtset H )
 

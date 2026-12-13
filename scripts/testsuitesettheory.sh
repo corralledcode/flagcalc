@@ -427,10 +427,14 @@ $PTH/flagcalc -r 10 10 1 -a e="Componentss(Gg(\"abc de fgh ijkl\"))" all -v set 
 
 # Diestel Theorem 3.4.1 (Mader 1978)
 
-# $PTH/flagcalc -r 6 7.5 10 -a isp="storedprocedures.dat" a="MAX (H IN Ps(V), M_H(H))" all -v i=minimal3.cfg
-# $PTH/flagcalc -r 6 7.5 10 -a isp="storedprocedures.dat" s="\
-# FORALL (H IN Ps(V), NAMING (MHH AS M_H(H), NAMING (VminusH AS V SETMINUS H, EXISTS (p IN Setpartition(VminusH), st(p) >= MHH, \
-#  FORALL (s IN p, EXISTS (v1 IN H, EXISTS (v2 IN H, v1 != v2, NAMING (v1v2 AS Pathss(v1,v2), EXISTS (path IN v1v2, path <= (s CUPD {v1,v2}) ))))) ))))" all -v i=minimal3.cfg
+$PTH/flagcalc -r 6 7.5 10 -a isp="storedprocedures.dat" a="MAX (H IN Ps(V), M_H(H))" all -v i=minimal3.cfg
+$PTH/flagcalc -r 6 7.5 10 -a isp="storedprocedures.dat" s="\
+FORALL (H IN Ps(V), NAMING (MHH AS M_H(H), NAMING (VminusH AS V SETMINUS H, EXISTS (p IN Setpartition(VminusH) CUPD {Nulls}, st(p) >= MHH, \
+FORALL (s IN p, EXISTS (v1 IN H, v2 IN H, v1 < v2, NAMING (v1v2 AS Pathss(v1,v2), EXISTS (path IN v1v2, path <= (s CUPD {v1,v2}) )))) ))))" all -v i=minimal3.cfg
+
+$PTH/flagcalc -r 6 p=0.5 10 -a isp="storedprocedures.dat" s="\
+FORALL (H IN Ps(V), NAMING (MHH AS M_H(H), NAMING (VminusH AS V SETMINUS H, EXISTS (p IN Setnpartitions(VminusH,MHH), \
+FORALL (s IN p, EXISTS (v1 IN H, v2 IN H, v1 < v2, NAMING (v1v2 AS Pathss(v1,v2), EXISTS (path IN v1v2, path <= (s CUPD {v1,v2}) )))) ) OR MHH == 0)))" all -v i=minimal3.cfg
 
 $PTH/flagcalc -d platonicsolids.dat -a e="NAMING (C AS Cycless, NAMING (m AS MAX (c IN C, st(c)), SET (c IN C, st(c) == m, c)))" all -v set allsets i=minimal3.cfg setdepth1
 
@@ -534,3 +538,19 @@ $PTH/flagcalc -r 8 p=0.5 100 -a isp=storedprocedures.dat s="kfactor(1) IFF FORAL
 # 3:20
 
 # 3:14 after setitrpluralunion and analogous
+
+# Diestel 9.1.1 (Ramsey 1930)
+$PTH/flagcalc -r 18 p=0.5 1048576 -a s="indnc(4,1) OR Knc(4,1)" -v i=minimal3.cfg allsets
+$PTH/flagcalc -r 32 p=0.5 1048576 -a s="indnc(4,1) OR Knc(4,1)" -v i=minimal3.cfg allsets
+$PTH/flagcalc -r 128 p=0.5 48 -a s="indnc(5,1) OR Knc(5,1)" -v i=minimal3.cfg allsets
+$PTH/flagcalc -r 512 p=0.5 1 -a s="indnc(6,1) OR Knc(6,1)" -v i=minimal3.cfg allsets
+
+$PTH/flagcalc -d testgraph/Paley/Paleygraph17.fcg -a s="indnc(4,1) OR Knc(4,1)" -v i=minimal3.cfg allsets
+
+$PTH/flagcalc -d testgraph/Paley/Paleygraph17.fcg -a a="Lovaszthetam" z="Chit" a="diamm" a="girthm" z="Knt(3)" z="indnt(3)" -v i=minimal3.cfg allsets
+
+$PTH/flagcalc -d testgraph/Paley/Paleygraph13.fcg -f all -i sorted -a a="Lovaszthetam" z="Chit" a="diamm" a="girthm" -v i=minimal3.cfg allsets
+
+$PTH/flagcalc -d testgraph/Paley/Paleygraph17.fcg -a s="Chit >= ceil(17/(MIN (n IN dimm, NOT indnc(n+1,1), n)))" -v i=minimal3.cfg allsets
+
+$PTH/flagcalc -d testgraph/Paley/Paleygraph17.fcg -a s="Chit >= ceil(17/(MIN (n IN dimm, NOT indnc(n+1,1), n)))" -v i=minimal3.cfg allsets

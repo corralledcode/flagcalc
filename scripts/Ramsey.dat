@@ -1,0 +1,11 @@
+mtbool cliqueorindependentset( mtdiscrete n )
+
+Knc(n,1) OR indnc(n,1)
+
+END END
+
+mtbool counterRamsey( mtdiscrete m, mtdiscrete n )
+
+NOT (Knc(m,1) OR indnc(n,1))
+
+END END
