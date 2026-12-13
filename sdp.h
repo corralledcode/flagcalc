@@ -7,9 +7,9 @@
 
 
 #include <iostream>
-    #include <scs/glbopts.h> // Essential structure setup macro configuration
-    #include <scs/scs.h>     // Contains scs_finish declaration
-    #include <scs/util.h>    // Contains memory utilities (scs_malloc, scs_free)
+    // #include <scs/glbopts.h> // Essential structure setup macro configuration
+    #include <scs.h>     // Contains scs_finish declaration
+    // #include <scs/util.h>    // Contains memory utilities (scs_malloc, scs_free)
 #include <cmath>
 #include <vector>
 
@@ -27,30 +27,30 @@ inline void cleanup_scs(ScsData *data, ScsCone *cone, ScsSolution *sol, ScsWork 
     if (data) {
         // Free the sparse matrix A structures if you allocated them via scs_malloc
         if (data->A) {
-            scs_free(data->A->x);
-            scs_free(data->A->i);
-            scs_free(data->A->p);
-            scs_free(data->A);
+            free(data->A->x);
+            free(data->A->i);
+            free(data->A->p);
+            free(data->A);
         }
-        scs_free(data->b);
-        scs_free(data->c);
-        scs_free(data);
+        free(data->b);
+        free(data->c);
+        free(data);
     }
 
     // 3. Free the cone structure arrays
     if (cone) {
-        scs_free(cone->q); // Second-order cone array
-        scs_free(cone->s); // Semidefinite cone array
-        scs_free(cone->p); // Power cone array (if you used it earlier!)
-        scs_free(cone);
+        free(cone->q); // Second-order cone array
+        free(cone->s); // Semidefinite cone array
+        free(cone->p); // Power cone array (if you used it earlier!)
+        free(cone);
     }
 
     // 4. Free the solution vectors populated by scs_solve()
     if (sol) {
-        scs_free(sol->x);
-        scs_free(sol->y);
-        scs_free(sol->s);
-        scs_free(sol);
+        free(sol->x);
+        free(sol->y);
+        free(sol->s);
+        free(sol);
     }
 }
 

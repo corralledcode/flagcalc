@@ -2985,7 +2985,7 @@ public:
     std::vector<std::vector<valms>> literals {{}};
     std::map<std::string,std::pair<double (*)(std::vector<double>&),int>>*fnptrs = &global_fnptrs;
 
-    virtual valms evalbin( params& ps ) {}
+    virtual valms evalbin( params& ps ) {valms v; return v;}
     virtual valms evalpslit( const int idx, namedparams& context, neighborstype* subgraph, params& ps );
     virtual valms evalvariable( variablestruct& v, const namedparams& context, const std::vector<int>& vidxin );
     virtual valms evalvariablederef( variablestruct& v, const namedparams& context, const std::vector<int>& vidxin );

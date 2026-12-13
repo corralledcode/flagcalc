@@ -8,8 +8,8 @@
 #include <ostream>
 #include <vector>
 
-#define KNMAXCLIQUESIZE 15
-#define INDNMAXINDSIZE 15
+#define KNMAXCLIQUESIZE 30
+#define INDNMAXINDSIZE 30
 #define GRAPH_PRECOMPUTECYCLESCNT 15
 
 

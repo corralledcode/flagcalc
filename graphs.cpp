@@ -1918,8 +1918,9 @@ void enumsizedsubsets(int sizestart, int sizeend, int* seq, int start, int stop,
     }
     newseq[sizestart] = start;
     enumsizedsubsets(sizestart+1,sizeend,newseq,start+1,stop,res);
-    enumsizedsubsets(sizestart,sizeend,seq,start+1,stop,res);
     delete newseq;
+    enumsizedsubsets(sizestart,sizeend,seq,start+1,stop,res);
+
 }
 
 
