@@ -401,10 +401,10 @@ $PTH/flagcalc -r 8 14 10000 -a s="dimm>1" s2="kappat <= lambdat && lambdat <= de
 
 # Diestel Theorem 1.4.3 (p. 13) (Mader 1972)
 
-$PTH/flagcalc -r 12 50 1000 -a s="FORALL (k IN dimm, k > 0 AND dm >= 4*k, EXISTS (U IN Ps(V), kconnc(SubgraphonUg(U),k+1) AND dm(SubgraphonUg(U))/2 > dm/2 - k))" all -v i=minimal3.cfg
-$PTH/flagcalc -r 12 50 1000 -a s="FORALL (k IN dimm, k > 0 AND dm >= 4*k, EXISTS (U IN Ps(V), NAMING (SU AS SubgraphonUg(U), kconnc(SU,k+1) AND dm(SU)/2 > dm/2 - k)))" all -v i=minimal3.cfg
+$PTH/flagcalc -r 12 50 1000 -a s="FORALL (k IN dimm, k > 0 AND dm >= 4*k, EXISTS (U IN Ps(V), st(U) >= k+2, kconnc(SubgraphonUg(U),k+1) AND dm(SubgraphonUg(U))/2 > dm/2 - k))" all -v i=minimal3.cfg
+$PTH/flagcalc -r 12 50 1000 -a s="FORALL (k IN dimm, k > 0 AND dm >= 4*k, EXISTS (U IN Ps(V), st(U) >= k+2, NAMING (SU AS SubgraphonUg(U), kconnc(SU,k+1) AND dm(SU)/2 > dm/2 - k)))" all -v i=minimal3.cfg
 
-$PTH/flagcalc -r 12 p=0.4 1000 -a s="FORALL (k IN dimm, k > 0 AND dm >= 4*k, EXISTS (U IN Ps(V), NAMING (SU AS SubgraphonUg(U), kconnc(SU,k+1) AND dm(SU)/2 > dm/2 - k)))" all -v i=minimal3.cfg
+$PTH/flagcalc -r 12 p=0.4 1000 -a s="FORALL (k IN dimm, k > 0 AND dm >= 4*k, EXISTS (U IN Ps(V), st(U) >= k+2, NAMING (SU AS SubgraphonUg(U), kconnc(SU,k+1) AND dm(SU)/2 > dm/2 - k)))" all -v i=minimal3.cfg
 
 # SLOW (by being specific about max k-connectedness rather than just a threshold: uncomment for a run-time magnitudes slower than the above
 # $PTH/flagcalc -r 12 p=0.4 100 -a s="FORALL (k IN NN(dimm), k > 0, dm >= 4*k IMPLIES EXISTS (S IN Ps(V), NAMING (H AS SubgraphonUg(S), kappat(H) > k AND  edgecm(H)/dimm(H) > edgecm/dimm - k))) "  all -v i=minimal3.cfg allsets
