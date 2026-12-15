@@ -2342,6 +2342,7 @@ public:
         int numofitemstotake = 2;
         bool sortedbool = false;
         bool sortedverify = false;
+        bool passed = false;
 
         if (args.size() > 1) {
             if (args[1] == CMDLINE_ALL) {
@@ -2361,9 +2362,18 @@ public:
                         takeallgraphitems = true;
                         computeautomorphisms = false;
                     } else {
-                        takeallgraphitems = false;
-                        numofitemstotake = 2;   // to do: code the regex of say "c=3" to mean go back three graphs on the workspace
-                        // also code a list of indices in reverse chrono order
+                        if (args[1] == CMDLINE_PASSED)
+                        {
+                            passed = true;
+                            sortedbool = true;
+                            takeallgraphitems = true;
+                            computeautomorphisms = true;
+                        } else
+                        {
+                            takeallgraphitems = false;
+                            numofitemstotake = 2;   // to do: code the regex of say "c=3" to mean go back three graphs on the workspace
+                            // also code a list of indices in reverse chrono order
+                        }
                     }
                 }
             }
@@ -2374,8 +2384,19 @@ public:
             while (idx > 0 && (takeallgraphitems || numofitemstotake > 0)) {
                 idx--;
                 if (_ws->items[idx]->classname == "GRAPH")  {
-                    items.push_back(idx);
-                    --numofitemstotake;
+                    if (passed)
+                    {
+                        auto gi = (graphitem*)(_ws->items[idx]);
+                        if (gi->boolitems.size()>0 && gi->boolitems[gi->boolitems.size()-1]->value)
+                        {
+                            items.push_back(idx);
+                            --numofitemstotake;
+                        }
+                    } else
+                    {
+                        items.push_back(idx);
+                        --numofitemstotake;
+                    }
 
                 } else {
                     //std::cout << idx << ": " << _ws->items[idx]->classname << "\n";
@@ -2384,7 +2405,15 @@ public:
         } else {
             for (int n = 0; n < _ws->items.size(); ++n) {
                 if (_ws->items[n]->classname == "GRAPH") {
-                    items.push_back(n);
+                    if (passed)
+                    {
+                        auto gi = (graphitem*)(_ws->items[n]);
+                        if (gi->boolitems.size()>0 && gi->boolitems[gi->boolitems.size()-1]->value)
+                        {
+                            items.push_back(n);
+                        }
+                    } else
+                        items.push_back(n);
                 }
             }
         }
@@ -2395,13 +2424,12 @@ public:
             }
 
         std::vector<neighbors*> nslist {};
-        nslist.resize(items.size());
         // code this to run takefingerprint only once if graph 1 = graph 2
 
         for (int i = 0; i < items.size(); ++i)
         {
             auto gi = (graphitem*)(_ws->items[items[i]]);
-            nslist[i] = gi->ns;
+            nslist.push_back(gi->ns);
         }
         if (computeautomorphisms || (items.size() == 1)) {
 
@@ -2794,7 +2822,7 @@ public:
         tysfactory.push_back(embedsinducedt);
         tysfactory.push_back(embedst);
         tysfactory.push_back(randomt);
-        tysfactory.push_back(randomt);
+        tysfactory.push_back(roundt);
 
         // ...
 

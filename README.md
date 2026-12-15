@@ -1,8 +1,9 @@
+
+This document is outdated by two-and-a-half-years. It contains much that is useful, but the user is encouraged to use the "documentation" folder on GitHub's home page for flagcalc, where "flagcalcinstallation.pdf" and many other PDFs are found.
+
 FlagCalc is intended to assist the theoretical mathematician at all levels of profession and expertise, including those in secondary school settings and those doing the most cutting edge research.
 
 It arose from a simple curiosity around asymptotic extremal graph theory, namely to decipher the first pages of research and books on graph theory. Initially, that meant curiosity explored around computing isomorphisms between any two similarly-dimensioned graphs, which led to automorphism counts and a “fingerprinting” of any graph, done automatically, and leading to one suggestion of how one can order a set of graphs linearly. The early goal was simply a database of graphs unique up to isomorphism.
-
-Along the way the tool became a veritable workhorse in applied Human-Computer Interface: how to use both the inheritance and class methods of C++ best design practices, with bit-level machine code-almost algorithms. Indeed, it is a point of fascination to the tool’s author, how fast it in fact can be on a multi-threaded CPU. But along with that is the interest in making the tool livable, usable, “smart”, surprising in its clever connections that it helps us to make, etc.
 
 Therefore, to get down to it: the tool uses a long command-line interface to make requests, to put things on the “workspace” stack (mostly graphs, but also results from computations, etc.), to produce graphs either with an abstracted choice from amongst your favorite “random graph algorithms”, or by reading in from a file human-made (using a friendly set of conventions for inputting graphs) or say a Python-created text file that may for instance be enumerating all graphs on a certain dimension.
 
