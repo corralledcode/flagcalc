@@ -2964,6 +2964,7 @@ public:
         auto (Ig) = graphfactory<Igmeas>;
         auto (Cg) = graphfactory<Cgmeas>;
         auto (SPartiteg) = graphfactory<pPartitegmeas>;
+        auto (Contractiong) = graphfactory<Contractiongmeas>;
 
         gmsfactory.push_back(GraphonVEg);
         gmsfactory.push_back(SubgraphonUg);
@@ -2975,6 +2976,7 @@ public:
         gmsfactory.push_back(Ig);
         gmsfactory.push_back(Cg);
         gmsfactory.push_back(SPartiteg);
+        gmsfactory.push_back(Contractiong);
 
         for (int n = 0; n < gmsfactory.size(); ++n) {
             gms.push_back((*gmsfactory[n])(&rec));

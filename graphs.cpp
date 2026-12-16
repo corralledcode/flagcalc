@@ -4279,7 +4279,7 @@ int connectedsubsetcount(graphtype *g, neighborstype *ns, bool* vertices, const 
 
 bool kconnectedfn( graphtype* g, neighborstype* ns, const int k ) {
 // Diestel p. 12
-    bool res = true;
+    bool res = g->dim > k;
     for (int i = 0; res && i < k; ++i) {
         int cnt = 0;
         auto test = new kconnectedtest(g,ns,i);

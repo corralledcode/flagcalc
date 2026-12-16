@@ -584,10 +584,7 @@ public:
                 if (this->meas[n] != 0)
                 {
                     os << this->gnames[n] << ":\n";
-                    osadjacencymatrix(os,this->glist[n]);
-                    osedges(os,this->glist[n]);  // duplicates osneighbors
-                    osneighbors(os,this->nslist[n]);
-                    os << "\n";
+                    osamedgesneighbors(os,this->glist[n],this->nslist[n]);
                 }
             }
 
@@ -1315,8 +1312,9 @@ public:
         workitems::ositem(os,verbositylevel);
         for (int n = 0; n < this->res.size(); ++n)
         {
-            osadjacencymatrix(os, this->res[n]->g);
-            os << "\n";
+            osamedgesneighbors(os,this->res[n]->g,this->res[n]);
+            // osadjacencymatrix(os, this->res[n]->g);
+            // os << "\n";
         }
         return true;
     }

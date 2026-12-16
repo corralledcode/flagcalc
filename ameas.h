@@ -4086,121 +4086,6 @@ public:
     Closuregmeas( mrecords* recin ) : gmeas(recin,"Closureg", "closure of the graph") {}
 };
 
-class Edgesset : public set {
-public:
-    setitr* takemeas(neighborstype* ns, const params& ps ) override {
-        int dim = ns->g->dim;
-        auto gtemp = new graphtype(dim);
-        copygraph(ns->g,gtemp);
-        auto itr = ps[0].seti->getitrpos(false);
-        bool* negvertices = new bool[dim];
-        // memset(negvertices,true,sizeof(bool)*dim);
-        for (int i = 0; i < dim; ++i)
-            negvertices[i] = true;
-        while (!itr->ended()) {
-            auto v = itr->getnext().v.iv;
-            negvertices[v] = false;
-        }
-        for (auto i = 0; i < dim; ++i) {
-            if (negvertices[i]) {
-                for (auto j = 0; j < dim; ++j) {
-                    gtemp->adjacencymatrix[i*dim+j] = false;
-                    gtemp->adjacencymatrix[j*dim+i] = false;
-                }
-            }
-        }
-        delete itr;
-        auto out = new setitrint2dsymmetric( gtemp->dim, gtemp->adjacencymatrix );
-        // auto out = new setitredges(gtemp);
-        return out;
-    }
-    setitr* takemeas(const int idx, const params& ps ) override {
-        auto ns = (*rec->nsptrs)[idx];
-        return takemeas(ns,ps);
-    }
-
-    Edgesset( mrecords* recin ) : set(recin, "Edgess", "Edges associated with the given set of vertices") {
-        valms v;
-        v.t = mtset;
-        nps.push_back(std::pair{"U",v});
-        bindnamedparams();
-    }
-};
-
-
-class GraphonVEgmeas : public gmeas
-{
-public:
-    neighborstype* takemeas(const int idx, const params& ps ) override
-    {
-        auto Upos = ps[0].seti->getitrpos(false);
-        auto Fpos = ps[1].seti->getitrpos(false);
-        int dim = Upos->getsize();
-        auto gout = new graphtype(dim);
-        int i = 0;
-        gout->vertexlabels.resize(dim);
-        auto vlabel = new std::string;
-        while (!Upos->ended())
-        {
-            mtconverttostring(Upos->getnext(),vlabel);
-            gout->vertexlabels[i++] = *vlabel;
-        }
-        memset(gout->adjacencymatrix,false,dim*dim*sizeof(bool));
-        delete vlabel;
-        vertextype v1, v2;
-        std::string* vout1 = new std::string;
-        std::string* vout2 = new std::string;
-        while (!Fpos->ended())
-        {
-            auto pairitr = Fpos->getnext().seti->getitrpos(false);
-            if (pairitr->getsize() != 2)
-                std::cout << "Error non edge in set passed to GraphonVEg: set size is " << pairitr->getsize() << ", not 2\n";
-            else
-            {
-                auto v1label = pairitr->getnext();
-                auto v2label = pairitr->getnext();
-                v1 = -1;
-                v2 = -1;
-                mtconverttostring(v1label,vout1);
-                mtconverttostring(v2label,vout2);
-                for (int i = 0; i < dim; ++i)
-                {
-                    if (gout->vertexlabels[i] == *vout1)
-                    {
-                        v1 = i;
-                    } else
-                        if (gout->vertexlabels[i] == *vout2)
-                        {
-                            v2 = i;
-                        }
-                }
-                if (0 <= v1 && v1 < dim && 0 <= v2 && v2 < dim)
-                {
-                    gout->adjacencymatrix[v1*dim + v2] = true;
-                    gout->adjacencymatrix[v2*dim + v1] = true;
-                }
-            }
-            delete pairitr;
-        }
-        delete vout1;
-        delete vout2;
-        delete Upos;
-        delete Fpos;
-        neighborstype* out = new neighborstype(gout);
-        return out;
-    }
-    GraphonVEgmeas( mrecords* recin ) : gmeas(recin,"GraphonVEg", "graph on given vertices and edges")
-    {
-        valms v1;
-        valms v2;
-        v1.t = mtset;
-        v2.t = mtset;
-        nps.push_back(std::pair{"U",v1});
-        nps.push_back(std::pair{"F",v2});
-        bindnamedparams();
-    }
-};
-
 inline neighborstype* pathsubgraphaddedges( graphtype* gout, std::vector<vertextype> vv) {
     auto dim = gout->dim;
     memset(gout->adjacencymatrix,false,dim*dim*sizeof(bool));
@@ -4325,6 +4210,211 @@ inline void subgraphedges( const graphtype& g, const std::vector<vertextype>& vm
     }
 
 }
+
+
+class Contractiongmeas : public gmeas
+{
+public:
+    neighborstype* takemeas(neighborstype* ns, const params& ps ) override {
+        auto gin = ns->g;
+        auto U = ps[0].seti->getitrpos(false);
+        std::vector<valms> vv {};
+        for (int i = 0; i < gin->dim; ++i)
+        {
+            valms v;
+            v.t = mtdiscrete;
+            v.v.iv = i;
+            vv.push_back(v);
+        }
+        valms vbase;
+        bool found = false;
+        while (!U->ended())
+        {
+            auto v = U->getnext();
+            if (!found)
+            {
+                vbase = v;
+                found = true;
+            }
+            if (v.t == mtstring)
+            {
+                for (auto n =0; n < gin->vertexlabels.size(); ++n)
+                    if (gin->vertexlabels[n] == *v.v.rv)
+                        vv[n].v.iv = -1; // marked for deletion
+
+            } else
+                vv[v.v.iv].v.iv = -1; // marked for deletion
+        }
+        delete U;
+        if (!found)
+            return ns;
+        std::vector<vertextype> vv2 {};
+        for (int i = vv.size()-1; i >= 0; --i)
+            if (vv[i].v.iv == -1)
+            {
+                vv2.push_back(i);
+                vv.erase(vv.begin() + i);
+            }
+
+        std::vector<vertextype> vout;
+        vv.push_back(vbase);
+        int dim = vv.size();
+        auto gout = new graphtype(dim);
+        inducedsubgraphvertices(*gin,vv,vout,gout);
+        inducedsubgraphedges(*gin,vout, gout);
+        if (gin->vertexlabels.size() == gin->dim)
+        {
+            gout->vertexlabels.resize(dim);
+            std::string conglomerate {};
+            for (auto v : vv2)
+                conglomerate = gin->vertexlabels[v] + conglomerate;
+            gout->vertexlabels[dim - 1] = conglomerate;
+        }
+
+        vv.pop_back();
+        for (auto u : vv2) {
+            for (int i = 0; i < vv.size(); ++i)
+                if (gin->adjacencymatrix[u*gin->dim + vv[i].v.iv])
+                {
+                    gout->adjacencymatrix[dim*(dim - 1) + i] = true;
+                    gout->adjacencymatrix[dim*i + (dim - 1)] = true;
+                }
+        }
+
+        auto nsout = new neighborstype(gout);
+        return nsout;
+    }
+
+    neighborstype* takemeas(const int idx, const params& ps ) override {
+        auto ns = (*rec->nsptrs)[idx];
+        return takemeas(ns,ps);
+    }
+
+    Contractiongmeas( mrecords* recin ) : gmeas(recin,"Contractiong", "Contraction of the graph by given set of sets of vertices")
+    {
+        valms v;
+        v.t = mtset;
+        nps.push_back(std::pair{"U",v});
+        bindnamedparams();
+    }
+};
+
+
+class Edgesset : public set {
+public:
+    setitr* takemeas(neighborstype* ns, const params& ps ) override {
+        int dim = ns->g->dim;
+        auto gtemp = new graphtype(dim);
+        copygraph(ns->g,gtemp);
+        auto itr = ps[0].seti->getitrpos(false);
+        bool* negvertices = new bool[dim];
+        // memset(negvertices,true,sizeof(bool)*dim);
+        for (int i = 0; i < dim; ++i)
+            negvertices[i] = true;
+        while (!itr->ended()) {
+            auto v = itr->getnext().v.iv;
+            negvertices[v] = false;
+        }
+        for (auto i = 0; i < dim; ++i) {
+            if (negvertices[i]) {
+                for (auto j = 0; j < dim; ++j) {
+                    gtemp->adjacencymatrix[i*dim+j] = false;
+                    gtemp->adjacencymatrix[j*dim+i] = false;
+                }
+            }
+        }
+        delete itr;
+        auto out = new setitrint2dsymmetric( gtemp->dim, gtemp->adjacencymatrix );
+        // auto out = new setitredges(gtemp);
+        return out;
+    }
+    setitr* takemeas(const int idx, const params& ps ) override {
+        auto ns = (*rec->nsptrs)[idx];
+        return takemeas(ns,ps);
+    }
+
+    Edgesset( mrecords* recin ) : set(recin, "Edgess", "Edges associated with the given set of vertices") {
+        valms v;
+        v.t = mtset;
+        nps.push_back(std::pair{"U",v});
+        bindnamedparams();
+    }
+};
+
+
+class GraphonVEgmeas : public gmeas
+{
+public:
+    neighborstype* takemeas(const int idx, const params& ps ) override
+    {
+        auto Upos = ps[0].seti->getitrpos(false);
+        auto Fpos = ps[1].seti->getitrpos(false);
+        int dim = Upos->getsize();
+        auto gout = new graphtype(dim);
+        int i = 0;
+        gout->vertexlabels.resize(dim);
+        auto vlabel = new std::string;
+        while (!Upos->ended())
+        {
+            mtconverttostring(Upos->getnext(),vlabel);
+            gout->vertexlabels[i++] = *vlabel;
+        }
+        memset(gout->adjacencymatrix,false,dim*dim*sizeof(bool));
+        delete vlabel;
+        vertextype v1, v2;
+        std::string* vout1 = new std::string;
+        std::string* vout2 = new std::string;
+        while (!Fpos->ended())
+        {
+            auto pairitr = Fpos->getnext().seti->getitrpos(false);
+            if (pairitr->getsize() != 2)
+                std::cout << "Error non edge in set passed to GraphonVEg: set size is " << pairitr->getsize() << ", not 2\n";
+            else
+            {
+                auto v1label = pairitr->getnext();
+                auto v2label = pairitr->getnext();
+                v1 = -1;
+                v2 = -1;
+                mtconverttostring(v1label,vout1);
+                mtconverttostring(v2label,vout2);
+                for (int i = 0; i < dim; ++i)
+                {
+                    if (gout->vertexlabels[i] == *vout1)
+                    {
+                        v1 = i;
+                    } else
+                        if (gout->vertexlabels[i] == *vout2)
+                        {
+                            v2 = i;
+                        }
+                }
+                if (0 <= v1 && v1 < dim && 0 <= v2 && v2 < dim)
+                {
+                    gout->adjacencymatrix[v1*dim + v2] = true;
+                    gout->adjacencymatrix[v2*dim + v1] = true;
+                }
+            }
+            delete pairitr;
+        }
+        delete vout1;
+        delete vout2;
+        delete Upos;
+        delete Fpos;
+        neighborstype* out = new neighborstype(gout);
+        return out;
+    }
+    GraphonVEgmeas( mrecords* recin ) : gmeas(recin,"GraphonVEg", "graph on given vertices and edges")
+    {
+        valms v1;
+        valms v2;
+        v1.t = mtset;
+        v2.t = mtset;
+        nps.push_back(std::pair{"U",v1});
+        nps.push_back(std::pair{"F",v2});
+        bindnamedparams();
+    }
+};
+
 
 
 class SubgraphonUgmeas : public gmeas
