@@ -11,6 +11,7 @@
 // #include "config.h"
 #include <cstring>
 #include <functional>
+#include <numeric>
 #include <stdexcept>
 
 // #include "workspace.h"
@@ -32,6 +33,9 @@ namespace py = pybind11;
 #include "graphio.h"
 #include "math.h"
 #include "graphs.h"
+#include "pameas.h"
+
+class workspace;
 
 class binclass {
 public:
@@ -52,58 +56,8 @@ class records;
 template<typename T>
 class precords;
 
-class mrecords; // multiple types of precords
 
-class crit;
-class meas;
-class tally;
-class set;
-class strmeas;
-class gmeas;
-class uncastmeas;
 
-template<typename T>
-class ameas
-{
-protected:
-    mrecords* rec {};
-public:
-    const std::string shortname {};
-    const std::string name {};
-
-    virtual T takemeas(neighborstype* ns)
-    {
-        std::cout << "Error: abstract virtual ancestor method invoked (i)\n";
-        T res;
-        return res;
-    }
-    virtual T takemeas(const int idx)
-    {
-        std::cout << "Error: abstract virtual ancestor method invoked (ii)\n";
-        T res;
-        return res;
-    }
-    ameas( mrecords* recin , const std::string shortnamein, const std::string namein)
-        : rec{recin}, shortname{shortnamein}, name{namein} {};
-
-};
-
-union amptrs {
-    crit* cs;
-    meas* ms;
-    tally* ts;
-    set* ss;
-    set* os; // ordered set aka tuple
-    strmeas* rs;
-    gmeas* gs;
-    uncastmeas* uc;
-};
-
-struct ams
-{
-    measuretype t;
-    amptrs a;
-};
 
 
 struct itn
@@ -120,20 +74,7 @@ inline bool operator==(const ams& a1, const ams& a2)
 {
     if (a1.t != a2.t)
         return false;
-
-    switch (a1.t) {
-        case measuretype::mtcontinuous:
-            return a1.a.ms == a2.a.ms;
-        case measuretype::mtdiscrete:
-            return a1.a.ts == a2.a.ts;
-        case measuretype::mtbool:
-            return a1.a.cs == a2.a.cs;
-        case measuretype::mtset:
-            return false;
-            // return a1.a.ss == a2.a.ss;
-        case measuretype::mtstring:
-            return a1.a.rs == a2.a.rs;
-    }
+    return a1.a == a2.a;
 }
 
 
@@ -148,145 +89,6 @@ struct iters
 
 
 
-template<typename T>
-class pameas : public ameas<T>
-{
-public:
-    namedparams nps {};
-    int npssz = 0;
-    std::vector<int> npreferences {};
-
-    void listmeasure( std::ostream* _os ) {
-        *_os << "\t\t\"" << this->shortname << "\": " << this->name;
-        if (nps.size() > 0)
-            *_os << ": takes ";
-        bool first = true;
-        for (auto ps : nps) {
-            if (!first)
-                *_os << ", ";
-            first = false;
-            *_os << "\"" << ps.first << "\" (" << measuretypenames[ps.second.t] << ")";
-        }
-        *_os << "\n";
-    }
-
-    void bindnamedparams()
-    {
-        npreferences.resize(this->nps.size());
-        int i = 0;
-        for (auto np : nps)
-        {
-            npreferences[i] = i;
-            ++i;
-        }
-        npssz = nps.size();
-    }
-    virtual std::string getname()
-    {
-        return this->name;
-    }
-    T takemeas(const int idx) override
-    {
-        namedparams npstemp {};
-        params pstemp {};
-        return this->takemeas(idx, npstemp, pstemp);
-    }
-    T takemeas(neighborstype* ns) override
-    {
-        namedparams npstemp {};
-        params pstemp {};
-        return this->takemeas(ns, npstemp, pstemp);
-    }
-    virtual T takemeas( const int idx, const params& ps ) {
-        if (nps.empty())
-            return takemeas(idx);
-        namedparams npstemp {};
-        return takemeas(idx,npstemp,ps);
-    }
-    virtual T takemeas( neighborstype* ns, const params& ps ) {
-        if (nps.empty())
-            return takemeas(ns);
-        namedparams npstemp {};
-        return takemeas(ns,npstemp,ps);
-    }
-    virtual T takemeas( neighborstype* ns, namedparams& context, const params& ps )
-    {
-        return takemeas(ns,ps);
-    }
-    virtual T takemeas( const int idx, namedparams& context, const params& ps )
-    {
-        return takemeas(idx,ps);
-    }
-    virtual T takemeas( neighborstype* ns, namedparams& context ) {
-        std::cout << "Error abstract ancestor class takemeas called, name is " << this->shortname << ": " << this->name << " (i)\n";
-        return {};
-    }
-    virtual T takemeas( const int idx, namedparams& context ) {
-        std::cout << "Error abstract ancestor class takemeas called, name is " << this->shortname << ": " << this->name << " (ii)\n";
-        return {};
-    }
-
-    pameas( mrecords* recin , std::string shortnamein, std::string namein)
-        : ameas<T>(recin, shortnamein,namein)
-    {}
-};
-
-class meas : public pameas<double>
-{
-public:
-    meas( mrecords* recin , const std::string shortnamein, const std::string name)
-        : pameas<double>(recin,  shortnamein, name) {}
-};
-
-class crit : public pameas<bool>
-{
-public:
-    bool negated = false;
-
-    std::string getname() override
-    {
-        return (negated ? "NOT " : "") + name;
-    }
-    crit( mrecords* recin , const std::string shortnamein, const std::string name)
-        : pameas<bool>(recin,  shortnamein, name) {}
-};
-
-class tally : public pameas<int>
-{
-public:
-    tally( mrecords* recin , const std::string shortnamein, const std::string name)
-        : pameas<int>(recin,  shortnamein, name) {}
-};
-
-class set : public pameas<setitr*>
-{
-public:
-    set( mrecords* recin , const std::string shortnamein, const std::string namein)
-        : pameas<setitr*>( recin, shortnamein, namein ) {}
-    set() : pameas<setitr*>( nullptr, "_abst", "_abstract (error)" ) {};
-};
-
-class strmeas : public pameas<std::string*>
-{
-public:
-    strmeas( mrecords* recin , const std::string shortnamein, const std::string namein)
-        : pameas<std::string*>( recin, shortnamein, namein ) {}
-    strmeas() : pameas<std::string*>( nullptr, "_abst", "_abstract (error)" ) {};
-};
-
-class gmeas : public pameas<neighborstype*>
-{
-public:
-    gmeas( mrecords* recin , const std::string shortnamein, const std::string name)
-        : pameas<neighborstype*>(recin,  shortnamein, name) {}
-};
-
-class uncastmeas : public pameas<valms> {
-    public:
-    uncastmeas( mrecords* recin , const std::string shortnamein, const std::string name)
-        : pameas<valms>(recin,  shortnamein, name) {}
-    uncastmeas() : pameas<valms>(nullptr, "_abst", "_abstract (error)" ) {};
-};
 
 template<typename T>
 class records
@@ -295,7 +97,7 @@ public:
     int sz = 0;
     std::vector<T*> res {};
     std::vector<bool*> computed{};
-    std::vector<ameas<T>*>* msv {};
+    std::vector<TypedAbstractMeas<T>*>* msv {};
     unsigned thread_count = std::thread::hardware_concurrency();
 
     virtual int findliteral( const std::string& sin )
@@ -307,7 +109,7 @@ public:
         // exit(-1);
         return -1;
     }
-    virtual int findms( const ameas<T>* msin)
+    virtual int findms( const TypedAbstractMeas<T>* msin)
     {
         for (auto i = 0; i < msv->size(); ++i)
             if ((*msv)[i] == msin)
@@ -346,7 +148,7 @@ public:
         return res[iidx][idx];
     }
 
-    records() : msv{new std::vector<ameas<T>*>} {
+    records() : msv{new std::vector<TypedAbstractMeas<T>*>} {
         msv->clear();
     }
 
@@ -388,7 +190,7 @@ public:
     // std::vector<std::map<params,int>> plookup {};
     // std::vector<std::map<int,T*>> pres {};
     // std::vector<std::map<int,bool*>> pcomputed {};
-    std::vector<pameas<T>*>* pmsv {};
+    std::vector<TypedAbstractMeas<T>*>* pmsv {};
 
     int findliteral( const std::string& sin ) override
     {
@@ -401,7 +203,7 @@ public:
         }
         return 0;
     }
-    virtual int findms( const pameas<T>* pamin)
+    virtual int findms( const TypedAbstractMeas<T>* pamin)
     {
         for (auto i = 0; i < pmsv->size(); ++i)
             if ((*pmsv)[i] == pamin)
@@ -519,7 +321,7 @@ public:
         }
     }
 
-    precords() : records<T>(), pmsv{new std::vector<pameas<T>*>} {}
+    precords() : records<T>(), pmsv{new std::vector<TypedAbstractMeas<T>*>} {}
 
     virtual void cleanup() {
         if (allocated) {
@@ -576,27 +378,6 @@ public:
 
 };
 
-template<typename T>
-class thrrecords : public precords<T>
-{
-public:
-
-    virtual void threadfetch( const int startidx, const int stopidx, const int iidx, const params& ps )
-    {
-        for (int i = startidx; i < stopidx; ++i)
-        {
-            this->fetch( i, iidx, ps);
-        }
-    }
-
-    virtual void threadfetchpartial( const int startidx, const int stopidx, const int iidx, const params& ps,
-        std::vector<bool>* todo)
-    {
-        for (int i = startidx; i < stopidx; ++i)
-            if ((*todo)[i])
-                this->fetch( i, iidx, ps);
-    }
-};
 
 
 class evalmformula : public evalformula
@@ -638,6 +419,65 @@ public:
     ~evalmformula() {}
 };
 
+
+/*
+inline mrecords* duperec( const mrecords* recin )
+{
+    auto res = new mrecords();
+    res->sz = recin->sz;
+    res->msz = recin->msz;
+    res->thread_count = recin->thread_count;
+    res->gptrs = recin->gptrs;
+    res->nsptrs = recin->nsptrs;
+    res->boolrecs = recin->boolrecs;
+    res->intrecs = recin->intrecs;
+    res->doublerecs = recin->doublerecs;
+    res->setrecs.res = {};
+    for (auto s : recin->setrecs.res)
+    {
+        auto news = new setitr();
+        news->totality = (*s)->totality;
+        res->setrecs.res.push_back(&news);
+    }
+    res->tuplerecs.res = {};
+    for (auto p : recin->tuplerecs.res)
+    {
+        auto newp = new setitr();
+        newp->totality = (*p)->totality;
+        res->tuplerecs.res.push_back(&newp);
+    }
+    res->stringrecs = recin->stringrecs;
+    res->graphrecs = recin->graphrecs;
+    res->uncastrecs = recin->uncastrecs;
+    res->m = recin->m;
+    res->efv = recin->efv;
+    res->literals = recin->literals;
+
+} */
+
+template<typename T>
+class thrrecords : public precords<T>
+{
+public:
+
+    virtual void threadfetch( const int startidx, const int stopidx, const int iidx, const params& ps )
+    {
+        for (int i = startidx; i < stopidx; ++i)
+        {
+            this->fetch( i, iidx, ps);
+        }
+    }
+
+    virtual void threadfetchpartial( const int startidx, const int stopidx, const int iidx, const params& ps,
+        std::vector<bool>* todo)
+    {
+        for (int i = startidx; i < stopidx; ++i)
+            if ((*todo)[i])
+                this->fetch( i, iidx, ps);
+    }
+};
+
+
 class mrecords
 {
 public:
@@ -647,6 +487,7 @@ public:
     workspace* _ws;
     std::vector<graphtype*>* gptrs;
     std::vector<neighborstype*>* nsptrs;
+
     thrrecords<bool> boolrecs;
     thrrecords<int> intrecs;
     thrrecords<double> doublerecs;
@@ -756,31 +597,32 @@ public:
     {
         ams res;
         res.t = m[i].first;
+
         switch (res.t)
         {
         case measuretype::mtbool:
-            res.a.cs = (crit*)(*boolrecs.pmsv)[m[i].second];
+            res.a = (crit*)(*boolrecs.pmsv)[m[i].second];
             return res;
         case measuretype::mtcontinuous:
-            res.a.ms = (meas*)(*doublerecs.pmsv)[m[i].second];
+            res.a = (meas*)(*doublerecs.pmsv)[m[i].second];
             return res;
         case measuretype::mtdiscrete:
-            res.a.ts = (tally*)(*intrecs.pmsv)[m[i].second];
+            res.a = (tally*)(*intrecs.pmsv)[m[i].second];
             return res;
         case measuretype::mtset:
-            res.a.ss = (set*)(*setrecs.pmsv)[m[i].second];
+            res.a = (set*)(*setrecs.pmsv)[m[i].second];
             return res;
         case measuretype::mttuple:
-            res.a.os = (set*)(*tuplerecs.pmsv)[m[i].second];
+            res.a = (set*)(*tuplerecs.pmsv)[m[i].second];
             return res;
         case measuretype::mtstring:
-            res.a.rs = (strmeas*)(*stringrecs.pmsv)[m[i].second];
+            res.a = (strmeas*)(*stringrecs.pmsv)[m[i].second];
             return res;
         case measuretype::mtgraph:
-            res.a.gs = (gmeas*)(*graphrecs.pmsv)[m[i].second];
+            res.a = (gmeas*)(*graphrecs.pmsv)[m[i].second];
             return res;
         case measuretype::mtuncast:
-            res.a.uc = (uncastmeas*)(*uncastrecs.pmsv)[m[i].second];
+            res.a = (uncastmeas*)(*uncastrecs.pmsv)[m[i].second];
             return res;
         }
     }
@@ -848,40 +690,8 @@ public:
     }
 };
 
-/*
-inline mrecords* duperec( const mrecords* recin )
-{
-    auto res = new mrecords();
-    res->sz = recin->sz;
-    res->msz = recin->msz;
-    res->thread_count = recin->thread_count;
-    res->gptrs = recin->gptrs;
-    res->nsptrs = recin->nsptrs;
-    res->boolrecs = recin->boolrecs;
-    res->intrecs = recin->intrecs;
-    res->doublerecs = recin->doublerecs;
-    res->setrecs.res = {};
-    for (auto s : recin->setrecs.res)
-    {
-        auto news = new setitr();
-        news->totality = (*s)->totality;
-        res->setrecs.res.push_back(&news);
-    }
-    res->tuplerecs.res = {};
-    for (auto p : recin->tuplerecs.res)
-    {
-        auto newp = new setitr();
-        newp->totality = (*p)->totality;
-        res->tuplerecs.res.push_back(&newp);
-    }
-    res->stringrecs = recin->stringrecs;
-    res->graphrecs = recin->graphrecs;
-    res->uncastrecs = recin->uncastrecs;
-    res->m = recin->m;
-    res->efv = recin->efv;
-    res->literals = recin->literals;
 
-} */
+
 
 
 
@@ -934,34 +744,36 @@ inline valms evalmformula::evalpslit( const int l, namedparams& context, neighbo
 
     namedparams tmpps {};
 
+    tmpps = a.a->nps;
+/*
     switch (a.t)
     {
     case mtbool:
-        tmpps = a.a.cs->nps;
+        tmpps = a.a->nps;
         break;
     case mtdiscrete:
-        tmpps = a.a.ts->nps;
+        tmpps = a.a->nps;
         break;
     case mtcontinuous:
-        tmpps = a.a.ms->nps;
+        tmpps = a.a->nps;
         break;
     case mtset:
-        tmpps = a.a.ss->nps;
+        tmpps = a.a->nps;
         break;
     case mttuple:
-        tmpps = a.a.os->nps;
+        tmpps = a.a->nps;
         break;
     case mtgraph:
-        tmpps = a.a.gs->nps;
+        tmpps = a.a->nps;
         break;
     case mtstring:
-        tmpps = a.a.rs->nps;
+        tmpps = a.a->nps;
         break;
     case mtuncast:
-        tmpps = a.a.uc->nps;
+        tmpps = a.a->nps;
         break;
     }
-
+*/
 //    if (psin.size() != tmpps.size())
 //        std::cout << "ps l == " << l << ", psin.size == " << psin.size() << ", tmpps.size() == " << tmpps.size() << std::endl;
 
@@ -978,23 +790,24 @@ inline valms evalmformula::evalpslit( const int l, namedparams& context, neighbo
     {
         switch (r.t)
         {
-        case measuretype::mtbool: r.v.bv = a.a.cs->takemeas(subgraph,context,ps);
+
+        case measuretype::mtbool: r.v.bv = dynamic_cast<crit*>(a.a)->takemeas(subgraph,context,ps);
             return r;
-        case measuretype::mtdiscrete: r.v.iv = a.a.ts->takemeas(subgraph,context,ps);
+        case measuretype::mtdiscrete: r.v.iv = dynamic_cast<tally*>(a.a)->takemeas(subgraph,context,ps);
             return r;
-        case measuretype::mtcontinuous: r.v.dv = a.a.ms->takemeas(subgraph,context,ps);
+        case measuretype::mtcontinuous: r.v.dv = dynamic_cast<meas*>(a.a)->takemeas(subgraph,context,ps);
             return r;
-        case measuretype::mtset: r.seti = a.a.ss->takemeas(subgraph,context,ps);
+        case measuretype::mtset: r.seti = dynamic_cast<set*>(a.a)->takemeas(subgraph,context,ps);
             return r;
-        case measuretype::mttuple: r.seti = a.a.os->takemeas(subgraph,context,ps);
+        case measuretype::mttuple: r.seti = dynamic_cast<set*>(a.a)->takemeas(subgraph,context,ps);
             return r;
-        case measuretype::mtstring: r.v.rv = a.a.rs->takemeas(subgraph,context,ps);
+        case measuretype::mtstring: r.v.rv = dynamic_cast<strmeas*>(a.a)->takemeas(subgraph,context,ps);
             return r;
-        case measuretype::mtgraph: r.v.nsv = a.a.gs->takemeas(subgraph,context,ps);
+        case measuretype::mtgraph: r.v.nsv = dynamic_cast<gmeas*>(a.a)->takemeas(subgraph,context,ps);
             return r;
         case measuretype::mtuncast:
                 valms* vptr = new valms();
-                *vptr = a.a.uc->takemeas(subgraph,context,ps);
+                *vptr = dynamic_cast<uncastmeas*>(a.a)->takemeas(subgraph,context,ps);
                 r.uv = vptr;
             return r;
         }
@@ -1004,49 +817,49 @@ inline valms evalmformula::evalpslit( const int l, namedparams& context, neighbo
     if (idx >= 0)
         switch (r.t)
         {
-        case measuretype::mtbool: r.v.bv = a.a.cs->takemeas(idx,context,ps);
+
+        case measuretype::mtbool: r.v.bv = dynamic_cast<crit*>(a.a)->takemeas(idx,context,ps);
             return r;
-        case measuretype::mtdiscrete: r.v.iv = a.a.ts->takemeas(idx,context,ps);
+        case measuretype::mtdiscrete: r.v.iv = dynamic_cast<tally*>(a.a)->takemeas(idx,context,ps);
             return r;
-        case measuretype::mtcontinuous: r.v.dv = a.a.ms->takemeas(idx,context,ps);
+        case measuretype::mtcontinuous: r.v.dv = dynamic_cast<meas*>(a.a)->takemeas(idx,context,ps);
             return r;
-        case measuretype::mtset: r.seti = a.a.ss->takemeas(idx,context,ps);
+        case measuretype::mtset: r.seti = dynamic_cast<set*>(a.a)->takemeas(idx,context,ps);
             return r;
-        case measuretype::mttuple: r.seti = a.a.os->takemeas(idx,context,ps);
+        case measuretype::mttuple: r.seti = dynamic_cast<set*>(a.a)->takemeas(idx,context,ps);
             return r;
-        case measuretype::mtstring: r.v.rv = a.a.rs->takemeas(idx,context,ps);
+        case measuretype::mtstring: r.v.rv = dynamic_cast<strmeas*>(a.a)->takemeas(idx,context,ps);
             return r;
-        case measuretype::mtgraph: r.v.nsv = a.a.gs->takemeas(idx,context,ps);
+        case measuretype::mtgraph: r.v.nsv = dynamic_cast<gmeas*>(a.a)->takemeas(idx,context,ps);
             return r;
-        case measuretype::mtuncast: {
-            auto r2 = a.a.uc->takemeas(idx,context,ps);
-            while (r2.t == mtuncast)
-                r2 = *r2.uv;
-            return r2;
+        case measuretype::mtuncast:
+            valms* vptr = new valms();
+            *vptr = dynamic_cast<uncastmeas*>(a.a)->takemeas(idx,context,ps);
+            r.uv = vptr;
+            return r;
         }
-    }
     switch (r.t)
     {
-    case measuretype::mtbool: r.v.bv = a.a.cs->takemeas(ns,context,ps);
-        return r;
-    case measuretype::mtdiscrete: r.v.iv = a.a.ts->takemeas(ns,context,ps);
-        return r;
-    case measuretype::mtcontinuous: r.v.dv = a.a.ms->takemeas(ns,context,ps);
-        return r;
-    case measuretype::mtset: r.seti = a.a.ss->takemeas(ns,context,ps);
-        return r;
-    case measuretype::mttuple: r.seti = a.a.os->takemeas(ns,context,ps);
-        return r;
-    case measuretype::mtstring: r.v.rv = a.a.rs->takemeas(ns,context,ps);
-        return r;
-    case measuretype::mtgraph: r.v.nsv = a.a.gs->takemeas(ns,context,ps);
-        return r;
-    case measuretype::mtuncast: {
-        auto r2 = a.a.uc->takemeas(ns,context,ps);
-        while (r2.t == mtuncast)
-            r2 = *r2.uv;
-        return r2;
-    }
+
+        case measuretype::mtbool: r.v.bv = dynamic_cast<crit*>(a.a)->takemeas(ns,context,ps);
+            return r;
+        case measuretype::mtdiscrete: r.v.iv = dynamic_cast<tally*>(a.a)->takemeas(ns,context,ps);
+            return r;
+        case measuretype::mtcontinuous: r.v.dv = dynamic_cast<meas*>(a.a)->takemeas(ns,context,ps);
+            return r;
+        case measuretype::mtset: r.seti = dynamic_cast<set*>(a.a)->takemeas(ns,context,ps);
+            return r;
+        case measuretype::mttuple: r.seti = dynamic_cast<set*>(a.a)->takemeas(ns,context,ps);
+            return r;
+        case measuretype::mtstring: r.v.rv = dynamic_cast<strmeas*>(a.a)->takemeas(ns,context,ps);
+            return r;
+        case measuretype::mtgraph: r.v.nsv = dynamic_cast<gmeas*>(a.a)->takemeas(ns,context,ps);
+            return r;
+        case measuretype::mtuncast:
+            valms* vptr = new valms();
+            *vptr = dynamic_cast<uncastmeas*>(a.a)->takemeas(ns,context,ps);
+            r.uv = vptr;
+            return r;
     }
 
 }

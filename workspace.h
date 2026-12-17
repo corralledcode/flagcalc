@@ -646,10 +646,10 @@ public:
     std::vector<T> meas;
     std::vector<bool> parentbool;
     int parentboolcnt;
-    pameas<T>& pam;
+    TypedAbstractMeas<T>& pam;
     std::vector<int> sorted {};
 
-    chkmeasaitem( pameas<T>& pamin) : workitems(), pam{pamin} {}
+    chkmeasaitem( TypedAbstractMeas<T>& pamin) : workitems(), pam{pamin} {}
 
 };
 
@@ -658,7 +658,7 @@ public:
 template<typename Tm>
 class checkcontinuousitem : public chkmeasaitem<Tm> {
 public:
-    checkcontinuousitem( pameas<Tm>& pamin ) : chkmeasaitem<Tm>(pamin) {
+    checkcontinuousitem( TypedAbstractMeas<Tm>& pamin ) : chkmeasaitem<Tm>(pamin) {
         this->classname = "APPLYCRITERION";
         this->verbositylevel = VERBOSE_APPLYCRITERION;
     }
@@ -721,7 +721,7 @@ template<typename Tc>
 class checkbooleanitem : public chkmeasaitem<Tc> {
 public:
     bool last = false;
-    checkbooleanitem(pameas<Tc>& pamin ) : chkmeasaitem<Tc>(pamin) {
+    checkbooleanitem(TypedAbstractMeas<Tc>& pamin ) : chkmeasaitem<Tc>(pamin) {
         this->classname = "APPLYBOOLEANCRITERION";
         this->verbositylevel = VERBOSE_APPLYCRITERION;
     }
@@ -881,7 +881,7 @@ public:
 template<typename Tc>
 class checkdiscreteitem : public chkmeasaitem<Tc> {
 public:
-    checkdiscreteitem(pameas<Tc>& pamin ) : chkmeasaitem<Tc>(pamin) {
+    checkdiscreteitem(TypedAbstractMeas<Tc>& pamin ) : chkmeasaitem<Tc>(pamin) {
         this->classname = "APPLYDISCRETECRITERION";
         this->verbositylevel = VERBOSE_APPLYCRITERION;
     }
@@ -1035,7 +1035,7 @@ inline void osset( std::ostream& os, itrpos* itr, std::string pre, measuretype t
 template<typename Tm>
 class checksetitem : public chkmeasaitem<Tm> {
 public:
-    checksetitem( pameas<Tm>& pamin ) : chkmeasaitem<Tm>(pamin) {
+    checksetitem( TypedAbstractMeas<Tm>& pamin ) : chkmeasaitem<Tm>(pamin) {
         this->classname = "APPLYSETCRITERION";
         // this->verbositylevel = VERBOSE_APPLYSET;
         this->verbositylevel = VERBOSE_APPLYCRITERION;
@@ -1131,7 +1131,7 @@ public:
 template<typename Tm>
 class checktupleitem : public chkmeasaitem<Tm> {
 public:
-    checktupleitem( pameas<Tm>& pamin ) : chkmeasaitem<Tm>(pamin) {
+    checktupleitem( TypedAbstractMeas<Tm>& pamin ) : chkmeasaitem<Tm>(pamin) {
         this->classname = "APPLYTUPLECRITERION";
         // this->verbositylevel = VERBOSE_APPLYSET;
         this->verbositylevel = VERBOSE_APPLYCRITERION;
@@ -1233,7 +1233,7 @@ public:
 template<typename Tc>
 class checkstringitem : public chkmeasaitem<Tc> {
 public:
-    checkstringitem(pameas<Tc>& pamin ) : chkmeasaitem<Tc>(pamin) {
+    checkstringitem(TypedAbstractMeas<Tc>& pamin ) : chkmeasaitem<Tc>(pamin) {
         this->classname = "APPLYSTRINGCRITERION";
         this->verbositylevel = VERBOSE_APPLYSTRING;
     }
@@ -1292,7 +1292,7 @@ public:
 template<typename Tc>
 class checkgraphitem : public chkmeasaitem<Tc> {
 public:
-    checkgraphitem(pameas<Tc>& pamin ) : chkmeasaitem<Tc>(pamin) {
+    checkgraphitem(TypedAbstractMeas<Tc>& pamin ) : chkmeasaitem<Tc>(pamin) {
         this->classname = "APPLYGRAPHCRITERION";
         this->verbositylevel = VERBOSE_APPLYGRAPH;
     }

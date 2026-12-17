@@ -84,10 +84,14 @@ add_executable(flagcalc
         absmeas.h
          math.h
          ameas.h
-        meas.cpp
         probsub.cpp
         probsub.h
         sdp.h
+        meas.cpp
+        PluginAPI.h
+        centralFactory.cpp
+        pameas.h
+        builtinFactory.cpp
         #        cuda.cu
         #        cuda.cuh
         #        cudafn.cu
@@ -165,6 +169,8 @@ target_link_libraries(flagcalc PRIVATE scs::scsdir)
 
 add_compile_definitions("LONGINT=long int")
 
+target_link_libraries(flagcalc PRIVATE ${CMAKE_DL_LIBS})
+
 target_link_libraries(flagcalc PRIVATE ${Boost_LIBRARIES})
 
 
@@ -182,3 +188,5 @@ if (ENABLE_CUDA)
             CUDA_SEPARABLE_COMPILATION ON)
     target_compile_definitions(flagcalc PRIVATE FLAGCALC_CMAKE_CUDA)
 endif ()
+
+ set_target_properties(flagcalc PROPERTIES ENABLE_EXPORTS ON)

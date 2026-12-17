@@ -32,7 +32,7 @@ END
 
 mtbool HasKnminor (mtdiscrete n )
 
-EXISTS (so IN Ps(V), EXISTS (p IN Setpartition(so), st(p) >= 5, FORALL (q IN p, FORALL (r2 IN q, FORALL (s2 IN q, r2 != s2, EXISTS (z IN Pathss(r2,s2), z <= q)))) AND FORALL (s IN p, FORALL (t IN p, s != t, EXISTS (u IN s, EXISTS (v IN t, ac(u,v)))))))
+EXISTS (so IN Ps(V), EXISTS (p IN Setpartition(so), st(p) >= n, FORALL (q IN p, FORALL (r2 IN q, FORALL (s2 IN q, r2 != s2, EXISTS (z IN Pathss(r2,s2), z <= q)))) AND FORALL (s IN p, FORALL (t IN p, s != t, EXISTS (u IN s, EXISTS (v IN t, ac(u,v)))))))
 
 END
 
@@ -190,7 +190,7 @@ END
 
 mtdiscrete ntgcd( mtdiscrete m, mtdiscrete n )
 
-MAX (d IN NN(m > n ? n : m), d > 0, mod(m,d) == 0 AND mod(n,d) == 0)
+MAX (d IN NN(m > n ? n+1 : m+1), mod(m,d) == 0 AND mod(n,d) == 0 AND d > 0, d)
 
 END
 
