@@ -136,7 +136,7 @@ class ameasoutcome : public graphoutcome<Tm> {
     std::string _shortname;
     std::string _name;
 public:
-    ameasoutcome(pameas<Tm>* pamin, const graphitem* giin, Tm newmvalue)
+    ameasoutcome(TypedAbstractMeas<Tm>* pamin, const graphitem* giin, Tm newmvalue)
         : graphoutcome<Tm>(giin,newmvalue),_shortname{pamin->shortname}, _name{pamin->name} {}
     std::string name() override {return _shortname;}
     std::string longname() override {return _name;}
@@ -147,7 +147,7 @@ class setoutcome : public graphoutcome<Tm> {
     std::string _shortname;
     std::string _name;
 public:
-    setoutcome(pameas<Tm>* pamin, const graphitem* giin, setitr* newvaluein )
+    setoutcome(TypedAbstractMeas<Tm>* pamin, const graphitem* giin, setitr* newvaluein )
         : graphoutcome<Tm>(giin, newvaluein),_shortname{pamin->shortname}, _name{pamin->name} {}
     std::string name() override {return _shortname;}
     std::string longname() override {return _name;}
@@ -158,7 +158,7 @@ class tupleoutcome : public graphoutcome<Tm> {
     std::string _shortname;
     std::string _name;
 public:
-    tupleoutcome(pameas<Tm>* pamin, const graphitem* giin, setitr* newvaluein )
+    tupleoutcome(TypedAbstractMeas<Tm>* pamin, const graphitem* giin, setitr* newvaluein )
         : graphoutcome<Tm>(giin, newvaluein),_shortname{pamin->shortname}, _name{pamin->name} {}
     std::string name() override {return _shortname;}
     std::string longname() override {return _name;}
@@ -169,7 +169,7 @@ class stringoutcome : public graphoutcome<Tm> {
     std::string _shortname;
     std::string _name;
 public:
-    stringoutcome(pameas<Tm>* pamin, const graphitem* giin, std::string* newvaluein )
+    stringoutcome(TypedAbstractMeas<Tm>* pamin, const graphitem* giin, std::string* newvaluein )
         : graphoutcome<Tm>(giin, newvaluein),_shortname{pamin->shortname}, _name{pamin->name} {}
     std::string name() override {return _shortname;}
     std::string longname() override {return _name;}
@@ -180,7 +180,7 @@ class gmeasoutcome : public graphoutcome<Tm> {
     std::string _shortname;
     std::string _name;
 public:
-    gmeasoutcome(pameas<Tm>* pamin, const graphitem* giin, neighborstype* newvaluein )
+    gmeasoutcome(TypedAbstractMeas<Tm>* pamin, const graphitem* giin, neighborstype* newvaluein )
         : graphoutcome<Tm>(giin, newvaluein),_shortname{pamin->shortname}, _name{pamin->name} {}
     std::string name() override {return _shortname;}
     std::string longname() override {return _name;}

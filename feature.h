@@ -31,7 +31,9 @@ inline configfeature* globalcfg;
 #include "thread_pool.cpp"
 #include "ameas.h"
 #include "cudaengine.cuh"
-#include "meas.cpp"
+// #include "meas.cpp"
+#include "centralFactory.cpp"
+#include "builtinFactory.cpp"
 
 #ifdef FLAGCALCWITHPYTHON
 // below all included in ameas.h
@@ -62,6 +64,7 @@ inline configfeature* globalcfg;
 
 #define THREADCHECKCRITERION
 
+#define PLUGINSFOLDER "./plugins"
 #define COMMENTSTARTDELIMITER "/*"
 #define COMMENTENDDELIMITER "*/"
 #define COMMENTENTIRELINEDELIMITER "////"
@@ -208,6 +211,41 @@ public:
     }
     void execute(std::vector<std::string> args) override
     {
+
+        // 1. Instantiate once at application startup
+        PluginManager plugin_manager;
+
+        // 2. Scan your plugin folder and register all classes
+        plugin_manager.loadPluginsFromDir("./plugins");
+
+        // 3. List available registered function names (e.g., to populate a UI menu)
+        for (const std::string& name : plugin_manager.allAvailableFunctions()) {
+            std::cout << "Loaded function: " << name << "\n";
+        }
+
+        auto g = new graphtype(5);
+        zerograph(g);
+        auto ns = new neighborstype(g);
+        g->adjacencymatrix[5*0 + 2] = true;
+        g->adjacencymatrix[5*2 + 0] = true;
+
+        ns->computeneighborslist();
+
+        params ps;
+        ps.clear();
+        // 4. Create and run a function instance by name, passing `mrecords`
+        mrecords* rec;
+        if (auto fn = plugin_manager.measFactory.create("epsilonm",rec)) {
+            // double result = std::unique_ptr<meas> (fn->takemeas(ns,ps));
+            double result = fn->takemeas(ns,ps);
+            std::cout << fn->shortname << " result: " << result << "\n";
+        } else {
+            std::cerr << "Function not found!\n";
+        }
+
+
+        return;
+
         /*
                 std::ifstream ifs;
                 std::istream* is = &std::cin;
@@ -217,6 +255,7 @@ public:
                 trianglefreecriterion tf;
                 std::cout << "Triangle free returns " << tf.checkcriterion(gi1->g,gi1->ns) << "\n";
         */
+
 
 
         std::string tmpstr {};
@@ -991,19 +1030,19 @@ public:
         verbositylevels.push_back(new randomgraphsitem(nullptr));
         verbositylevels.push_back(new enumisomorphismsitem);
         verbositylevels.push_back(new cmpfingerprintsitem);
-        auto pad = new pameas<double>(nullptr,"","");
+        auto pad = new TypedAbstractMeas<double>(nullptr,"","");
         verbositylevels.push_back(new checkcontinuousitem<double>(*pad));
-        auto pab = new pameas<bool>(nullptr,"","");
+        auto pab = new TypedAbstractMeas<bool>(nullptr,"","");
         verbositylevels.push_back(new checkbooleanitem<bool>(*pab));
-        auto pai = new pameas<int>(nullptr,"","");
+        auto pai = new TypedAbstractMeas<int>(nullptr,"","");
         verbositylevels.push_back(new checkdiscreteitem<int>(*pai));
-        auto pas = new pameas<setitr*>(nullptr,"","");
+        auto pas = new TypedAbstractMeas<setitr*>(nullptr,"","");
         verbositylevels.push_back(new checksetitem<setitr*>(*pas));
-        auto pat = new pameas<setitr*>(nullptr,"","");
+        auto pat = new TypedAbstractMeas<setitr*>(nullptr,"","");
         verbositylevels.push_back(new checktupleitem<setitr*>(*pat));
-        auto par = new pameas<std::string*>(nullptr,"","");
+        auto par = new TypedAbstractMeas<std::string*>(nullptr,"","");
         verbositylevels.push_back(new checkstringitem<std::string*>(*par));
-        auto pag = new pameas<neighborstype*>(nullptr,"","");
+        auto pag = new TypedAbstractMeas<neighborstype*>(nullptr,"","");
         verbositylevels.push_back(new checkgraphitem<neighborstype*>(*pag));
         delete pad;
         delete pab;
@@ -2619,6 +2658,7 @@ public:
 class abstractcheckcriterionfeature : public feature {
 protected:
 
+    std::vector<ams> measures {};
     mrecords rec {};
     std::vector<crit*> crs {};
     std::vector<crit*(*)(mrecords*)> crsfactory {};
@@ -2636,6 +2676,7 @@ protected:
     std::vector<gmeas*(*)(mrecords*)> gmsfactory {};
     std::vector<uncastmeas*> ucs {};
     std::vector<uncastmeas*(*)(mrecords*)> ucsfactory {};
+    PluginManager plugin_manager;
 
 public:
     void setthread_count(const unsigned thread_countin) override {
@@ -2656,8 +2697,21 @@ public:
     }
     abstractcheckcriterionfeature( std::istream* is, std::ostream* os, workspace* ws ) : feature( is, os, ws) {
 
+        // 1. Instantiate once at application startup
+
+
+        // 2. Scan your plugin folder and register all classes
+        plugin_manager.loadPluginsFromDir(PLUGINSFOLDER );
+
+        // 3. List available registered function names (e.g., to populate a UI menu)
+        // for (const std::string& name : plugin_manager.allAvailableFunctions()) {
+            // std::cout << "Loaded function: " << name << "\n";
+        // }
+
+        register_plugin(plugin_manager.ctx);
         // add any new criterion types to the list here...
 
+/*
         auto (c1) = critfactory<truecrit>;
         auto (cr1) = critfactory<trianglefreecrit>;
         auto (fc) = critfactory<forestcrit>;
@@ -2982,7 +3036,7 @@ public:
             gms.push_back((*gmsfactory[n])(&rec));
         }
 
-
+*/
         // ...
 
 
@@ -3484,47 +3538,40 @@ protected:
         {
         case measuretype::mtbool:
             j = rec.boolrecs.pmsv->size();
-            rec.boolrecs.pmsv->push_back(ain.a.cs);
-            resi->nps = ain.a.cs->nps;
+            rec.boolrecs.pmsv->push_back(dynamic_cast<crit*>(ain.a));
             break;
         case measuretype::mtdiscrete:
             j = rec.intrecs.pmsv->size();
-            rec.intrecs.pmsv->push_back(ain.a.ts);
-            resi->nps = ain.a.ts->nps;
+            rec.intrecs.pmsv->push_back(dynamic_cast<tally*>(ain.a));
             break;
         case measuretype::mtcontinuous:
             j = rec.doublerecs.pmsv->size();
-            rec.doublerecs.pmsv->push_back(ain.a.ms);
-            resi->nps = ain.a.ms->nps;
+            rec.doublerecs.pmsv->push_back(dynamic_cast<meas*>(ain.a));
             break;
         case measuretype::mtset:
             j = rec.setrecs.pmsv->size();
-            rec.setrecs.pmsv->push_back(ain.a.ss);
-            resi->nps = ain.a.ss->nps;
+            rec.setrecs.pmsv->push_back(dynamic_cast<set*>(ain.a));
             break;
         case measuretype::mttuple:
             j = rec.tuplerecs.pmsv->size();
-            rec.tuplerecs.pmsv->push_back(ain.a.os);
-            resi->nps = ain.a.os->nps;
+            rec.tuplerecs.pmsv->push_back(dynamic_cast<set*>(ain.a));
             break;
         case measuretype::mtstring:
             j = rec.stringrecs.pmsv->size();
-            rec.stringrecs.pmsv->push_back(ain.a.rs);
-            resi->nps = ain.a.rs->nps;
+            rec.stringrecs.pmsv->push_back(dynamic_cast<strmeas*>(ain.a));
             break;
         case measuretype::mtgraph:
             j = rec.graphrecs.pmsv->size();
-            rec.graphrecs.pmsv->push_back(ain.a.gs);
-            resi->nps = ain.a.gs->nps;
+            rec.graphrecs.pmsv->push_back(dynamic_cast<gmeas*>(ain.a));
             break;
         case measuretype::mtuncast:
             j = rec.uncastrecs.pmsv->size();
-            rec.uncastrecs.pmsv->push_back(ain.a.uc);
-            resi->nps = ain.a.uc->nps;
+            rec.uncastrecs.pmsv->push_back(dynamic_cast<uncastmeas*>(ain.a));
             break;
 
         }
 
+        resi->nps = ain.a->nps;
         resi->t = mtin;
         resi->round = roundin;
         resi->iidx = rec.maxm()+1;
@@ -3536,16 +3583,15 @@ protected:
 
     }
 
-
     int lookupstoredprocedure( const std::string sin, const int roundin )
     {
         for (auto i = 0; i < storedprocedures.size(); ++i)
         {
-            auto sps = storedprocedures[i];
+            auto sps = std::move(storedprocedures[i]);
             if (sin == sps.name) {
                 if (sps.iidx < 0)
                 {
-                    ams a = sps.a;
+                    ams a = std::move(sps.a);
                     namedparams nps = sps.nps;
                     std::string s = bindformula(sps.body, sps.a.t, roundin );
 
@@ -3557,55 +3603,57 @@ protected:
                     {
                     case mtbool:
                         {
-                            sentofcrit* cs = new sentofcrit(&rec,litnumps,littypes,litnames, nps , s, sps.name);
-                            a.a.cs = cs;
-                            a.a.cs->negated = false;
-                            crs.push_back(a.a.cs);
+                            auto cs = new sentofcrit(&rec,litnumps,littypes,litnames, nps , s, sps.name);
+                            a.a = cs;
+                            cs->negated = false;
+                            // crs.push_back(std::move(a.a));
                             break;
                         }
                     case mtdiscrete:
                         {
-                            formtally* ts = new formtally(&rec,litnumps,littypes,litnames, nps, s, sps.name);
-                            a.a.ts = ts;
-                            tys.push_back(a.a.ts);
+                            auto ts = new formtally(&rec,litnumps,littypes,litnames, nps, s, sps.name);
+                            a.a = ts;
+                            // tys.push_back(a.a.ts);
                             break;
                         }
                     case mtcontinuous:
                         {
-                            formmeas* ms = new formmeas(&rec,litnumps,littypes,litnames, nps,s, sps.name);
-                            a.a.ms = ms;
-                            mss.push_back(a.a.ms);
+                            auto ms = new formmeas(&rec,litnumps,littypes,litnames, nps,s, sps.name);
+                            a.a = ms;
+                            // mss.push_back(a.a);
                             break;
                         }
                     case mtset:
                         {
-                            formset* ss = new formset(&rec,litnumps,littypes,litnames, nps, s, sps.name);
-                            a.a.ss = ss;
-                            sts.push_back(a.a.ss);
+                            auto ss = new formset(&rec,litnumps,littypes,litnames, nps, s, sps.name);
+                            a.a = ss;
+                            // sts.push_back(a.a.ss);
                             break;
                         }
                     case mttuple:
                         {
-                            formtuple* os = new formtuple(&rec,litnumps,littypes,litnames,nps, s, sps.name);
-                            a.a.os = os;
-                            oss.push_back(a.a.os);
+                            auto os = new formtuple(&rec,litnumps,littypes,litnames,nps, s, sps.name);
+                            a.a = os;
+                            // oss.push_back(a.a.os);
                             break;
                         }
                     case mtstring:
                         {
-                            formstring* rs = new formstring(&rec,litnumps,littypes,litnames,nps, s, sps.name);
-                            a.a.rs = rs;
-                            rms.push_back(a.a.rs);
+                            auto rs = new formstring(&rec,litnumps,littypes,litnames,nps, s, sps.name);
+                            a.a = rs;
+                            // rms.push_back(a.a.rs);
                             break;
                         }
                     case mtgraph:
                         {
-                            formgraph* gs = new formgraph(&rec,litnumps,littypes,litnames,nps, s, sps.name);
-                            a.a.gs = gs;
-                            gms.push_back(a.a.gs);
+                            auto gs = new formgraph(&rec,litnumps,littypes,litnames,nps, s, sps.name);
+                            a.a = gs;
+                            // gms.push_back(a.a.gs);
                             break;
                         }
                     }
+
+                    measures.push_back(a);
 
                     auto it = newiteration(a.t,roundin,a,true);
 
@@ -3624,7 +3672,7 @@ protected:
 //                    litnames.resize(j+1);
 //                    litnames[j] = sps.name;
                     sps.iidx = j;
-                    storedprocedures[i] = sps;
+                    storedprocedures[i] = std::move(sps);
                     return sps.iidx;
                 } else
                     return sps.iidx;
@@ -3639,18 +3687,17 @@ protected:
     {
         for (auto i = 0; i < pythonmethods.size(); ++i)
         {
-            auto pym = pythonmethods[i];
+            auto pym = std::move(pythonmethods[i]);
             if (sin == pym.name) {
                 if (pym.iidx < 0)
                 {
-                    ams a = pym.a;
+                    ams a = std::move(pym.a);
                     namedparams nps = pym.nps;
 
                     std::string s {};
 
-                    pythonuncastmeas* pu = new pythonuncastmeas(&rec,pym.m,pym.nps,pym.ips,pym.name);
-                    a.a.uc = pu;
-
+                    auto pu = new pythonuncastmeas(&rec,pym.m,pym.nps,pym.ips,pym.name);
+                    a.a = pu;
 
                     auto it = newiteration(a.t,roundin,a,true);
 
@@ -3770,6 +3817,8 @@ protected:
         for (auto i = 0; i < iter.size(); ++i)
         {
             auto a = rec.lookup(iter[i]->iidx);
+            sn = a.a->shortname;
+/*
             switch (a.t)
             {
             case mtbool: sn = a.a.cs->shortname;
@@ -3786,7 +3835,7 @@ protected:
                 break;
             case mtgraph: sn = a.a.gs->shortname;
                 break;
-            }
+            }*/
             if (sn == sin)
                 return iter[i]->iidx;
 
@@ -3801,6 +3850,7 @@ protected:
         int li = lookupiter(sin);
         if (li >= 0)
             return li;
+        /*
         for (int i = 0; i < stsfactory.size(); ++i)
         {
             if (sin == sts[i]->shortname)
@@ -3816,104 +3866,122 @@ protected:
                 litnames.push_back(sin);
                 return j;
             }
-        }
-        for (int i = 0; i < crsfactory.size(); ++i)
+        }*/
+        ams a;
+        bool found = false;
         {
-            if (sin == crs[i]->shortname)
+            auto mfactory = plugin_manager.critFactory;
+            auto availablefunctions = mfactory.availableFunctions();
+            for (int i = 0; i < availablefunctions.size(); ++i)
             {
-                ams a;
-                a.t = measuretype::mtbool;
-                a.a.cs = (*crsfactory[i])(&rec);
-                iter.push_back(newiteration(mtbool,roundin,a,true));
-                int j = iter.size()-1;
-
-                litnumps.push_back(crs[i]->npssz);
-                littypes.push_back(a.t);
-                litnames.push_back(sin);
-                return j;
+                if (sin == availablefunctions[i])
+                {
+                    a.t = measuretype::mtbool;
+                    a.a = mfactory.create(sin,&rec);
+                    found = true;
+                }
             }
         }
-        for (int i = 0; i < mssfactory.size(); ++i)
         {
-            if (sin == mss[i]->shortname)
+            auto mfactory = plugin_manager.measFactory;
+            auto availablefunctions = mfactory.availableFunctions();
+            for (int i = 0; i < availablefunctions.size(); ++i)
             {
-                ams a;
-                a.t = measuretype::mtcontinuous;
-                a.a.ms = (*mssfactory[i])(&rec);
-                iter.push_back(newiteration(mtcontinuous,roundin,a, true));
-                int j = iter.size()-1;
-
-                litnumps.push_back(mss[i]->npssz);
-                littypes.push_back(a.t);
-                litnames.push_back(sin);
-                return j;
+                if (sin == availablefunctions[i])
+                {
+                    a.t = measuretype::mtcontinuous;
+                    a.a = mfactory.create(sin,&rec);
+                    found = true;
+                }
             }
         }
-        for (int i = 0; i < tysfactory.size(); ++i)
         {
-            if (sin == tys[i]->shortname)
+            auto mfactory = plugin_manager.tallyFactory;
+            auto availablefunctions = mfactory.availableFunctions();
+            for (int i = 0; i < availablefunctions.size(); ++i)
             {
-                ams a;
-                a.t = measuretype::mtdiscrete;
-                a.a.ts = (*tysfactory[i])(&rec);
-                iter.push_back(newiteration(mtdiscrete,roundin,a,true));
-                int j = iter.size()-1;
-
-                litnumps.push_back(tys[i]->npssz);
-                littypes.push_back(a.t);
-                litnames.push_back(sin);
-                return j;
+                if (sin == availablefunctions[i])
+                {
+                    a.t = measuretype::mtdiscrete;
+                    a.a = mfactory.create(sin,&rec);
+                    found = true;
+                }
             }
         }
-        for (int i = 0; i < ossfactory.size(); ++i)
         {
-            if (sin == oss[i]->shortname)
+            auto mfactory = plugin_manager.setFactory;
+            auto availablefunctions = mfactory.availableFunctions();
+            for (int i = 0; i < availablefunctions.size(); ++i)
             {
-                ams a;
-                a.t = measuretype::mttuple;
-                a.a.os = (*ossfactory[i])(&rec);
-                iter.push_back(newiteration(mttuple,roundin,a,true));
-                int j = iter.size()-1;
-
-                litnumps.push_back(oss[i]->npssz);
-                littypes.push_back(a.t);
-                litnames.push_back(sin);
-                return j;
+                if (sin == availablefunctions[i])
+                {
+                    a.t = measuretype::mtset;
+                    a.a = mfactory.create(sin,&rec);
+                    found = true;
+                }
             }
         }
-
-        for (int i = 0; i < rmsfactory.size(); ++i)
         {
-            if (sin == rms[i]->shortname)
+            auto mfactory = plugin_manager.tupleFactory;
+            auto availablefunctions = mfactory.availableFunctions();
+            for (int i = 0; i < availablefunctions.size(); ++i)
             {
-                ams a;
-                a.t = measuretype::mtstring;
-                a.a.rs = (*rmsfactory[i])(&rec);
-                iter.push_back(newiteration(mtstring,roundin,a,true));  // hide also those of pssz == 0
-                int j = iter.size()-1;
-
-                litnumps.push_back(rms[i]->npssz);
-                littypes.push_back(a.t);
-                litnames.push_back(sin);
-                return j;
+                if (sin == availablefunctions[i])
+                {
+                    a.t = measuretype::mttuple;
+                    a.a = mfactory.create(sin,&rec);
+                    found = true;
+                }
             }
         }
-
-        for (int i = 0; i < gmsfactory.size(); ++i)
         {
-            if (sin == gms[i]->shortname)
+            auto mfactory = plugin_manager.stringFactory;
+            auto availablefunctions = mfactory.availableFunctions();
+            for (int i = 0; i < availablefunctions.size(); ++i)
             {
-                ams a;
-                a.t = measuretype::mtgraph;
-                a.a.gs = (*gmsfactory[i])(&rec);
-                iter.push_back(newiteration(mtgraph,roundin,a,true));  // hide also those of pssz == 0
-                int j = iter.size()-1;
-
-                litnumps.push_back(gms[i]->npssz);
-                littypes.push_back(a.t);
-                litnames.push_back(sin);
-                return j;
+                if (sin == availablefunctions[i])
+                {
+                    a.t = measuretype::mtstring;
+                    a.a = mfactory.create(sin,&rec);
+                    found = true;
+                }
             }
+        }
+        {
+            auto mfactory = plugin_manager.graphFactory;
+            auto availablefunctions = mfactory.availableFunctions();
+            for (int i = 0; i < availablefunctions.size(); ++i)
+            {
+                if (sin == availablefunctions[i])
+                {
+                    a.t = measuretype::mtgraph;
+                    a.a = mfactory.create(sin,&rec);
+                    found = true;
+                }
+            }
+        }
+        {
+            auto mfactory = plugin_manager.uncastFactory;
+            auto availablefunctions = mfactory.availableFunctions();
+            for (int i = 0; i < availablefunctions.size(); ++i)
+            {
+                if (sin == availablefunctions[i])
+                {
+                    a.t = measuretype::mtuncast;
+                    a.a = mfactory.create(sin,&rec);
+                    found = true;
+                }
+            }
+        }
+        if (found)
+        {
+            iter.push_back(newiteration(a.t,roundin,a,true));
+            int j = iter.size()-1;
+
+            litnumps.push_back(a.a->npssz);
+            littypes.push_back(a.t);
+            litnames.push_back(sin);
+            return j;
         }
 
         return -1;
@@ -4289,8 +4357,8 @@ public:
                 std::string s = bindformula(parsedargs[i].second,mtbool,ccl.i);
                 ams a;
                 a.t = measuretype::mtbool;
-                a.a.cs = new sentofcrit(&rec,litnumps,littypes,litnames, paramnames,s);
-                a.a.cs->negated = ccl.n;
+                a.a = new sentofcrit(&rec,litnumps,littypes,litnames, paramnames,s);
+                dynamic_cast<crit*>(a.a)->negated = ccl.n;
                 auto it = newiteration(mtbool,ccl.i,a);
                 iter.push_back(it);
                 litnames.push_back(s);
@@ -4306,7 +4374,7 @@ public:
                 std::string s = bindformula(parsedargs[i].second,mtcontinuous,ccl.i);
                 ams a;
                 a.t = measuretype::mtcontinuous;
-                a.a.ms = new formmeas(&rec,litnumps,littypes,litnames, paramnames, s);
+                a.a = new formmeas(&rec,litnumps,littypes,litnames, paramnames, s);
                 auto it = newiteration(mtcontinuous,ccl.i,a);
                 iter.push_back(it);
                 litnames.push_back(s);
@@ -4323,7 +4391,7 @@ public:
                 std::string s = bindformula(parsedargs[i].second,mtdiscrete,ccl.i);
                 ams a;
                 a.t = measuretype::mtdiscrete;
-                a.a.ts = new formtally(&rec,litnumps,littypes,litnames, paramnames, s);
+                a.a = new formtally(&rec,litnumps,littypes,litnames, paramnames, s);
                 auto it = newiteration(mtdiscrete,ccl.i,a);
                 iter.push_back(it);
                 litnames.push_back(s);
@@ -4340,7 +4408,7 @@ public:
                 std::string s = bindformula(parsedargs[i].second,mtgraph,ccl.i);
                 ams a;
                 a.t = measuretype::mtgraph;
-                a.a.gs = new formgraph(&rec,litnumps,littypes,litnames, paramnames, s);
+                a.a = new formgraph(&rec,litnumps,littypes,litnames, paramnames, s);
                 auto it = newiteration(mtgraph,ccl.i,a);
                 iter.push_back(it);
                 litnames.push_back(s);
@@ -4357,7 +4425,7 @@ public:
                 std::string s = bindformula(parsedargs[i].second,mtset,ccl.i);
                 ams a;
                 a.t = measuretype::mtset;
-                a.a.ss = new formset(&rec,litnumps,littypes,litnames, paramnames, s);
+                a.a = new formset(&rec,litnumps,littypes,litnames, paramnames, s);
                 auto it = newiteration(mtset,ccl.i,a);
                 iter.push_back(it);
                 litnames.push_back(s);
@@ -4374,7 +4442,7 @@ public:
                 std::string s = bindformula(parsedargs[i].second,mttuple,ccl.i);
                 ams a;
                 a.t = measuretype::mttuple;
-                a.a.os = new formtuple(&rec,litnumps,littypes,litnames,paramnames,s);
+                a.a = new formtuple(&rec,litnumps,littypes,litnames,paramnames,s);
                 auto it = newiteration(mttuple,ccl.i,a);
                 iter.push_back(it);
                 litnames.push_back(s);
@@ -4453,11 +4521,11 @@ public:
                             a.t = mtbool;
                             if (lookupiter(parsedargs2[m].first) < 0)
                             {
-                                a.a.cs = (*crsfactory[n])(&rec);
-                                a.a.cs->negated = ccl.n;
+                                a.a = (*crsfactory[n])(&rec);
+                                dynamic_cast<crit*>(a.a)->negated = ccl.n;
                                 iter.push_back( newiteration(mtbool,ccl.i,a));
 
-                                litnumps.push_back(a.a.cs->npssz);
+                                litnumps.push_back(a.a->npssz);
                                 littypes.push_back(mtbool);
                                 litnames.push_back(parsedargs2[m].first);
 
@@ -4473,17 +4541,19 @@ public:
                                     // cs[cs.size()-1]->setparams(parsedargs2[m].second);
                                     // found = true;
                                     for (auto k = 0; k < parsedargs2[m].second.size(); ++k) {
-                                        switch (a.a.cs->nps[k].second.t)
+                                        a.a->nps[k].second.v.bv = stoi(parsedargs2[m].second[k]);
+/*
+                                        switch (a.a->nps[k].second.t)
                                         {
-                                        case measuretype::mtbool: a.a.cs->nps[k].second.v.bv = stoi(parsedargs2[m].second[k]);
+                                        case measuretype::mtbool: a.a->nps[k].second.v.bv = stoi(parsedargs2[m].second[k]);
                                             break;
-                                        case measuretype::mtdiscrete: a.a.cs->nps[k].second.v.iv = stoi(parsedargs2[m].second[k]);
+                                        case measuretype::mtdiscrete: a.a->nps[k].second.v.iv = stoi(parsedargs2[m].second[k]);
                                             break;
-                                        case measuretype::mtcontinuous: a.a.cs->nps[k].second.v.dv = stof(parsedargs2[m].second[k]);
+                                        case measuretype::mtcontinuous: a.a->nps[k].second.v.dv = stof(parsedargs2[m].second[k]);
                                             break;
-                                        }
+                                        }*/
                                     }
-                                    iter[iter.size()-1]->nps = a.a.cs->nps;
+                                    iter[iter.size()-1]->nps = a.a->nps;
                                 }
                             }
                             found = true;
@@ -4510,11 +4580,11 @@ public:
                             a.t = mtcontinuous;
                             if (lookupiter(parsedargs2[m].first) < 0)
                             {
-                                a.a.ms = (*mssfactory[n])(&rec);
+                                a.a = (*mssfactory[n])(&rec);
                                 iter.push_back( newiteration(mtcontinuous,ccl.i,a));
 
 
-                                litnumps.push_back(a.a.ms->npssz);
+                                litnumps.push_back(a.a->npssz);
                                 littypes.push_back(mtcontinuous);
                                 litnames.push_back(parsedargs2[m].first);
 
@@ -4530,17 +4600,19 @@ public:
                                 if (!parsedargs2[m].second.empty())
                                 {
                                     for (auto k = 0; k < parsedargs2[m].second.size(); ++k) {
-                                        switch (a.a.ms->nps[k].second.t)
+                                        a.a->nps[k].second.v.bv = stoi(parsedargs2[m].second[k]);
+                                        /*
+                                        switch (a.a->nps[k].second.t)
                                         {
-                                        case measuretype::mtbool: a.a.ms->nps[k].second.v.bv = stoi(parsedargs2[m].second[k]);
+                                        case measuretype::mtbool: a.a->nps[k].second.v.bv = stoi(parsedargs2[m].second[k]);
                                             break;
-                                        case measuretype::mtdiscrete: a.a.ms->nps[k].second.v.iv = stoi(parsedargs2[m].second[k]);
+                                        case measuretype::mtdiscrete: a.a->nps[k].second.v.iv = stoi(parsedargs2[m].second[k]);
                                             break;
-                                        case measuretype::mtcontinuous: a.a.ms->nps[k].second.v.dv = stof(parsedargs2[m].second[k]);
+                                        case measuretype::mtcontinuous: a.a->nps[k].second.v.dv = stof(parsedargs2[m].second[k]);
                                             break;
-                                        }
+                                        }*/
                                     }
-                                    iter[iter.size()-1]->nps = a.a.ms->nps;
+                                    iter[iter.size()-1]->nps = a.a->nps;
                                 }
                             }
                             found = true;
@@ -4567,11 +4639,11 @@ public:
                             a.t = mtdiscrete;
                             if (lookupiter(parsedargs2[m].first) < 0)
                             {
-                                a.a.ts = (*tysfactory[n])(&rec);
+                                a.a = (*tysfactory[n])(&rec);
                                 iter.push_back( newiteration(mtdiscrete,ccl.i,a));
 
 
-                                litnumps.push_back(a.a.ts->npssz);
+                                litnumps.push_back(a.a->npssz);
                                 littypes.push_back(mtdiscrete);
                                 litnames.push_back(parsedargs2[m].first);
 
@@ -4586,6 +4658,8 @@ public:
                                 if (!parsedargs2[m].second.empty())
                                 {
                                     for (auto k = 0; k < parsedargs2[m].second.size(); ++k) {
+                                        a.a->nps[k].second.v.bv = stoi(parsedargs2[m].second[k]);
+                                        /*
                                         switch (a.a.ts->nps[k].second.t)
                                         {
                                         case measuretype::mtbool: a.a.ts->nps[k].second.v.bv = stoi(parsedargs2[m].second[k]);
@@ -4594,9 +4668,9 @@ public:
                                             break;
                                         case measuretype::mtcontinuous: a.a.ts->nps[k].second.v.dv = stof(parsedargs2[m].second[k]);
                                             break;
-                                        }
+                                        }*/
                                     }
-                                    iter[iter.size()-1]->nps = a.a.ts->nps;
+                                    iter[iter.size()-1]->nps = a.a->nps;
                                 }
                             }
                             found = true;
@@ -4638,12 +4712,12 @@ public:
 
                 ams a;
                 a.t = mtbool;
-                a.a.cs = new legacyembedscrit(&rec,gi->ns,fp);
-                a.a.cs->negated = ccl.n;
+                a.a = new legacyembedscrit(&rec,gi->ns,fp);
+                dynamic_cast<crit*>(a.a)->negated = ccl.n;
                 auto it = newiteration(mtbool,ccl.i,a);
                 iter.push_back(it);
 
-                litnumps.push_back(a.a.cs->npssz);
+                litnumps.push_back(a.a->npssz);
                 littypes.push_back(mtbool);
                 litnames.push_back(gi->name);
 
@@ -4695,12 +4769,12 @@ public:
 
                 ams a;
                 a.t = mtdiscrete;
-                a.a.ts = new embedstallyinternal(&rec,gi->ns,fp);
+                a.a = new embedstallyinternal(&rec,gi->ns,fp);
                 auto it = newiteration(mtdiscrete,ccl.i,a);
                 iter.push_back(it);
 
 
-                litnumps.push_back(a.a.ts->npssz);
+                litnumps.push_back(a.a->npssz);
                 littypes.push_back(mtdiscrete);
                 litnames.push_back(gi->name);
 
@@ -4730,12 +4804,12 @@ public:
                     std::string s = bindformula(q,mtbool,ccl.i);
                     ams a;
                     a.t = measuretype::mtbool;
-                    a.a.cs = new sentofcrit(&rec,litnumps,littypes,litnames, paramnames, s);
-                    a.a.cs->negated = ccl.n;
+                    a.a = new sentofcrit(&rec,litnumps,littypes,litnames, paramnames, s);
+                    dynamic_cast<crit*>(a.a)->negated = ccl.n;
                     auto it = newiteration(mtbool,ccl.i,a);
                     iter.push_back(it);
 
-                    litnumps.push_back(a.a.cs->npssz);
+                    litnumps.push_back(a.a->npssz);
                     littypes.push_back(mtbool);
                     litnames.push_back(parsedargs[i].first);
 
@@ -4765,11 +4839,11 @@ public:
                     std::string s = bindformula(q,mtcontinuous,ccl.i);
                     ams a;
                     a.t = measuretype::mtcontinuous;
-                    a.a.ms = new formmeas(&rec,litnumps,littypes,litnames,paramnames,s);
+                    a.a = new formmeas(&rec,litnumps,littypes,litnames,paramnames,s);
                     auto it = newiteration(mtcontinuous,ccl.i,a);
                     iter.push_back(it);
 
-                    litnumps.push_back(a.a.ms->npssz);
+                    litnumps.push_back(a.a->npssz);
                     littypes.push_back(mtcontinuous);
                     litnames.push_back(parsedargs[i].second);
 
@@ -4827,12 +4901,12 @@ public:
                 {
                     ams a;
                     a.t = mtbool;
-                    a.a.cs = new legacyembedscrit(&rec,nss[i],fps[i]);
-                    a.a.cs->negated = ccl.n;
+                    a.a = new legacyembedscrit(&rec,nss[i],fps[i]);
+                    dynamic_cast<crit*>(a.a)->negated = ccl.n;
                     auto it = newiteration(mtbool,ccl.i,a);
                     iter.push_back(it);
 
-                    litnumps.push_back(a.a.cs->npssz);
+                    litnumps.push_back(a.a->npssz);
                     littypes.push_back(mtbool);
                     litnames.push_back(gi->name);
 
@@ -4947,11 +5021,11 @@ public:
         {
             ams a;
             a.t = measuretype::mtbool;
-            a.a.cs = (*crsfactory[0])(&rec);
+            a.a = (*crsfactory[0])(&rec);
             iter.push_back(newiteration(mtbool,0,a));
-            litnames.push_back(a.a.cs->shortname);
+            litnames.push_back(a.a->shortname);
             littypes.push_back(mtbool);
-            litnumps.push_back(a.a.cs->npssz);
+            litnumps.push_back(a.a->npssz);
         }
 
         rec.gptrs = &glist;
@@ -5154,7 +5228,8 @@ public:
             switch (iter[k]->t)
             {
             case mtbool: {
-                auto wi = new checkbooleanitem(*alookup.a.cs);
+                auto alookupa = dynamic_cast<crit*>(alookup.a);
+                auto wi = new checkbooleanitem<bool>(*alookupa);
                 populatewi<bool>(_ws, wi, threadbool,  items, eqclass,
                     glist, nslist, todo );
                 for (int m = 0; m < eqclass.size(); ++m)
@@ -5166,7 +5241,7 @@ public:
                             // auto gi = (graphitem*)_ws->items[items[eqclass[m]]];
                             if (graphitem* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[m]]]))
                             {
-                                gi->boolitems.push_back(new ameasoutcome<bool>(alookup.a.cs,gi,threadbool[m]));
+                                gi->boolitems.push_back(new ameasoutcome<bool>(alookupa,gi,threadbool[m]));
                                 wi->gnames[m] = gi->name;
                                 wi->last = k+1 == iter.size();
                             }
@@ -5179,7 +5254,7 @@ public:
                             // auto gi = (graphitem*)_ws->items[items[eqclass[m]]];
                             if (graphitem* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[m]]]))
                             {
-                                gi->boolitems.push_back(new ameasoutcome<bool>(alookup.a.cs,gi,threadbool[m]));
+                                gi->boolitems.push_back(new ameasoutcome<bool>(alookupa,gi,threadbool[m]));
                                 wi->gnames[m] = gi->name;
                                 wi->last = k+1 == iter.size();
                             }
@@ -5194,7 +5269,8 @@ public:
             }
             case mtdiscrete:
             {
-                auto wi = new checkdiscreteitem<int>(*alookup.a.ts);
+                auto alookupa = dynamic_cast<tally*>(alookup.a);
+                auto wi = new checkdiscreteitem<int>(*alookupa);
                 populatewi<int>(_ws, wi, threadint,  items, eqclass,
                     glist, nslist, todo );
                 for (int m = 0; m < eqclass.size(); ++m)
@@ -5204,7 +5280,7 @@ public:
                         // auto gi = (graphitem*)_ws->items[items[eqclass[m]]];
                         if (graphitem* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[m]]]))
                         {
-                            gi->intitems.push_back(new ameasoutcome<int>(alookup.a.ts,gi,threadint[m]));
+                            gi->intitems.push_back(new ameasoutcome<int>(alookupa,gi,threadint[m]));
                             wi->gnames[m] = gi->name;
                         }
                         else
@@ -5217,7 +5293,8 @@ public:
             }
             case mtcontinuous:
             {
-                auto wi = new checkcontinuousitem<double>(*alookup.a.ms);
+                auto alookupa = dynamic_cast<meas*>(alookup.a);
+                auto wi = new checkcontinuousitem<double>(*alookupa);
                 populatewi<double>(_ws, wi, threaddouble,  items, eqclass,
                     glist, nslist, todo );
                 for (int m = 0; m < eqclass.size(); ++m)
@@ -5227,7 +5304,7 @@ public:
                         // auto gi = (graphitem*)_ws->items[items[eqclass[m]]];
                         if (graphitem* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[m]]]))
                         {
-                            gi->doubleitems.push_back(new ameasoutcome<double>(alookup.a.ms,gi,threaddouble[m]));
+                            gi->doubleitems.push_back(new ameasoutcome<double>(alookupa,gi,threaddouble[m]));
                             wi->gnames[m] = gi->name;
                         }
                         else
@@ -5240,7 +5317,8 @@ public:
             }
             case mtset:
             {
-                auto wi = new checksetitem<setitr*>(*alookup.a.ss);
+                auto alookupa = dynamic_cast<set*>(alookup.a);
+                auto wi = new checksetitem<setitr*>(*alookupa);
                 populatewi<setitr*>(_ws, wi, threadset,  items, eqclass,
                     glist, nslist, todo );
                 for (int m = 0; m < eqclass.size(); ++m)
@@ -5250,7 +5328,7 @@ public:
                         // auto gi = (graphitem*)_ws->items[items[eqclass[m]]];
                         if (graphitem* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[m]]]))
                         {
-                            gi->setitems.push_back(new setoutcome<setitr*>(alookup.a.ss,gi,threadset[m]));
+                            gi->setitems.push_back(new setoutcome<setitr*>(alookupa,gi,threadset[m]));
                             wi->gnames[m] = gi->name;
                         }
                         else
@@ -5300,7 +5378,8 @@ public:
             }
             case mttuple:
             {
-                auto wi = new checktupleitem<setitr*>(*alookup.a.os);
+                auto alookupa = dynamic_cast<set*>(alookup.a);
+                auto wi = new checktupleitem<setitr*>(*alookupa);
                 populatewi<setitr*>(_ws, wi, threadtuple,  items, eqclass,
                     glist, nslist, todo );
                 for (int m = 0; m < eqclass.size(); ++m)
@@ -5310,7 +5389,7 @@ public:
                         // auto gi = (graphitem*)_ws->items[items[eqclass[m]]];
                         if (graphitem* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[m]]]))
                         {
-                            gi->tupleitems.push_back(new tupleoutcome<setitr*>(alookup.a.os,gi,threadset[m]));
+                            gi->tupleitems.push_back(new tupleoutcome<setitr*>(alookupa,gi,threadset[m]));
                             wi->gnames[m] = gi->name;
                         }
                         else
@@ -5323,7 +5402,8 @@ public:
             }
             case mtstring:
             {
-                auto wi = new checkstringitem<std::string*>(*alookup.a.rs);
+                auto alookupa = dynamic_cast<strmeas*>(alookup.a);
+                auto wi = new checkstringitem<std::string*>(*alookupa);
                 populatewi<std::string*>(_ws, wi, threadstring,  items, eqclass,
                     glist, nslist, todo );
                 for (int m = 0; m < eqclass.size(); ++m)
@@ -5332,7 +5412,7 @@ public:
                     {
                         if (graphitem* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[m]]]))
                         {
-                            gi->stringitems.push_back(new stringoutcome<std::string*>(alookup.a.rs,gi,threadstring[m]));
+                            gi->stringitems.push_back(new stringoutcome<std::string*>(alookupa,gi,threadstring[m]));
                             wi->gnames[m] = gi->name;
                         }
                         else
@@ -5345,7 +5425,8 @@ public:
             }
             case mtgraph:
             {
-                auto wi = new checkgraphitem<neighborstype*>(*alookup.a.gs);
+                auto alookupa = dynamic_cast<gmeas*>(alookup.a);
+                auto wi = new checkgraphitem<neighborstype*>(*alookupa);
                 populatewi<neighborstype*>(_ws, wi, threadgraph,  items, eqclass,
                     glist, nslist, todo );
                 for (int m = 0; m < eqclass.size(); ++m)
@@ -5354,7 +5435,7 @@ public:
                     {
                         if (graphitem* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[m]]]))
                         {
-                            gi->graphitems.push_back(new gmeasoutcome<neighborstype*>(alookup.a.gs,gi,threadgraph[m]));
+                            gi->graphitems.push_back(new gmeasoutcome<neighborstype*>(alookupa,gi,threadgraph[m]));
                             wi->gnames[m] = gi->name;
                         }
                         else
