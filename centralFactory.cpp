@@ -117,6 +117,11 @@ public:
         measFactory.clear();
         critFactory.clear();
         tallyFactory.clear();
+        setFactory.clear();
+        tupleFactory.clear();
+        stringFactory.clear();
+        graphFactory.clear();
+        uncastFactory.clear();
         for (LibHandle h : handles_) {
 #if defined(_WIN32)
             FreeLibrary(h);
