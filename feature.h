@@ -64,7 +64,7 @@ inline configfeature* globalcfg;
 
 #define THREADCHECKCRITERION
 
-#define PLUGINSFOLDER "./plugins"
+#define PLUGINSFOLDER "./cmake-build-debug/plugins"
 #define COMMENTSTARTDELIMITER "/*"
 #define COMMENTENDDELIMITER "*/"
 #define COMMENTENTIRELINEDELIMITER "////"

@@ -7,6 +7,7 @@
 #include <iostream>
 #include <ostream>
 #include <vector>
+#include <algorithm>
 
 #define KNMAXCLIQUESIZE 30
 #define INDNMAXINDSIZE 30
@@ -196,6 +197,33 @@ bool existsiso2( const int* m1, const int* m2, const graphtype* g1, const neighb
 
 bool existsiso3(const int* m1, const int* m2, const graphtype* g1, neighbors* ns1, const graphtype* g2, neighbors* ns2 );
 // used for debugging fingerprints, does same as existsiso2 except internally uses enumisomorphismscore instead of FPcmp
+
+template <typename T, typename Predicate>
+bool test_k_subsets_perm(const std::vector<T>& items, std::size_t k, Predicate test_fn) {
+    const std::size_t n = items.size();
+    if (k > n) return false;
+
+    // Mask with k true values at the front, (n - k) false values at the back
+    std::vector<uint8_t> mask(n, false);
+    std::fill(mask.begin(), mask.begin() + k, true);
+
+    std::vector<T> current_subset;
+    current_subset.reserve(k);
+
+    do {
+        current_subset.clear();
+        for (std::size_t i = 0; i < n; ++i) {
+            if (mask[i]) {
+                current_subset.push_back(items[i]);
+            }
+        }
+
+        if (test_fn(current_subset)) {
+            return true;
+        }
+    } while (std::prev_permutation(mask.begin(), mask.end()));
+    return false;
+}
 
 void enumsizedsubsets(int sizestart, int sizeend, int* seq, int start, int stop, std::vector<int>* res);
 

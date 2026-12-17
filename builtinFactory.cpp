@@ -115,7 +115,6 @@ inline void register_plugin(PameasContext& ctx)
 
     ctx.measFactory.registerClass<avgdegreemeas>();
     ctx.measFactory.registerClass<legacygirthmeas>();
-    ctx.measFactory.registerClass<maxcliquemeas>();
     ctx.measFactory.registerClass<connectedmeas>();
     ctx.measFactory.registerClass<radiusmeas>();
     ctx.measFactory.registerClass<circumferencemeas>();
@@ -189,6 +188,8 @@ inline void register_plugin(PameasContext& ctx)
     ctx.tallyFactory.registerClass<embedstally>();
     ctx.tallyFactory.registerClass<randomtally>();
     ctx.tallyFactory.registerClass<roundtally>();
+    ctx.tallyFactory.registerClass<maxcliquetally>();
+    ctx.tallyFactory.registerClass<maxindtally>();
 
 
     /*

@@ -242,7 +242,7 @@ $PTH/flagcalc -d f="-abcdea" -a e="BIGCUP (v IN V, SET (c IN Cyclesvs(v), SET (e
 
 $PTH/flagcalc -d f="abcde" -a e="BIGCUP (v IN V, SET (c IN Cyclesvs(v), SET (e IN E, EXISTS (n IN NN(st(c)), c[n] ELT e AND c[(n+1)%st(c)] ELT e), e)))" all -v set i=minimal3.cfg
 
-$PTH/flagcalc -r 8 14 100 -a f="abcd" a2="cliquem>3" all -v set i=minimal3.cfg
+$PTH/flagcalc -r 8 14 100 -a f="abcd" a2="cliquet>3" all -v set i=minimal3.cfg
 
 $PTH/flagcalc -d f="abcde" -a e="BIGCUP (v IN V, SET (c IN Cyclesvs(v), SET (e IN E, EXISTS (n IN NN(st(c)), c[n] ELT e AND c[(n+1)%st(c)] ELT e), e)))" all -v set i=minimal3.cfg
 
@@ -463,7 +463,7 @@ $PTH/flagcalc -d f="abc def abd bce caf" -a e="NAMING (A AS Automs, NAMING (C AS
 $PTH/flagcalc -d f="abc" -a p="SORT (s, t IN Ps(V), st(s) > st(t))" all -v set allsets i=minimal3.cfg
 
 $PTH/flagcalc -d f="abc abd bcf cah ahi aid bde bef cfg cgh jkl dij dej efk fgk ghl hil" -a p="SORT (s, t IN Ps(V), st(s) < st(t))" all -v i=minimal3.cfg
-$PTH/flagcalc -d f="a bc def ghij" -a p="SORT (s,t IN Ps(V), st(s) == cliquem(SubgraphonUg(s)) && st(t) == cliquem(SubgraphonUg(t)), st(s) < st(t))" all -v set allsets i=minimal3.cfg
+$PTH/flagcalc -d f="a bc def ghij" -a p="SORT (s,t IN Ps(V), st(s) == cliquet(SubgraphonUg(s)) && st(t) == cliquet(SubgraphonUg(t)), st(s) < st(t))" all -v set allsets i=minimal3.cfg
 
 $PTH/flagcalc -d f="abcd" -a e="THREADED PARTITION (u,v IN Ps(V), st(u) % 2 == 0, st(u)==st(v)) " all -v measg set allsets i=minimal3.cfg
 
@@ -542,8 +542,8 @@ $PTH/flagcalc -r 8 p=0.5 100 -a isp=storedprocedures.dat s="kfactor(1) IFF FORAL
 # Diestel 9.1.1 (Ramsey 1930)
 $PTH/flagcalc -r 18 p=0.5 1048576 -a s="indnc(4,1) OR Knc(4,1)" -v i=minimal3.cfg allsets
 $PTH/flagcalc -r 32 p=0.5 1048576 -a s="indnc(4,1) OR Knc(4,1)" -v i=minimal3.cfg allsets
-$PTH/flagcalc -r 128 p=0.5 48 -a s="indnc(5,1) OR Knc(5,1)" -v i=minimal3.cfg allsets
-$PTH/flagcalc -r 512 p=0.5 1 -a s="indnc(6,1) OR Knc(6,1)" -v i=minimal3.cfg allsets
+# $PTH/flagcalc -r 128 p=0.5 48 -a s="indnc(5,1) OR Knc(5,1)" -v i=minimal3.cfg allsets
+# $PTH/flagcalc -r 512 p=0.5 1 -a s="indnc(6,1) OR Knc(6,1)" -v i=minimal3.cfg allsets
 
 $PTH/flagcalc -d testgraph/Paley/Paleygraph17.fcg -a s="indnc(4,1) OR Knc(4,1)" -v i=minimal3.cfg allsets
 

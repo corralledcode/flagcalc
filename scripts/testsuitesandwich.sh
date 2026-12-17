@@ -11,15 +11,15 @@ $PTH/flagcalc -d f="-abcda" -a a="Lovaszthetam"
 
 # Lovasz's Sandwich Theorem (1979)
 
-$PTH/flagcalc -r 10 p=0.5 100 -a s="NAMING (theta AS Lovaszthetam(Complementg), cliquem <= theta AND theta <= Chit)" -v i=minimal3.cfg
+$PTH/flagcalc -r 10 p=0.5 100 -a s="NAMING (theta AS Lovaszthetam(Complementg), cliquet <= theta AND theta <= Chit)" -v i=minimal3.cfg
 
 $PTH/flagcalc -r 12 p=0.5 1000 -a a="Lovaszthetam" -v i=minimal3.cfg
 
-$PTH/flagcalc -d testplanar.dat -a z="cliquem(Complementg)" a="Lovaszthetam" z="Chigreedyt(Complementg)" -v allmeas crit alltally
+$PTH/flagcalc -d testplanar.dat -a z="cliquet(Complementg)" a="Lovaszthetam" z="Chigreedyt(Complementg)" -v allmeas crit alltally
 
-$PTH/flagcalc -d testplanar.dat -a z="cliquem" a="Lovaszthetam(Complementg)" z="Chigreedyt" -v allmeas crit alltally
+$PTH/flagcalc -d testplanar.dat -a z="cliquet" a="Lovaszthetam(Complementg)" z="Chigreedyt" -v allmeas crit alltally
 
-$PTH/flagcalc -d testplanar.dat -a s="NAMING (theta AS Lovaszthetam(Complementg), cliquem <= theta AND theta <= Chit)" -v allmeas crit alltally rt
+$PTH/flagcalc -d testplanar.dat -a s="NAMING (theta AS Lovaszthetam(Complementg), cliquet <= theta AND theta <= Chit)" -v allmeas crit alltally rt
 
 # Vertex transitive graphs
 

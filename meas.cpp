@@ -11,6 +11,8 @@
 
 // #include "cudagraph.cuh"
 // #include "cudaengine.cuh"
+#include <ranges>
+#include <vector>
 
 
 class kncrit : public crit
@@ -28,22 +30,19 @@ public:
             return true;
         graphtype* g = ns->g;
         int dim = g->dim;
-        std::vector<int> subsets {};
-        enumsizedsubsets(0,n,nullptr,0,dim,&subsets);
-        bool found = false;
         int foundcnt = 0;
-        int j = 0;
-        const int l = subsets.size()/n;
-        while (foundcnt < mincnt && j < l) {
-            found = true;
-            for (auto i = 0; found && (i < n); ++i) {
-                for (auto k = i+1; found && (k < n); ++k)
-                    found = found && g->adjacencymatrix[dim*subsets[j*n + i] + subsets[j*n + k]];
-            }
-            foundcnt += (found ? 1 : 0);
-            ++j;
-        }
-        return negated != (foundcnt >= mincnt);
+        // Define test_fn as a lambda capturing target_sum and valid_count
+        auto test_fn = [&](const std::vector<int>& subset) -> bool {
+            bool complete = true;
+            for (auto i = 0; i < subset.size() && complete; ++i)
+                for (auto j = i+1; j < subset.size() && complete; ++j)
+                    complete = complete && g->adjacencymatrix[dim*subset[i] + subset[j]];
+            if (complete)
+                foundcnt++;
+            return foundcnt >= mincnt;
+        };
+        auto res = test_k_subsets_perm(range_to_n(dim),n,test_fn );
+        return negated != res;
     }
     bool takemeas( const int idx, const params& ps) override {
         auto ns = (*rec->nsptrs)[idx];
@@ -60,179 +59,98 @@ public:
 
 };
 
-class indncrit : public crit
+inline bool embedskn(neighborstype* ns, const int n, const int mincnt)
 {
-public:
-    const int n;
-    bool takemeas( neighborstype* ns, const params& ps) override {
-        int mincnt;
-        if (ps.empty() || ps[0].t != mtdiscrete)
-            mincnt = 1;
-        else
-            mincnt = ps[0].v.iv;
-        if (n <= 0)
-            return true;
-        graphtype* g = ns->g;
-        int dim = g->dim;
-        std::vector<int> subsets {};
-        enumsizedsubsets(0,n,nullptr,0,dim,&subsets);
-        bool found = false;
-        int foundcnt = 0;
-        int j = 0;
-        const int l = subsets.size()/n;
-        while (foundcnt < mincnt && j < l) {
-            found = true;
-            for (auto i = 0; found && (i < n); ++i) {
-                for (auto k = i+1; found && (k < n); ++k)
-                    found = found && !g->adjacencymatrix[dim*subsets[j*n + i] + subsets[j*n + k]];
-            }
-            foundcnt += (found ? 1 : 0);
-            ++j;
-        }
-        return negated != (foundcnt >= mincnt);
-    }
-    bool takemeas( const int idx, const params& ps) override {
-        auto ns = (*rec->nsptrs)[idx];
-        return takemeas(ns,ps);
-    }
-    indncrit( mrecords* recin , const int nin) : crit(recin ,"indn"+std::to_string(nin),"independent set of size" + std::to_string(nin) + " criterion"), n{nin}
-    {
-        valms p1 {};
-        p1.t = measuretype::mtdiscrete;
-        nps.push_back(std::pair{"n",p1});
-        bindnamedparams();
-    }
-};
+    graphtype* g = ns->g;
+    int dim = g->dim;
+    int foundcnt = 0;
+    // Define test_fn as a lambda capturing target_sum and valid_count
+    auto test_fn = [&](const std::vector<int>& subset) -> bool {
+        bool complete = true;
+        for (auto i = 0; i < subset.size() && complete; ++i)
+            for (auto j = i+1; j < subset.size() && complete; ++j)
+                complete = complete && g->adjacencymatrix[dim*subset[i] + subset[j]];
+        if (complete)
+            foundcnt++;
+        return foundcnt >= mincnt;
+    };
+    auto res = test_k_subsets_perm(range_to_n(dim),n,test_fn );
+    return res;
+}
 
 
 class knpcrit : public crit {
-protected:
-    std::vector<kncrit*> kns {};
 public:
-    void populatekns() {
-        kns.resize(KNMAXCLIQUESIZE);
-        for (int i = 0; i < KNMAXCLIQUESIZE; ++i) {
-            auto kn = new kncrit(rec,i);
-            kns[i] = kn;
-        }
-    }
     bool takemeas( neighborstype* ns, const params& ps ) override {
-        params newps {};
+        int mincnt = 1;
+        int knsz = 1;
         if (ps.size() >= 1 && ps[0].t == measuretype::mtdiscrete) {
-            int ksz = ps[0].v.iv;
-            int mincnt = 1;
+            knsz = ps[0].v.iv;
             if (ps.size() == 2 && ps[1].t == measuretype::mtdiscrete)
             {
                 mincnt = ps[1].v.iv;
-                newps.push_back(ps[1]);
-            }
-            if (0<=ksz && ksz < KNMAXCLIQUESIZE)
-            {
-                return negated != kns[ksz]->takemeas(ns,newps);
-            } else {
-                std::cout<< "Increase KNMAXCLIQUESIZE compiler define (current value " + std::to_string(KNMAXCLIQUESIZE) + ")";
-                return false;
             }
         }
-        // recode to prepare kn's in advance, and perhaps a faster algorithm than using FP
+        return embedskn(ns,knsz,mincnt) != negated;
     }
     bool takemeas( const int idx, const params& ps ) override {
-        params newps {};
-        if (ps.size() >= 1 && ps[0].t == measuretype::mtdiscrete) {
-            int ksz = ps[0].v.iv;
-            int mincnt = 1;
-            if (ps.size() == 2 && ps[1].t == measuretype::mtdiscrete)
-            {
-                mincnt = ps[1].v.iv;
-                newps.push_back(ps[1]);
-            }
-            if (0<=ksz && ksz < KNMAXCLIQUESIZE)
-            {
-                return negated != kns[ksz]->takemeas(idx,newps);
-            } else {
-                std::cout<< "Increase KNMAXCLIQUESIZE compiler define (current value " + std::to_string(KNMAXCLIQUESIZE) + ")";
-                return false;
-            }
-        }
-        // recode to prepare kn's in advance, and perhaps a faster algorithm than using FP
+        auto ns = (*rec->nsptrs)[idx];
+        return takemeas(ns,ps);
     }
     knpcrit( mrecords* recin  ) : crit( recin ,"Knc","Parameterized K_n criterion (parameters are complete set size and min count)") {
-        populatekns();
         valms p1 {};
         p1.t = measuretype::mtdiscrete;
         nps.push_back(std::pair{"n",p1});
         nps.push_back(std::pair{"mincnt",p1});
         bindnamedparams();
-    }
-    ~knpcrit() {
-        for (auto kn : kns)
-            delete kn;
     }
 };
 
+inline bool embedsindn(neighborstype* ns, const int n, const int mincnt)
+{
+    graphtype* g = ns->g;
+    int dim = g->dim;
+    int foundcnt = 0;
+    // Define test_fn as a lambda capturing target_sum and valid_count
+    auto test_fn = [&](const std::vector<int>& subset) -> bool {
+        bool ind = true;
+        for (auto i = 0; i < subset.size() && ind; ++i)
+            for (auto j = i+1; j < subset.size() && ind; ++j)
+                ind = ind && !g->adjacencymatrix[dim*subset[i] + subset[j]];
+        if (ind)
+            foundcnt++;
+        return foundcnt >= mincnt;
+    };
+    auto res = test_k_subsets_perm(range_to_n(dim),n,test_fn );
+    return res;
+}
+
+
 class indnpcrit : public crit {
-protected:
-    std::vector<indncrit*> indns {};
 public:
-    void populateindns() {
-        indns.resize(INDNMAXINDSIZE);
-        for (int i = 0; i < INDNMAXINDSIZE; ++i) {
-            auto indn = new indncrit(rec,i);
-            indns[i] = indn;
-        }
-    }
     bool takemeas( neighborstype* ns, const params& ps ) override {
-        params newps {};
+        int mincnt = 1;
+        int knsz = 1;
         if (ps.size() >= 1 && ps[0].t == measuretype::mtdiscrete) {
-            int indsz = ps[0].v.iv;
-            int mincnt = 1;
+            knsz = ps[0].v.iv;
             if (ps.size() == 2 && ps[1].t == measuretype::mtdiscrete)
             {
                 mincnt = ps[1].v.iv;
-                newps.push_back(ps[1]);
-            }
-            if (0<=indsz && indsz <= INDNMAXINDSIZE)
-            {
-                return negated != indns[indsz]->takemeas(ns,newps);
-            } else {
-                std::cout<< "Increase INDNMAXINDSIZE compiler define (current value " + std::to_string(INDNMAXINDSIZE) + ")";
-                return false;
             }
         }
-        // recode to prepare kn's in advance, and perhaps a faster algorithm than using FP
+        return embedsindn(ns,knsz,mincnt) != negated;
     }
     bool takemeas( const int idx, const params& ps ) override {
-        params newps {};
-        if (ps.size() >= 1 && ps[0].t == measuretype::mtdiscrete) {
-            int indsz = ps[0].v.iv;
-            int mincnt = 1;
-            if (ps.size() == 2 && ps[1].t == measuretype::mtdiscrete)
-            {
-                mincnt = ps[1].v.iv;
-                newps.push_back(ps[1]);
-            }
-            if (0<=indsz && indsz <= INDNMAXINDSIZE)
-            {
-                return negated != indns[indsz]->takemeas(idx,newps);
-            } else {
-                std::cout<< "Increase INDNMAXINDSIZE compiler define (current value " + std::to_string(INDNMAXINDSIZE) + ")";
-                return false;
-            }
-        }
-        // recode to prepare kn's in advance, and perhaps a faster algorithm than using FP
+        auto ns = (*rec->nsptrs)[idx];
+        return takemeas(ns,ps);
     }
 
     indnpcrit( mrecords* recin  ) : crit( recin ,"indnc","Parameterized Ind_n criterion (parameters are independent set size and min count)") {
-        populateindns();
         valms p1 {};
         p1.t = measuretype::mtdiscrete;
         nps.push_back(std::pair{"n",p1});
         nps.push_back(std::pair{"mincnt",p1});
         bindnamedparams();
-    }
-    ~indnpcrit() {
-        for (auto indn : indns)
-            delete indn;
     }
 };
 
@@ -745,13 +663,11 @@ public:
     int takemeas( const int idx, const params& ps ) {
         return (*rec->gptrs)[idx]->dim;
     }
-
     dimtally(mrecords* recin) : tally( recin, "dimm", "Graph's dimension") {}
 };
 
 class edgecnttally : public tally {
 public:
-
     int takemeas( neighborstype* ns, const params& ps ) {
         return edgecnt(ns->g);
     }
@@ -1088,33 +1004,38 @@ public:
 };
 
 
-class maxcliquemeas : public meas {
+class maxcliquetally : public tally {
 public:
-    maxcliquemeas(mrecords* recin) : meas(recin,"cliquem","Graph's largest clique") {}
-    double takemeas( neighborstype* ns, const params& ps) override {
-        std::vector<kncrit*> kns {};
+    maxcliquetally(mrecords* recin) : tally(recin,"cliquet","Graph's largest clique") {}
+    int takemeas( neighborstype* ns, const params& ps) override {
         for (int n = 2; n <= ns->dim; ++n) {
-            auto kn = new kncrit(rec,n);
-            kns.push_back(kn);
-            if (!(kn->takemeas(ns,ps))) {
-                for (auto kn : kns)
-                    delete kn;
-                kns.clear();
+            if (!embedskn(ns,n,1))
                 return n-1;
-            }
         }
-        for (auto kn : kns)
-            delete kn;
-        kns.clear();
         return ns->dim;
-
     }
-
-    double takemeas( const int idx, const params& ps ) override {
+    int takemeas( const int idx, const params& ps ) override {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
     }
 };
+
+class maxindtally : public tally {
+public:
+    maxindtally(mrecords* recin) : tally(recin,"alphat","Graph's largest independent set") {}
+    int takemeas( neighborstype* ns, const params& ps) override {
+        for (int n = 2; n <= ns->dim; ++n) {
+            if (!embedsindn(ns,n,1))
+                return n-1;
+        }
+        return ns->dim;
+    }
+    int takemeas( const int idx, const params& ps ) override {
+        neighborstype* ns = (*rec->nsptrs)[idx];
+        return takemeas(ns,ps);
+    }
+};
+
 
 class connectedmeas : public meas
 {

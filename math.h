@@ -12,6 +12,7 @@
 #include <sstream>
 #include <cstring>
 #include <functional>
+#include <numeric>
 #include <regex>
 
 #include "graphio.h"
@@ -36,6 +37,13 @@ struct logicalsentence {
     logicalconnective lc {logicalconnective::lcand};
     bool negated {false};
 };
+
+inline std::vector<int> range_to_n(int n) {
+    std::vector<int> v(n);
+    std::iota(v.begin(), v.end(), 0);
+    return v;
+}
+
 
 bool evalsentence( logicalsentence ls, std::vector<bool> literals );
 

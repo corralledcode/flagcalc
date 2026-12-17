@@ -30,10 +30,10 @@ $PTH/flagcalc -r 10 18 100 -a a="dm * dimm == 2 * edgecm" all -v i=minimal3.cfg
 # Mantel's Theorem: should return 0 out of 2000
 $PTH/flagcalc -r 10 18 2000 -a c=cr1 s2="edgecm > dimm^2/4" all -v i=minimal3.cfg
 
-# abcd is a K_4; "ft" tests how many ways K_4 embeds in the graph; cliquem returns the highest clique found in the graph
-# altogether, the cliquem < 4 should be true for exactly the number of ft's returning result==0
+# abcd is a K_4; "ft" tests how many ways K_4 embeds in the graph; cliquet returns the highest clique found in the graph
+# altogether, the cliquet < 4 should be true for exactly the number of ft's returning result==0
 # Note as well: this run is on 3000 random graphs on 10 vertices
-$PTH/flagcalc -r 10 15 3000 -a ft="abcd" s="cliquem < 4" all -v i=minimal3.cfg
+$PTH/flagcalc -r 10 15 3000 -a ft="abcd" s="cliquet < 4" all -v i=minimal3.cfg
 
 # Diestel prop 1.3.3. Note we output to out6.dat all the evidentiary graphs found
 # (that is, those that past the first "iteration" Deltam > 2 ("max degree > 2")
@@ -51,8 +51,8 @@ $PTH/flagcalc -d graphout/out6.dat -a is="sentence.dat" s2="radiusm <= diamm AND
 # If any are trees, it checks if their diameter is greater than 2. No real point, just a random query
 $PTH/flagcalc -d graphout/out4.dat -a ia="sentence.dat" s2="diamc(2)" all -v i=minimal3.cfg
 
-# This should return all true, since it feeds cliquem right back into Knc
-$PTH/flagcalc -d graphout/out4.dat -a s="Knc(cliquem,1)" all -v i=minimal3.cfg
+# This should return all true, since it feeds cliquet right back into Knc
+$PTH/flagcalc -d graphout/out4.dat -a s="Knc(cliquet,1)" all -v i=minimal3.cfg
 
 # This is also rather meaningless: the first criterion is that the graph have finite radius (i.e. it be 1-connected)
 # the second criterion asks if it has less than radiusm many connected components:

@@ -1896,8 +1896,31 @@ bool existsiso3(const int* m1, const int* m2, const graphtype* g1, neighbors* ns
 
 
 
+template <typename T, typename Predicate>
+void test_all_subsets_bitmask(const std::vector<T>& items, Predicate test_fn) {
+    const std::size_t n = items.size();
+    // Guard against bitshift overflow (64-bit integer holds up to 63 bits safely for loop bound)
+    if (n >= 64) return;
 
+    const std::uint64_t total_subsets = 1ULL << n;
+    std::vector<T> current_subset;
+    current_subset.reserve(n); // Allocate once to prevent heap churn
 
+    for (std::uint64_t mask = 0; mask < total_subsets; ++mask) {
+        current_subset.clear();
+
+        for (std::size_t i = 0; i < n; ++i) {
+            if ((mask >> i) & 1ULL) {
+                current_subset.push_back(items[i]);
+            }
+        }
+
+        if (test_fn(current_subset)) {
+
+            // Handle passing subset (e.g., print, increment counter, or return early)
+        }
+    }
+}
 
 void enumsizedsubsets(int sizestart, int sizeend, int* seq, int start, int stop, std::vector<int>* res) {
     if (start > stop)

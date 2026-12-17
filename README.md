@@ -157,7 +157,7 @@ or, for that matter,
 
 [forestc] != [treec]
 
-4. -a s=”[Knc](5,6)” s2=”[cliquem] == 6” all
+4. -a s=”[Knc](5,6)” s2=”[cliquet] == 6” all
 
 This aims to give a computer-assisted answer the question: of all graphs in the workspace embedding at least six distinct copies of K_5 (the complete graph on five vertices), how many also embed a K_6?
 
