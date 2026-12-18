@@ -15,7 +15,7 @@ class graphoutcome;
 
 class graphitem : public abstractgraphitem {
 public:
-    std::vector<graphoutcome<int>*> intitems {};
+    std::vector<graphoutcome<LONGINT>*> intitems {};
     std::vector<graphoutcome<bool>*> boolitems {};
     std::vector<graphoutcome<double>*> doubleitems {};
     std::vector<graphoutcome<setitr*>*> setitems {};
@@ -97,27 +97,27 @@ public:
     std::string longname() override {return "User comment";}
 };
 
-class fpoutcome : public graphoutcome<int> {
+class fpoutcome : public graphoutcome<LONGINT> {
 public:
     const FP* fp;
-    fpoutcome(const FP* infp, const graphitem* giin, const int newvalue) : graphoutcome<int>(giin,newvalue),fp{infp} {}
+    fpoutcome(const FP* infp, const graphitem* giin, const int newvalue) : graphoutcome<LONGINT>(giin,newvalue),fp{infp} {}
     std::string name() override {return "FP";}
     std::string longname() override {return "Fingerprint";}
 };
 
-class automorphismsoutcome : public graphoutcome<int> {
+class automorphismsoutcome : public graphoutcome<LONGINT> {
 public:
     std::string name() override {return "automorphisms";}
     std::string longname() override {return "Number of automorphisms";}
-    automorphismsoutcome(const graphitem* giin, const int newvalue) : graphoutcome<int>(giin,newvalue) {}
+    automorphismsoutcome(const graphitem* giin, const int newvalue) : graphoutcome<LONGINT>(giin,newvalue) {}
 };
 
-class isomorphismsoutcome : public graphoutcome<int> {
+class isomorphismsoutcome : public graphoutcome<LONGINT> {
 public:
     const graphitem* gi2;
     std::string name() override {return "isomorphisms";}
     std::string longname() override {return "Number of automorphisms with adjacent graph";}
-    isomorphismsoutcome(const graphitem* gi2in, const graphitem* giin, const int newvalue) : graphoutcome<int>(giin,newvalue), gi2{gi2in} {}
+    isomorphismsoutcome(const graphitem* gi2in, const graphitem* giin, const int newvalue) : graphoutcome<LONGINT>(giin,newvalue), gi2{gi2in} {}
 };
 
 template<typename Tm>

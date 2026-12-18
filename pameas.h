@@ -168,11 +168,11 @@ public:
         : TypedAbstractMeas<bool>(recin,  shortnamein, name) {}
 };
 
-class tally : public TypedAbstractMeas<int>
+class tally : public TypedAbstractMeas<LONGINT>
 {
 public:
     tally( mrecords* recin , const std::string shortnamein, const std::string name)
-        : TypedAbstractMeas<int>(recin,  shortnamein, name) {}
+        : TypedAbstractMeas<LONGINT>(recin,  shortnamein, name) {}
 };
 
 class set : public TypedAbstractMeas<setitr*>

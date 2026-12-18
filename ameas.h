@@ -489,7 +489,7 @@ public:
     std::vector<neighborstype*>* nsptrs;
 
     thrrecords<bool> boolrecs;
-    thrrecords<int> intrecs;
+    thrrecords<LONGINT> intrecs;
     thrrecords<double> doublerecs;
     thrrecords<setitr*> setrecs;
     thrrecords<setitr*> tuplerecs;
@@ -1069,7 +1069,7 @@ public:
     formulaclass* fc;
 
 
-    int takemeas( neighborstype* ns, const params& ps ) override {
+    LONGINT takemeas( neighborstype* ns, const params& ps ) override {
         evalmformula* ef = new evalmformula(rec,ns);
         namedparams context {};
         int i = 0;
@@ -1083,7 +1083,7 @@ public:
         return out;
     }
 
-    int takemeas( const int idx, const params& ps ) override {
+    LONGINT takemeas( const int idx, const params& ps ) override {
         evalmformula* ef = new evalmformula(rec,idx);
         namedparams context {};
         int i = 0;
@@ -4578,7 +4578,7 @@ class TupletoSet : public set
 };
 
 class toInttally : public tally
-{public: int takemeas(const int idx, const params& ps) override
+{public: LONGINT takemeas(const int idx, const params& ps) override
     {LONGINT out; mtconverttodiscrete(ps[0],out); return out;}
     toInttally( mrecords* recin ) : tally(recin, "toInt", "Converts a value to an int value")
     {valms v {}; v.t = mtcontinuous; nps.push_back(std::pair{"input",v}); bindnamedparams();}};
@@ -4596,7 +4596,7 @@ class toBoolcrit : public crit
     {valms v {}; v.t = mtdiscrete; nps.push_back(std::pair{"input",v}); bindnamedparams();}};
 
 class roundtally : public tally
-{public: int takemeas(const int idx, const params& ps) override
+{public: LONGINT takemeas(const int idx, const params& ps) override
 {LONGINT out; mtroundtodiscrete(ps[0],out); return out;}
     roundtally( mrecords* recin ) : tally(recin, "round", "Rounds a value to nearest int")
 {valms v {}; v.t = mtcontinuous; nps.push_back(std::pair{"input",v}); bindnamedparams();}};

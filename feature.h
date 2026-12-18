@@ -1368,7 +1368,7 @@ public:
                         eqclasssize = sortedcnt -eqclass[i] + 1;
                     else
                         eqclasssize = eqclass[i+1]-eqclass[i];
-                    gi->intitems.push_back(new genericgraphoutcome<int>("eqclasssize","Equivalence class size",gi,eqclasssize));
+                    gi->intitems.push_back(new genericgraphoutcome<LONGINT>("eqclasssize","Equivalence class size",gi,eqclasssize));
                 }
 /*
                 if (passed)
@@ -4711,7 +4711,7 @@ public:
         alltodo = true;
 
         std::vector<bool> threadbool {};
-        std::vector<int> threadint {};
+        std::vector<LONGINT> threadint {};
         std::vector<double> threaddouble {};
         std::vector<setitr*> threadset {};
         std::vector<setitr*> threadtuple {};
@@ -4753,7 +4753,7 @@ public:
                     runthreads<bool>(ilookup,ps,rec.boolrecs);
                     break;
                     case mtdiscrete:
-                    runthreads<int>(ilookup,ps,rec.intrecs);
+                    runthreads<LONGINT>(ilookup,ps,rec.intrecs);
                     break;
                     case mtcontinuous:
                     runthreads<double>(ilookup,ps,rec.doublerecs);
@@ -4781,7 +4781,7 @@ public:
                     runthreadspartial<bool>(ilookup,ps,rec.boolrecs,  &todo);
                     break;
                     case mtdiscrete:
-                    runthreadspartial<int>(ilookup,ps,rec.intrecs, &todo);
+                    runthreadspartial<LONGINT>(ilookup,ps,rec.intrecs, &todo);
                     break;
                     case mtcontinuous:
                     runthreadspartial<double>(ilookup,ps,rec.doublerecs, &todo);
@@ -4930,8 +4930,8 @@ public:
             case mtdiscrete:
             {
                 auto alookupa = dynamic_cast<tally*>(alookup.a);
-                auto wi = new checkdiscreteitem<int>(*alookupa);
-                populatewi<int>(_ws, wi, threadint,  items, eqclass,
+                auto wi = new checkdiscreteitem<LONGINT>(*alookupa);
+                populatewi<LONGINT>(_ws, wi, threadint,  items, eqclass,
                     glist, nslist, todo );
                 for (int m = 0; m < eqclass.size(); ++m)
                 {
@@ -4940,7 +4940,7 @@ public:
                         // auto gi = (graphitem*)_ws->items[items[eqclass[m]]];
                         if (graphitem* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[m]]]))
                         {
-                            gi->intitems.push_back(new ameasoutcome<int>(alookupa,gi,threadint[m]));
+                            gi->intitems.push_back(new ameasoutcome<LONGINT>(alookupa,gi,threadint[m]));
                             wi->gnames[m] = gi->name;
                         }
                         else

@@ -15,3 +15,9 @@ $PTH/flagcalc -r 512 p=0.05 1 -a a="NAMING (apsp AS CUDAallpairsshortestpathp, S
 $PTH/flagcalc -r 16 p=0.5 5000 -a a="NAMING (n AS 4, MAX (m IN 200, Knc(n,m), m))" -v i=minimal3.cfg set allsets
 $PTH/flagcalc -r 16 p=0.5 10 -a p="TUPLE (n IN 7, << n+1, AVERAGE (G IN BIN(\"r0\"), MAX (m IN 200, Knc(G,n+1,m), m))>>)" once -v i=minimal3.cfg set allsets
 $PTH/flagcalc -r 16 p=0.5 200 -a p="TUPLE (n IN 6, << n+1, THREADED AVERAGE (G IN BIN(\"r0\"),  MAX (m IN 200, Knc(G,n+1,m), m))>>)" once -v i=minimal3.cfg set allsets
+$PTH/flagcalc -r 16 p=0.25 200 -a p="TUPLE (n IN 6, << n+1, THREADED AVERAGE (G IN BIN(\"r0\"),  MAX (m IN 100, Knc(G,n+1,m), m))>>)" once -v i=minimal3.cfg set allsets
+$PTH/flagcalc -r 16 p=0.5 15 -a s="FORALL (n IN dimm, MAX (m IN 200, Knc(n+1,m), m) == CUDAncliquecountt(n+1))" -v i=minimal3.cfg set allsets
+
+# note at p=0.5 well out of bounds of an integer
+$PTH/flagcalc -r 1024 p=0.25 1 -a a="CUDAncliquecountt(8)" -v i=minimal3.cfg
+$PTH/flagcalc -r 1024 p=0.5 1 -a a="CUDAncliquecountt(8)" -v i=minimal3.cfg

@@ -157,7 +157,7 @@ public:
 class Kntally : public tally
 {
 public:
-    int takemeas( neighborstype* ns, const params& ps ) override
+    LONGINT takemeas( neighborstype* ns, const params& ps ) override
     {
         int ksz = 0;
         if (ps.size() >= 1 && ps[0].t == mtdiscrete)
@@ -186,7 +186,7 @@ public:
         }
         return foundcnt;
     }
-    int takemeas( const int idx, const params& ps ) override
+    LONGINT takemeas( const int idx, const params& ps ) override
     {
         auto ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -203,7 +203,7 @@ public:
 class indntally : public tally
 {
 public:
-    int takemeas( neighborstype* ns, const params& ps ) override
+    LONGINT takemeas( neighborstype* ns, const params& ps ) override
     {
         int ksz = 0;
         if (ps.size() >= 1 && ps[0].t == mtdiscrete)
@@ -235,7 +235,7 @@ public:
         }
         return foundcnt;
     }
-    int takemeas( const int idx, const params& ps ) override
+    LONGINT takemeas( const int idx, const params& ps ) override
     {
         auto ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -656,11 +656,11 @@ public:
 
 class dimtally : public tally {
 public:
-    int takemeas(neighborstype* ns, const params& ps) override
+    LONGINT takemeas(neighborstype* ns, const params& ps) override
     {
         return ns->dim;
     }
-    int takemeas( const int idx, const params& ps ) {
+    LONGINT takemeas( const int idx, const params& ps ) {
         return (*rec->gptrs)[idx]->dim;
     }
     dimtally(mrecords* recin) : tally( recin, "dimm", "Graph's dimension") {}
@@ -668,10 +668,10 @@ public:
 
 class edgecnttally : public tally {
 public:
-    int takemeas( neighborstype* ns, const params& ps ) {
+    LONGINT takemeas( neighborstype* ns, const params& ps ) {
         return edgecnt(ns->g);
     }
-    int takemeas( const int idx, const params& ps ) {
+    LONGINT takemeas( const int idx, const params& ps ) {
         return edgecnt((*rec->gptrs)[idx]);
     }
     edgecnttally(mrecords* recin) : tally( recin, "edgecm", "Graph's edge count") {}
@@ -696,14 +696,14 @@ public:
 
 class mindegreetally : public tally {
 public:
-    int takemeas( neighborstype* ns, const params& ps ) {
+    LONGINT takemeas( neighborstype* ns, const params& ps ) {
         int min = ns->maxdegree;
         for (auto n = 0; n < ns->dim; ++n) {
             min = ns->degrees[n] < min ? ns->degrees[n] : min;
         }
         return min;
     }
-    int takemeas( const int idx, const params& ps ) {
+    LONGINT takemeas( const int idx, const params& ps ) {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas( ns, ps );
     }
@@ -712,10 +712,10 @@ public:
 
 class maxdegreetally : public tally {
 public:
-    int takemeas( neighborstype* ns, const params& ps ) {
+    LONGINT takemeas( neighborstype* ns, const params& ps ) {
         return ns->maxdegree;
     }
-    int takemeas( const int idx, const params& ps ) {
+    LONGINT takemeas( const int idx, const params& ps ) {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return ns->maxdegree;
     }
@@ -724,7 +724,7 @@ public:
 
 class randomtally : public tally {
 public:
-    int takemeas( neighborstype* ns, const params& ps ) {
+    LONGINT takemeas( neighborstype* ns, const params& ps ) {
 
         // 1. Obtain a random seed from the hardware
         std::random_device rd;
@@ -739,7 +739,7 @@ public:
         int random_num = distr(gen);
         return random_num;
     }
-    int takemeas( const int idx, const params& ps ) {
+    LONGINT takemeas( const int idx, const params& ps ) {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas( ns, ps );
     }
@@ -962,7 +962,7 @@ public:
         nps.push_back(std::pair{"n",p1});
         bindnamedparams();
     }
-    int takemeas(neighborstype* ns, const params& ps) override {
+    LONGINT takemeas(neighborstype* ns, const params& ps) override {
         auto g = ns->g;
         int p;
         if (ps.size() > 0)
@@ -995,7 +995,7 @@ public:
         delete visited;
         return res/(2*p);
     }
-    int takemeas(const int idx, const params& ps) override
+    LONGINT takemeas(const int idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -1007,14 +1007,14 @@ public:
 class maxcliquetally : public tally {
 public:
     maxcliquetally(mrecords* recin) : tally(recin,"cliquet","Graph's largest clique") {}
-    int takemeas( neighborstype* ns, const params& ps) override {
+    LONGINT takemeas( neighborstype* ns, const params& ps) override {
         for (int n = 2; n <= ns->dim; ++n) {
             if (!embedskn(ns,n,1))
                 return n-1;
         }
         return ns->dim;
     }
-    int takemeas( const int idx, const params& ps ) override {
+    LONGINT takemeas( const int idx, const params& ps ) override {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
     }
@@ -1023,14 +1023,14 @@ public:
 class maxindtally : public tally {
 public:
     maxindtally(mrecords* recin) : tally(recin,"alphat","Graph's largest independent set") {}
-    int takemeas( neighborstype* ns, const params& ps) override {
+    LONGINT takemeas( neighborstype* ns, const params& ps) override {
         for (int n = 2; n <= ns->dim; ++n) {
             if (!embedsindn(ns,n,1))
                 return n-1;
         }
         return ns->dim;
     }
-    int takemeas( const int idx, const params& ps ) override {
+    LONGINT takemeas( const int idx, const params& ps ) override {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
     }
@@ -1593,10 +1593,10 @@ public:
     embedstallyinternal( mrecords* recin , neighbors* flagnsin,FP* fpin)
         : tally(recin , "embedst","embeds type tally"),
         flagg{flagnsin->g},flagns{flagnsin},fp{fpin} {}
-    int takemeas( neighborstype* ns, const params& ps ) override {
+    LONGINT takemeas( neighborstype* ns, const params& ps ) override {
         return embedscount(flagns, fp, ns);
     }
-    int takemeas( const int idx ) override {
+    LONGINT takemeas( const int idx ) override {
         return embedscount(flagns, fp, (*this->rec->nsptrs)[idx]);
     }
     ~embedstallyinternal()
@@ -1619,7 +1619,7 @@ public:
         nps.push_back(std::pair{"subgraph",p1});
         bindnamedparams();
     }
-    int takemeas( neighborstype* ns, const params& ps ) override {
+    LONGINT takemeas( neighborstype* ns, const params& ps ) override {
 
         neighborstype* subns = ps[0].v.nsv;
         int dim = subns->g->dim;
@@ -1637,7 +1637,7 @@ public:
 
         return embedscount(subns, fp, ns);
     }
-    int takemeas( const int idx, const params& ps ) override {
+    LONGINT takemeas( const int idx, const params& ps ) override {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
     }
@@ -1652,7 +1652,7 @@ public:
         nps.push_back(std::pair{"subgraph",p1});
         bindnamedparams();
     }
-    int takemeas( neighborstype* ns, const params& ps ) override {
+    LONGINT takemeas( neighborstype* ns, const params& ps ) override {
 
         neighborstype* subns = ps[0].v.nsv;
         int dim = subns->g->dim;
@@ -1670,7 +1670,7 @@ public:
 
         return embedsgenerouscount(subns, fp, ns);
     }
-    int takemeas( const int idx, const params& ps ) override {
+    LONGINT takemeas( const int idx, const params& ps ) override {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
     }
@@ -1707,7 +1707,7 @@ class kappatally : public tally {
 // Diestel, Graph Theory, page 12
 public:
     kappatally( mrecords* recin ) : tally( recin, "kappat", "kappa: max k-connectedness") {}
-    int takemeas(neighborstype* ns, const params& ps) override
+    LONGINT takemeas(neighborstype* ns, const params& ps) override
     {
         graphtype* g = ns->g;
         int k = g->dim;
@@ -1716,7 +1716,7 @@ public:
             res = kconnectedfn( g, ns, k-- );
         return k+1;
     }
-    int takemeas(const int idx, const params& ps) override
+    LONGINT takemeas(const int idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -1753,7 +1753,7 @@ class lambdatally : public tally {
 // Diestel, Graph Theory, page 12
 public:
     lambdatally( mrecords* recin ) : tally( recin, "lambdat", "lambda: max l-edge-connectedness") {}
-    int takemeas(neighborstype* ns, const params& ps) override
+    LONGINT takemeas(neighborstype* ns, const params& ps) override
     {
         graphtype* g = ns->g;
         int l = g->dim;
@@ -1762,7 +1762,7 @@ public:
             res = ledgeconnectedfn( g, ns, l-- );
         return l+1;
     }
-    int takemeas(const int idx, const params& ps) override
+    LONGINT takemeas(const int idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -1778,14 +1778,14 @@ public:
         nps.push_back(std::pair{"v",p1});
         bindnamedparams();
     }
-    int takemeas(neighborstype* ns, const params& ps) override
+    LONGINT takemeas(neighborstype* ns, const params& ps) override
     {
         vertextype v = 0;
         if (ps.size() > 0)
             v = ps[0].v.iv;
         return ns->degrees[v];
     }
-    int takemeas(const int idx, const params& ps) override
+    LONGINT takemeas(const int idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         vertextype v = 0;
@@ -2027,11 +2027,11 @@ public:
         nps.push_back(std::pair{"set",p1});
         bindnamedparams();
     }
-    int takemeas(neighborstype* ns, const params& ps) override
+    LONGINT takemeas(neighborstype* ns, const params& ps) override
     {
         return ps[0].seti->getsize();
     }
-    int takemeas(const int idx, const params& ps) override
+    LONGINT takemeas(const int idx, const params& ps) override
     {
         return ps[0].seti->getsize();
     }
@@ -2046,7 +2046,7 @@ public:
         nps.push_back(std::pair{"tuple",p1});
         bindnamedparams();
     }
-    int takemeas(neighborstype* ns, const params& ps) override
+    LONGINT takemeas(neighborstype* ns, const params& ps) override
     {
 //        if (ps.size() == 1) {
             return ps[0].seti->getsize();
@@ -2054,7 +2054,7 @@ public:
 //        std::cout << "Incorrect number of parameters passed to lengthtally\n";
 //        return 0;
     }
-    int takemeas(const int idx, const params& ps) override
+    LONGINT takemeas(const int idx, const params& ps) override
     {
 //        if (ps.size() == 1) {
             return ps[0].seti->getsize();
@@ -2076,7 +2076,7 @@ public:
         nps.push_back(std::pair{"v2",p2});
         bindnamedparams();
     }
-    int takemeas(neighborstype* ns, const params& ps) override
+    LONGINT takemeas(neighborstype* ns, const params& ps) override
     {
         graphtype* g = ns->g;
         //osadjacencymatrix(std::cout, g);
@@ -2086,7 +2086,7 @@ public:
 //        }
 //        return 0;
     }
-    int takemeas(const int idx, const params& ps) override
+    LONGINT takemeas(const int idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -2102,7 +2102,7 @@ public:
         nps.push_back(std::pair{"v",p1});
         bindnamedparams();
     }
-    int takemeas(neighborstype* ns, const params& ps) override
+    LONGINT takemeas(neighborstype* ns, const params& ps) override
     {
         graphtype* g = ns->g;
         //osadjacencymatrix(std::cout, g);
@@ -2113,7 +2113,7 @@ public:
 //            std::cout << "Incorrect number of parameters passed to cyclesvtally\n";
 //        return 0;
     }
-    int takemeas(const int idx, const params& ps) override
+    LONGINT takemeas(const int idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -2123,7 +2123,7 @@ public:
 class cyclestally : public tally {
 public:
     cyclestally( mrecords* recin ) : tally( recin, "cyclest", "All cycles tally") {}
-    int takemeas(neighborstype* ns, const params& ps) override
+    LONGINT takemeas(neighborstype* ns, const params& ps) override
     {
         graphtype* g = ns->g;
         //osadjacencymatrix(std::cout, g);
@@ -2134,7 +2134,7 @@ public:
 //            std::cout << "Incorrect number of parameters passed to cyclestally\n";
 //        return 0;
     }
-    int takemeas(const int idx, const params& ps) override
+    LONGINT takemeas(const int idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -2180,7 +2180,7 @@ public:
         nps.push_back(std::pair{"idx",p1});
         bindnamedparams();
     }
-    int takemeas( const int idx, const params& ps) override
+    LONGINT takemeas( const int idx, const params& ps) override
     {
 //        if (ps.size() != 2)
 //        {
@@ -2332,7 +2332,7 @@ public:
         nps.push_back(std::pair{"v",p1});
         bindnamedparams();
     }
-    int takemeas(neighborstype* ns, const params& ps) override
+    LONGINT takemeas(neighborstype* ns, const params& ps) override
     {
         graphtype* g = ns->g;
 //        if (ps.size() == 1) {
@@ -2363,7 +2363,7 @@ public:
  //       std::cout << "Wrong number of parameters or parameter types passed to Ntally\n";
  //       return 0;
     }
-    int takemeas(const int idx, const params& ps) override
+    LONGINT takemeas(const int idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns, ps);
@@ -2491,7 +2491,7 @@ public:
         nps.push_back(std::pair{"setB",p2});
         bindnamedparams();
     }
-    int takemeas(neighborstype* ns, const params& ps) override
+    LONGINT takemeas(neighborstype* ns, const params& ps) override
     {
         graphtype* g = ns->g;
 //        if (ps.size() == 2 && (ps[0].t == mtset || ps[0].t == mttuple) && (ps[1].t == mtset || ps[1].t == mttuple) ) {
@@ -2520,7 +2520,7 @@ public:
 //        return false;
     }
 
-    int takemeas(const int idx, const params& ps) override
+    LONGINT takemeas(const int idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns, ps);
@@ -2662,7 +2662,7 @@ class Chitally : public tally
 {
 public:
     Chitally( mrecords* recin ) : tally( recin, "Chit", "Chromatic number of graph using back-tracking algorithm") {}
-    int takemeas( neighborstype* ns, const params& ps) override
+    LONGINT takemeas( neighborstype* ns, const params& ps) override
     {
 //        if (ps.size() != 0)
 //        {
@@ -2676,7 +2676,7 @@ public:
         // auto res = graphColoring(convertadjacencymatrix(ns), g->dim);
         return c;
     }
-    int takemeas( const int idx, const params& ps) override
+    LONGINT takemeas( const int idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -2790,7 +2790,7 @@ class Chigreedytally : public tally
 {
 public:
     Chigreedytally( mrecords* recin ) : tally( recin, "Chigreedyt", "Chromatic number of graph using greedy algorithm") {}
-    int takemeas(neighborstype* ns, const params& ps) override
+    LONGINT takemeas(neighborstype* ns, const params& ps) override
     {
 //        if (ps.size() != 0)
 //        {
@@ -2800,7 +2800,7 @@ public:
         auto res = greedyColoring(convertadjacencymatrix(ns));
         return res;
     }
-    int takemeas( const int idx, const params& ps) override
+    LONGINT takemeas( const int idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -2843,7 +2843,7 @@ class Chiprimetally : public tally
 {
 public:
     Chiprimetally( mrecords* recin ) : tally( recin, "Chiprimet", "Edge chromatic number of graph using back-tracking algorithm") {}
-    int takemeas( neighborstype* ns, const params& ps) override
+    LONGINT takemeas( neighborstype* ns, const params& ps) override
     {
         graphtype* g = ns->g;
         auto gedge = edgegraph(ns);
@@ -2857,7 +2857,7 @@ public:
         delete gedge;
         return c;
     }
-    int takemeas( const int idx, const params& ps) override
+    LONGINT takemeas( const int idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -2868,7 +2868,7 @@ class Chiprimegreedytally : public tally
 {
 public:
     Chiprimegreedytally( mrecords* recin ) : tally( recin, "Chiprimegreedyt", "Edge chromatic number of graph using greedy algorithm") {}
-    int takemeas( neighborstype* ns, const params& ps) override
+    LONGINT takemeas( neighborstype* ns, const params& ps) override
     {
         graphtype* g = ns->g;
         auto gedge = edgegraph(ns);
@@ -2879,7 +2879,7 @@ public:
         delete gedge;
         return res;
     }
-    int takemeas( const int idx, const params& ps) override
+    LONGINT takemeas( const int idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -3278,7 +3278,7 @@ class conntally : public tally
 { // to deprecate: too slow
 public:
     conntally(mrecords* recin) : tally(recin, "connt", "Connected components tally") {}
-    int takemeas( neighborstype* ns, const params& ps ) override {
+    LONGINT takemeas( neighborstype* ns, const params& ps ) override {
         graphtype* g = ns->g;
         const int dim = g->dim;
         const int pfactor = dim;
@@ -3301,7 +3301,7 @@ public:
         delete partitions;
         return res;
     }
-    int takemeas( const int idx, const params& ps ) override {
+    LONGINT takemeas( const int idx, const params& ps ) override {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
     }
