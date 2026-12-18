@@ -7,7 +7,10 @@ option(ENABLE_PYTHON "Enable Python" ON) # handled in CMake under settings
 
 find_package(scs REQUIRED)
 find_package(BLAS REQUIRED)
+if(USE_LAPACK)
 find_package(LAPACK REQUIRED)
+endif ()
+
 
 if (ENABLE_CUDA)
     enable_language(CUDA)
@@ -116,6 +119,12 @@ if (MSVC)
     add_compile_definitions(MSVC)
     target_compile_options(flagcalc PRIVATE /EHsc)
 endif ()
+
+
+if(MSVC)
+    target_compile_options(flagcalc PRIVATE /bigobj)
+    add_compile_definitions(MSVC)
+endif()
 
 
 if (ENABLE_CUDA)

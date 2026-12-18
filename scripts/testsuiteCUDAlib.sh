@@ -5,3 +5,13 @@ $PTH/flagcalc -r 128 p=0.5 10 -a z=CUDAomegat -v i=minimal3.cfg
 $PTH/flagcalc -r 32 p=0.5 10 -a p=CUDAmetricsp -v i=minimal3.cfg set allsets
 
 $PTH/flagcalc -r 8 p=0.5 10 -a p=CUDAmetricsp -a p="<<radiusm,diamm,circm>>" -v i=minimal3.cfg set allsets rt vrunt
+$PTH/flagcalc -d f="abcdefghij" -a p="CUDAallpairsshortestpathp" -v set allsets crit min rt
+
+$PTH/flagcalc -r 16 p=0.25 100 -a s="conn1c" s2="CUDAallpairsshortestpathp == TUPLE (v IN V, TUPLE (u IN V, st(Pathp(u,v))-1))" -v set allsets crit min rt
+$PTH/flagcalc -r 128 p=0.1 100 -a s="conn1c" p2="CUDAallpairsshortestpathp" -a s="conn1c" p2="TUPLE (v IN V, TUPLE (u IN V, st(Pathp(u,v))-1))" -v i=minimal3.cfg
+$PTH/flagcalc -r 128 p=0.1 128 -a s="conn1c" s2="CUDAallpairsshortestpathp == TUPLE (v IN V, TUPLE (u IN V, st(Pathp(u,v))-1))" -v i=minimal3.cfg
+$PTH/flagcalc -r 512 p=0.05 1 -a a="NAMING (apsp AS CUDAallpairsshortestpathp, SUM (u IN dimm, v IN dimm, apsp[u][v])/(dimm*dimm))" -v i=minimal3.cfg
+
+$PTH/flagcalc -r 16 p=0.5 5000 -a a="NAMING (n AS 4, MAX (m IN 200, Knc(n,m), m))" -v i=minimal3.cfg set allsets
+$PTH/flagcalc -r 16 p=0.5 10 -a p="TUPLE (n IN 7, << n+1, AVERAGE (G IN BIN(\"r0\"), MAX (m IN 200, Knc(G,n+1,m), m))>>)" once -v i=minimal3.cfg set allsets
+$PTH/flagcalc -r 16 p=0.5 200 -a p="TUPLE (n IN 6, << n+1, THREADED AVERAGE (G IN BIN(\"r0\"),  MAX (m IN 200, Knc(G,n+1,m), m))>>)" once -v i=minimal3.cfg set allsets
