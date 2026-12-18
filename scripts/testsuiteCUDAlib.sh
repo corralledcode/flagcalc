@@ -21,3 +21,7 @@ $PTH/flagcalc -r 16 p=0.5 15 -a s="FORALL (n IN dimm, MAX (m IN 200, Knc(n+1,m),
 # note at p=0.5 well out of bounds of an integer
 $PTH/flagcalc -r 1024 p=0.25 1 -a a="CUDAncliquecountt(8)" -v i=minimal3.cfg
 $PTH/flagcalc -r 1024 p=0.5 1 -a a="CUDAncliquecountt(8)" -v i=minimal3.cfg
+
+$PTH/flagcalc -r 256 p=0.5 1 -a s="NAMING (omega AS CUDAomegat, FORALL (n IN dimm, omega >= n+1 IFF CUDAncliquecountt(n+1) > 0))" -v i=minimal3.cfg
+$PTH/flagcalc -r 24 p=0.5 1 -a s="FORALL (n IN dimm, Knc(n+1,1) IFF CUDAncliquecountt(n+1) > 0)" -v i=minimal3.cfg
+$PTH/flagcalc -r 24 p=0.5 1 -a s="THREADED FORALL (n IN dimm, Knc(n+1,1) IFF CUDAncliquecountt(n+1) > 0)" -v i=minimal3.cfg

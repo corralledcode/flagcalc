@@ -2162,8 +2162,8 @@ class setitrchoicefunctions : public setitr
 {
 protected:
     int numberoftuples;
-    long LONGINT sz;
-    long LONGINT howmanycomputed = 0;
+    LONGINT sz;
+    LONGINT howmanycomputed = 0;
     setitr* currentset;
     std::vector<valms> currentchoice {};
     std::vector<int> respectivesizes {};
@@ -2250,8 +2250,8 @@ class setitrchoicefunctions2 : public setitr
 {
 protected:
     int numberoftuples;
-    long LONGINT sz;
-    long LONGINT howmanycomputed = 0;
+    LONGINT sz;
+    LONGINT howmanycomputed = 0;
     setitr* currentset;
     std::vector<valms> currentchoice {};
     std::vector<int> respectivesizes {};
@@ -2341,8 +2341,8 @@ class setitrmaps : public setitr
 protected:
     unsigned int tosize;
     unsigned int fromsize;
-    long LONGINT sz;
-    long LONGINT howmanycomputed = 0;
+    LONGINT sz;
+    LONGINT howmanycomputed = 0;
     setitr* currentset;
     std::vector<valms> currentchoice {};
 public:

@@ -183,7 +183,7 @@ target_include_directories(flagcalc PRIVATE "/usr/local/lib")
 target_include_directories(flagcalc PRIVATE "/usr/local/include")
 target_link_libraries(flagcalc PRIVATE scs::scsdir)
 
-add_compile_definitions("LONGINT=long int")
+add_compile_definitions("LONGINT=long long int")
 
 target_link_libraries(flagcalc PRIVATE ${CMAKE_DL_LIBS})
 

@@ -1035,8 +1035,8 @@ public:
         verbositylevels.push_back(new checkcontinuousitem<double>(*pad));
         auto pab = new TypedAbstractMeas<bool>(nullptr,"","");
         verbositylevels.push_back(new checkbooleanitem<bool>(*pab));
-        auto pai = new TypedAbstractMeas<int>(nullptr,"","");
-        verbositylevels.push_back(new checkdiscreteitem<int>(*pai));
+        auto pai = new TypedAbstractMeas<LONGINT>(nullptr,"","");
+        verbositylevels.push_back(new checkdiscreteitem<LONGINT>(*pai));
         auto pas = new TypedAbstractMeas<setitr*>(nullptr,"","");
         verbositylevels.push_back(new checksetitem<setitr*>(*pas));
         auto pat = new TypedAbstractMeas<setitr*>(nullptr,"","");
