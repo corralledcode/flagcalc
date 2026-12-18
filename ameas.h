@@ -31,7 +31,7 @@ namespace py = pybind11;
 #include "cuda.cuh"
 #endif
 #include "graphio.h"
-#include "math.h"
+#include "fcmath.h"
 #include "graphs.h"
 #include "pameas.h"
 
@@ -2418,7 +2418,7 @@ class setitrsizedsubset : public setitr
 {
 public:
     itrpos* setA;
-    int supersetsize;
+    long supersetsize;
     int maxint;
 
     std::vector<int> posAprimes {};

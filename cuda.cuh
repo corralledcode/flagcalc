@@ -9,7 +9,7 @@
 
 #ifdef FLAGCALC_CUDA
 
-#include "math.h"
+#include "fcmath.h"
 
 // #define CUDADEBUG
 // #define CUDADEBUG2

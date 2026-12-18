@@ -23,7 +23,7 @@
 
 #include "graphs.h"
 #include "prob.h"
-#include "math.h"
+#include "fcmath.h"
 
 class girthmeasure;
 

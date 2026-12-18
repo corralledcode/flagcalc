@@ -10,6 +10,7 @@
 #include <memory>
 #include <string>
 #include "pameas.h"
+#include <type_traits>
 
 
 #if defined(_WIN32)

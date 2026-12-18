@@ -44,7 +44,7 @@ inline configfeature* globalcfg;
 #endif
 
 #include "probsub.cpp"
-#include "math.h"
+#include "fcmath.h"
 
 //default is to enumisomorphisms
 #define DEFAULTCMDLINESWITCH "i"
@@ -65,6 +65,7 @@ inline configfeature* globalcfg;
 #define THREADCHECKCRITERION
 
 #define PLUGINSFOLDER "./cmake-build-debug/plugins"
+#define PLUGINSSUBFOLDER "plugins"
 #define COMMENTSTARTDELIMITER "/*"
 #define COMMENTENDDELIMITER "*/"
 #define COMMENTENTIRELINEDELIMITER "////"
@@ -216,7 +217,7 @@ public:
         PluginManager plugin_manager;
 
         // 2. Scan your plugin folder and register all classes
-        plugin_manager.loadPluginsFromDir("./plugins");
+        plugin_manager.loadPluginsFromDir("C:/Users/peter/CLionProjects/flagcalc/cmake-build-release/plugins");
 
         // 3. List available registered function names (e.g., to populate a UI menu)
         for (const std::string& name : plugin_manager.allAvailableFunctions()) {
@@ -2697,11 +2698,14 @@ public:
     }
     abstractcheckcriterionfeature( std::istream* is, std::ostream* os, workspace* ws ) : feature( is, os, ws) {
 
-        // 1. Instantiate once at application startup
+        std::string path {};
+        if (auto pth = globalcfg->config.find(CONFIG_EXECUTABLEPATH); pth != globalcfg->config.end())
+        {
+            path = pth->second + "/" + PLUGINSSUBFOLDER;
+        } else
+            path = PLUGINSFOLDER;
 
-
-        // 2. Scan your plugin folder and register all classes
-        plugin_manager.loadPluginsFromDir(PLUGINSFOLDER );
+        plugin_manager.loadPluginsFromDir(path);
 
         // 3. List available registered function names (e.g., to populate a UI menu)
         // for (const std::string& name : plugin_manager.allAvailableFunctions()) {
@@ -5714,9 +5718,12 @@ public:
 
     samplegraphsfeature( std::istream* is, std::ostream* os, workspace* ws ) : feature( is, os, ws) {}
 
-    enum samplegraphsmodes {small, smsub, smcnt };
-
-    int sampleobjectsrandom( std::vector<int>* items, samplegraphsmodes sm, const int cnt)
+    enum class SampleGraphsMode {
+        Small,
+        SmSub,
+        SmCnt
+    };
+    int sampleobjectsrandom( std::vector<int>* items, SampleGraphsMode sm, const int cnt)
     {
         int res = 0;
         int sz = items->size();
@@ -5725,7 +5732,7 @@ public:
         std::mt19937 rng(dev());
         std::uniform_int_distribution<std::mt19937::result_type> dist10000(0,RANDOMRANGE-1);
 
-        if (sm == smsub)
+        if (sm == SampleGraphsMode::SmSub)
         {
             for (int j = 0; j < cnt; ++j)
             {
@@ -5769,7 +5776,7 @@ public:
                     }
             }
         }
-        if (sm == small || sm == smcnt)
+        if (sm == SampleGraphsMode::Small || sm == SampleGraphsMode::SmCnt)
         {
             for (int j = 0; j < cnt; ++j)
             {
@@ -5800,7 +5807,7 @@ public:
 
     void execute(std::vector<std::string> args) override {
 
-        samplegraphsmodes sm = small;
+        SampleGraphsMode sm = SampleGraphsMode::Small;
         int cnt = 1;
         int outof = 0;
 
@@ -5808,16 +5815,16 @@ public:
         for (int i = 0; i < parsedargs.size(); ++i)
         {
             if (parsedargs[i].first == "all" || (parsedargs[i].first == "default" && parsedargs[i].second == "all")) {
-                sm = small;
+                sm = SampleGraphsMode::Small;
                 continue;
             }
             if (parsedargs[i].first == "sub" || (parsedargs[i].first == "default" && parsedargs[i].second == "sub")) {
-                sm = smsub;
+                sm = SampleGraphsMode::SmSub;
                 continue;
             }
 
             if (parsedargs[i].first == "cnt" && is_number(parsedargs[i].second)) {
-                sm = smcnt;
+                sm = SampleGraphsMode::SmCnt;
                 cnt = stoi(parsedargs[i].second);
                 continue;
             }
@@ -5836,7 +5843,7 @@ public:
         }
 
         std::vector<int> items {};
-        if (sm == small)
+        if (sm == SampleGraphsMode::Small)
         {
             for (int i = 0; i < _ws->items.size(); ++i)
             {
@@ -5845,7 +5852,7 @@ public:
                         items.push_back(i); // default to working with all graphitems
             }
         }
-        if (sm == smsub) {
+        if (sm == SampleGraphsMode::SmSub) {
             for (int i = 0; i < _ws->items.size(); ++i)
             {
                 if (_ws->items[i]->classname == "SUBOBJECT")
@@ -5853,7 +5860,7 @@ public:
                         items.push_back(i); // default to working with all graphitems
             }
         }
-        if (sm == smcnt)
+        if (sm == SampleGraphsMode::SmCnt)
         {
             int j = _ws->items.size();
             int i = j-1;

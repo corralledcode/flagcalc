@@ -31,6 +31,7 @@ if (ENABLE_CUDA)
 endif ()
 
 
+
 # Choose to set OFF for non-CUDA compiled code (though nvcc is still required to compile this code)
 # set (INTERNALFLAGCALC_CUDA ON)
 set (ENABLE_PYTHON ON)
@@ -42,7 +43,7 @@ set (ENABLE_PYTHON ON)
 #    set(CMAKE_CXX_STANDARD 20)
 # endif ()
 
-find_package(Boost CONFIG REQUIRED COMPONENTS regex)
+find_package(Boost CONFIG REQUIRED COMPONENTS regex exception)
 
 # Force Windows to link against the release Python library in Debug mode
 if(MSVC AND WIN32)
@@ -57,6 +58,9 @@ if(WIN32)
     # If using older CMake FindPython syntax:
     # target_link_libraries(your_target_name optimized ${Python3_LIBRARIES})
 endif()
+
+set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON) # Or mark functions with __declspec(dllexport)
+
 
 add_executable(flagcalc
          main.cpp
@@ -78,11 +82,11 @@ add_executable(flagcalc
         graphoutcome.cpp
         graphoutcome.h
         mantel.h
-        math.cpp
+        fcmath.cpp
         mathfn.h
         mathfn.cpp
         absmeas.h
-         math.h
+        fcmath.h
          ameas.h
         probsub.cpp
         probsub.h
@@ -102,12 +106,15 @@ add_executable(flagcalc
         #        cudameas.cu
 )
 
+set_target_properties(flagcalc PROPERTIES ENABLE_EXPORTS ON)
+
 if (MSVC)
     target_compile_options(flagcalc PRIVATE
             $<$<COMPILE_LANGUAGE:CXX>:/bigobj>
             $<$<COMPILE_LANGUAGE:CUDA>:-Xcompiler=/bigobj>
     )
     add_compile_definitions(MSVC)
+    target_compile_options(flagcalc PRIVATE /EHsc)
 endif ()
 
 
@@ -132,11 +139,11 @@ if (ENABLE_CUDA)
         graphoutcome.cpp
         graphoutcome.h
         mantel.h
-        math.cpp
+            fcmath.cpp
         # mathfn.h
         mathfn.cpp
         absmeas.h
-        math.h
+            fcmath.h
         ameas.h
         meas.cpp
         probsub.cpp
@@ -173,6 +180,9 @@ target_link_libraries(flagcalc PRIVATE ${CMAKE_DL_LIBS})
 
 target_link_libraries(flagcalc PRIVATE ${Boost_LIBRARIES})
 
+if(APPLE)
+    target_link_options(flagcalc PRIVATE "-Wl,-export_dynamic")
+endif()
 
 
 #if (INTERNALFLAGCALC_CUDA)
@@ -189,4 +199,3 @@ if (ENABLE_CUDA)
     target_compile_definitions(flagcalc PRIVATE FLAGCALC_CMAKE_CUDA)
 endif ()
 
- set_target_properties(flagcalc PROPERTIES ENABLE_EXPORTS ON)

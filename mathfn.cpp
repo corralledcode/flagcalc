@@ -11,7 +11,7 @@
 #include <vector>
 #include "mathfn.h"
 
-#include "math.h"
+#include "fcmath.h"
 
 inline int nchoosek( const int n, const int k) {
     if (k == 0)

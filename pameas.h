@@ -6,7 +6,7 @@
 #define FLAGCALC_PAMEAS_H
 
 #include "graphs.h"
-#include "math.h"
+#include "fcmath.h"
 
 class mrecords; // multiple types of precords
 
