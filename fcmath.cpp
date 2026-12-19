@@ -2019,7 +2019,7 @@ valms evalmformula::evalinternal( formulaclass& fc, namedparams& context, const 
                     break;
                 }
             default:*/
-            res = literals[threadnumber][fc.v.lit.l];
+            res = literals[threadnumber][fc.v.lit.l]; // dubious but no time to debug
             // }
 
         } else {
@@ -2037,7 +2037,35 @@ valms evalmformula::evalinternal( formulaclass& fc, namedparams& context, const 
             if (fc.v.lit.l == LITERAL_BIN_L)
                 res = evalbin(ps);
             else
-               res = evalpslit(fc.v.lit.l,context,subgraph,ps);
+                if (fc.v.lit.ps.size() == 1 && fc.v.lit.lname.empty())
+                {
+                    // [2] iter dereferencing
+                    auto idx = evalinternal(*fc.v.lit.ps[0],context,threadnumber);
+                    int cnt = 0;
+                    int i = 0;
+                    while (i < rec->iter.size())
+                    {
+                        if (!rec->iter[i]->hidden)
+                        {
+                            if (cnt == idx.v.iv)
+                                break;
+                            cnt++;
+                        }
+                        i++;
+                    }
+                    if (i + 1 >= rec->iter.size()) // last iter cannot self-reference
+                    {
+                        std::cerr << "Bracketed dereferencing ["<< idx.v.iv<<"] exceeds available == " << cnt << std::endl;
+                        exit(-1);
+                    }
+
+                    res = rec->literals[rec->iter[i]->iidx][this->idx];
+                    // std::cerr << "No support for bracketed dereferencing of anything other than sets and tuples\n";
+                    // exit(-1);
+
+
+                } else
+                    res = evalpslit(fc.v.lit.l,context,subgraph,ps);
         }
         // if (res.t == mtset || res.t == mttuple)
             // res.seti->usecount++;  // handles by "claimset" elsewhere
@@ -2091,39 +2119,51 @@ valms evalmformula::evalinternal( formulaclass& fc, namedparams& context, const 
 
     case formulaoperator::foderef:
         {
-            auto v = evalinternal(*fc.fcright,context,threadnumber);
-            if (v.t != measuretype::mtset && v.t != measuretype::mttuple) {
-                std::cerr << "Non-set or tuple variable being dereferenced\n";
-                return v; // to prevent segfaulting
-            }
-            auto pos = v.seti->getitrpos(false);
-            int i = 0;
+            valms v;
+            bool iterderef = false;
             valms res;
-            auto idx = evalinternal(*fc.fcleft,context,threadnumber);
-            switch (idx.t) {
-            case mtbool: idx.v.iv = idx.v.bv ? 1 : 0;
-                break;
-            case mtcontinuous:
-                idx.v.iv = (int)(idx.v.dv);
-                break;
-            }
-            if (!pos->ended())
-                while (i++ <= idx.v.iv && !pos->ended())
-                    res = pos->getnext();
-            else {
-                std::cerr << "Dereferencing beyond end of set, index == " << i << "\n";
-                res.t = measuretype::mtdiscrete;
-                res.v.iv = 0;
-            }
-            if (i <= idx.v.iv)
+            if (fc.fcright)
             {
-                std::cerr << "Dereferencing beyond end of set, index == " << i << "\n";
-                res.t = measuretype::mtdiscrete;
-                res.v.iv = 0;
+                v = evalinternal(*fc.fcright,context,threadnumber);
+                if (v.t != measuretype::mtset && v.t != measuretype::mttuple)
+                {
+                    iterderef = true;
+                }
+            } else {
+                iterderef = true;
             }
-            delete pos;
-            // if (res.t == mtset || res.t == mttuple)
+            if (iterderef)
+            {
+            } else
+            {
+                auto pos = v.seti->getitrpos(false);
+                int i = 0;
+                auto idx = evalinternal(*fc.fcleft,context,threadnumber);
+                switch (idx.t) {
+                case mtbool: idx.v.iv = idx.v.bv ? 1 : 0;
+                    break;
+                case mtcontinuous:
+                    idx.v.iv = (int)(idx.v.dv);
+                    break;
+                }
+                if (!pos->ended())
+                    while (i++ <= idx.v.iv && !pos->ended())
+                        res = pos->getnext();
+                else {
+                    std::cerr << "Dereferencing beyond end of set, index == " << i << "\n";
+                    res.t = measuretype::mtdiscrete;
+                    res.v.iv = 0;
+                }
+                if (i <= idx.v.iv)
+                {
+                    std::cerr << "Dereferencing beyond end of set, index == " << i << "\n";
+                    res.t = measuretype::mtdiscrete;
+                    res.v.iv = 0;
+                }
+                delete pos;
+                // if (res.t == mtset || res.t == mttuple)
                 // res.seti->usecount++;
+            }
             return res;
         }
     case formulaoperator::fovariable:
@@ -5687,21 +5727,39 @@ inline formulaclass* parseformulainternal(
         ++pos;
         std::string tok = q[pos];
 
-        if (tok == SHUNTINGYARDDEREFKEY) {
-            ++pos; // skip over arg#
+        if (tok == SHUNTINGYARDDEREFKEY)
+        {
+            auto postemp = pos;
+            do
+            {
+                postemp += 2;
+                while (postemp < q.size() && !is_literal(q[postemp]) && q[postemp] != SHUNTINGYARDDEREFKEY)
+                {
+                    ++postemp;
+                }
+            } while (postemp + 1 < q.size() && q[postemp] == SHUNTINGYARDDEREFKEY);
+            ++pos;
+            formulavalue fv {};
             int argcount = stoi(q[++pos]);
             if (argcount != 1) {
                 std::cout << "No support for dereferencing a set or tuple with other than one variable input\n";
                 exit(1);
             }
-            formulavalue fv {};
+            if (postemp < q.size() && is_literal(q[postemp]))
+            {
+                auto fcleft = parseformulainternal(q,pos,litnumps,littypes, litnames, ps, fnptrs);
+                auto fcright = parseformulainternal(q,pos,litnumps,littypes, litnames, ps,  fnptrs);
+
+                auto fc = fccombine(fv,fcleft,fcright, formulaoperator::foderef);
+
+                return fc;
+            }
 
             auto fcleft = parseformulainternal(q,pos,litnumps,littypes, litnames, ps, fnptrs);
-            auto fcright = parseformulainternal(q,pos,litnumps,littypes, litnames, ps,  fnptrs);
-
-            auto fc = fccombine(fv,fcleft,fcright, formulaoperator::foderef);
-
-            return fc;
+            formulaclass* fcright {};
+            fv.lit.lname = ""; // code for "iterator"
+            fv.lit.ps.push_back(fcleft); // the index
+            return fccombine(fv,nullptr,nullptr,formulaoperator::foliteral);
         }
 
         if (tok == SHUNTINGYARDINLINESETKEY || tok == SHUNTINGYARDINLINETUPLEKEY)

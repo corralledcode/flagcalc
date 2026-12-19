@@ -78,18 +78,6 @@ inline bool operator==(const ams& a1, const ams& a2)
 }
 
 
-
-
-struct iters
-{
-    ams a;
-    int round;
-    bool hidden;
-};
-
-
-
-
 template<typename T>
 class records
 {
@@ -501,6 +489,8 @@ public:
     std::vector<valms*> literals {};
     std::vector<std::unique_ptr<setitr>> duplicatedSmartPtr {};
 
+    std::vector<itn*> iter;
+
     // std::vector<evalmformula*> npsefv {};
 
     // void addef( evalmformula* efin )
@@ -515,7 +505,7 @@ public:
         literals[iidx][idx].t = mtbool;
         literals[iidx][idx].v.bv = v;
     }
-    void addliteralvaluei( const int iidx, const int idx, int v )
+    void addliteralvaluei( const int iidx, const int idx, LONGINT v )
     {
         if (iidx >= msz)
             setmsize(iidx+1);
@@ -2418,7 +2408,7 @@ class setitrsizedsubset : public setitr
 {
 public:
     itrpos* setA;
-    long supersetsize;
+    LONGINT supersetsize;
     int maxint;
 
     std::vector<int> posAprimes {};

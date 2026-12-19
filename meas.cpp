@@ -1591,7 +1591,7 @@ public:
     neighbors* flagns;
     FP* fp;
     embedstallyinternal( mrecords* recin , neighbors* flagnsin,FP* fpin)
-        : tally(recin , "embedst","embeds type tally"),
+        : tally(recin , "embedscmdlinet","embeds type tally"),
         flagg{flagnsin->g},flagns{flagnsin},fp{fpin} {}
     LONGINT takemeas( neighborstype* ns, const params& ps ) override {
         return embedscount(flagns, fp, ns);

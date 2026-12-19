@@ -412,9 +412,22 @@ public:
     }
     virtual void execute(std::vector<std::string> args) {
         feature::execute(args);
-        for (int n = 0; n < featureslist.size(); ++n) {
-            featureslist[n]->listoptions();
+        std::vector<std::pair<std::string,std::string>> cmdlineoptions = cmdlineparseiterationtwo(args);
+        bool found = false;
+        for (int n = 0; n < cmdlineoptions.size(); ++n)
+        {
+            if (cmdlineoptions[n].first == "default")
+                for (int i = 0; i < featureslist.size(); ++i)
+                    if (featureslist[i]->cmdlineoption() == cmdlineoptions[n].second)
+                    {
+                        featureslist[i]->listoptions();
+                        found = true;
+                    }
         }
+        if (!found) // default to listing all features help output
+            for (int n = 0; n < featureslist.size(); ++n) {
+                featureslist[n]->listoptions();
+            }
     };
     userguidefeature( std::istream* is, std::ostream* os, workspace* ws ) : feature(is,os,ws) {}
 
@@ -3659,7 +3672,6 @@ protected:
             litnames.push_back(sin);
             return j;
         }
-
         return -1;
     }
 
@@ -3732,6 +3744,7 @@ protected:
                 // if (idx < 0)
                     // std::cout << " presumed variable " << out2[i] << std::endl;
             }
+
         }
 
 
@@ -4726,6 +4739,7 @@ public:
         threadstring.resize(eqclass.size());
         threadgraph.resize(eqclass.size());
         threaduncast.resize(eqclass.size());
+        rec.iter = iter; // annoying hack
         for (int k = 0; k < iter.size(); ++k)
         {
             int ilookup = rec.intlookup(iter[k]->iidx);
