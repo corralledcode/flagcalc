@@ -1474,7 +1474,7 @@ public:
             std::istream* is = &std::cin;
             std::ostream* os = _os;
             if ((args.size() > filenameidx) && (args[filenameidx] != "std::cin")) {
-                std::string path = globalcfg->configMap.dirs.graphout_dir;
+                std::string path = globalcfg->configMap.dirs.testgraph_dir;
                 auto filename = args[filenameidx];
                 filename = ensure_path(filename, path);
 
