@@ -479,8 +479,10 @@ public:
         configMap.dirs.graphout_dir = "graphout";
         configMap.dirs.verbosity_dir = "verbosity";
 
-        configMap = loadConfig(getConfigFilePath(UMBRELLA_NAME, configfilename));
 
+        auto fp = getConfigFilePath(UMBRELLA_NAME, configfilename);
+        ensureDefaultConfig(fp);
+        configMap = loadConfig(fp);
 
     }
     configfeature( std::istream* is, std::ostream* os, workspace* ws ) : feature(is,os,ws) {}
@@ -1032,7 +1034,7 @@ public:
         for (int n = 0; n < cmdlineoptions.size(); ++n) {
             if (cmdlineoptions[n].first == "o") {
                 ofname = cmdlineoptions[n].second;
-                ofname = ensure_path(ofname,globalcfg->configMap.dirs.verbosity_dir);
+                ofname = ensure_path(ofname,globalcfg->configMap.dirs.verbosity_dir).string();
                 continue;
             }
             if (cmdlineoptions[n].first == "i") {
@@ -1181,7 +1183,7 @@ public:
             if (cmdlineoptions[n].first == "o") {
                 ofname = cmdlineoptions[n].second;
                 std::string path = globalcfg->configMap.dirs.graphout_dir;
-                ofname = ensure_path(ofname, path);
+                ofname = ensure_path(ofname, path).string();
                 continue;
             }
             if (cmdlineoptions[n].first == "default" && cmdlineoptions[n].second == CMDLINE_ENUMISOSSORTED) {
@@ -1475,7 +1477,7 @@ public:
             if ((args.size() > filenameidx) && (args[filenameidx] != "std::cin")) {
                 std::string path = globalcfg->configMap.dirs.testgraph_dir;
                 auto filename = args[filenameidx];
-                filename = ensure_path(filename, path);
+                filename = ensure_path(filename, path).string();
 
                 *_os << "Opening file " << filename << "\n";
                 ifs.open(filename);
@@ -2559,7 +2561,7 @@ public:
 
         std::string path = globalcfg->configMap.dirs.plugins_dir;
         if (path.empty())
-            path = std::filesystem::path(PLUGINSFOLDER) / std::string(PLUGINSSUBFOLDER);
+            path = (std::filesystem::path(PLUGINSFOLDER) / std::string(PLUGINSSUBFOLDER)).string();
 
         plugin_manager.loadPluginsFromDir(path);
         for (auto path : globalcfg->configMap.plugin_paths)

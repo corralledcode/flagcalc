@@ -228,30 +228,30 @@ inline ConfigMap loadConfig(const fs::path& configPath) {
         for (const auto& [key, val] : config["dirs"].items())
         {
             if (key == "home_dir")
-                configMap.dirs.home_dir = expandTilde(val);
+                configMap.dirs.home_dir = expandTilde(val).string();
         }
     }
     if (config.contains("dirs") && config["dirs"].is_object()) {
         for (const auto& [key, val] : config["dirs"].items()) {
             val = expandTilde(val);
             if (key == "plugins_dir")
-                configMap.dirs.plugins_dir = resolvePath(configMap.dirs.home_dir,val);
+                configMap.dirs.plugins_dir = resolvePath(configMap.dirs.home_dir,val).string();
             else if (key == "bin_dir")
-                configMap.dirs.bin_dir = resolvePath(configMap.dirs.home_dir,val);
+                configMap.dirs.bin_dir = resolvePath(configMap.dirs.home_dir,val).string();
             else if (key == "testgraph_dir")
-                configMap.dirs.testgraph_dir = resolvePath(configMap.dirs.home_dir,val);
+                configMap.dirs.testgraph_dir = resolvePath(configMap.dirs.home_dir,val).string();
             else if (key == "graphout_dir")
-                configMap.dirs.graphout_dir = resolvePath(configMap.dirs.home_dir,val);
+                configMap.dirs.graphout_dir = resolvePath(configMap.dirs.home_dir,val).string();
             else if (key == "python_dir")
-                configMap.dirs.python_dir = resolvePath(configMap.dirs.home_dir,val);
+                configMap.dirs.python_dir = resolvePath(configMap.dirs.home_dir,val).string();
             else if (key == "scripts_dir")
-                configMap.dirs.scripts_dir = resolvePath(configMap.dirs.home_dir,val);
+                configMap.dirs.scripts_dir = resolvePath(configMap.dirs.home_dir,val).string();
             else if (key == "storedprocedures_dir")
-                configMap.dirs.storedprocedures_dir = resolvePath(configMap.dirs.home_dir,val);
+                configMap.dirs.storedprocedures_dir = resolvePath(configMap.dirs.home_dir,val).string();
             else if (key == "verbosity_dir")
-                configMap.dirs.verbosity_dir = resolvePath(configMap.dirs.home_dir,val);
+                configMap.dirs.verbosity_dir = resolvePath(configMap.dirs.home_dir,val).string();
             else if (key == "workspace_dir")
-                configMap.dirs.workspace_dir = resolvePath(configMap.dirs.home_dir,val);
+                configMap.dirs.workspace_dir = resolvePath(configMap.dirs.home_dir,val).string();
         }
     }
 
@@ -263,7 +263,10 @@ inline ConfigMap loadConfig(const fs::path& configPath) {
         for (const auto& item : config["plugin_paths"]) {
             // 2. Ensure each element inside the array is actually a string before extracting
             if (item.is_string()) {
-                configMap.plugin_paths.push_back(resolvePath(configMap.dirs.home_dir, expandTilde(item.get<std::string>())));
+                fs::path dir = configMap.dirs.home_dir;
+                fs::path file = expandTilde(item.get<std::string>());
+                fs::path path = resolvePath(dir,file).string();
+                configMap.plugin_paths.push_back(path.string());
             }
         }
     }

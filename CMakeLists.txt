@@ -206,17 +206,21 @@ if (ENABLE_CUDA)
     set_target_properties(flagcalc PROPERTIES
             CUDA_SEPARABLE_COMPILATION ON)
     target_compile_definitions(flagcalc PRIVATE FLAGCALC_CMAKE_CUDA)
+    find_package(CUDAToolkit REQUIRED)
+    target_link_libraries(flagcalc_core PUBLIC
+            CUDA::cudart
+            # include any other libraries flagcalc_core uses (e.g., Boost::regex, scs, BLAS)
+    )
+
 endif ()
 
 target_link_libraries(flagcalc PRIVATE flagcalc_core)
 
-find_package(CUDAToolkit REQUIRED)
 find_package(Python3 REQUIRED COMPONENTS Interpreter Development.Embed)
 find_package(pybind11 REQUIRED)
 
 # Use PUBLIC so both flagcalc and explore inherit include paths AND linker flags
 target_link_libraries(flagcalc_core PUBLIC
-        CUDA::cudart
         Python3::Python
         pybind11::embed
         # include any other libraries flagcalc_core uses (e.g., Boost::regex, scs, BLAS)

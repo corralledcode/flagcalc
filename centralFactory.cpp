@@ -72,7 +72,7 @@ public:
         RegisterPluginFn initFn = nullptr;
 
 #if defined(_WIN32)
-        handle = LoadLibraryA(entry.path().string().c_str());
+        handle = LoadLibraryA(entry.string().c_str());
         if (handle) {
             initFn = reinterpret_cast<RegisterPluginFn>(GetProcAddress(handle, "register_plugin"));
         }
@@ -89,13 +89,13 @@ public:
 #if defined(_WIN32)
             DWORD errCode = GetLastError();
             if (!handle) {
-                std::cerr << "LoadLibraryA failed for " << entry.path() << " (error " << errCode << ")\n";
-                continue;
+                std::cerr << "LoadLibraryA failed for " << entry << " (error " << errCode << ")\n";
+                return;
             }
             if (!initFn) {
-                std::cerr << "GetProcAddress failed for " << entry.path() << " (error " << errCode << ")\n";
+                std::cerr << "GetProcAddress failed for " << entry << " (error " << errCode << ")\n";
                 FreeLibrary(handle);
-                continue;
+                return;
             }
 #else
             if (!handle) {
