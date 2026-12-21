@@ -6,14 +6,16 @@
 #define FEATURE_H
 #include <filesystem>
 
+#include "config.h"
+
 // #include "config.h"
 
 class configfeature;
 inline configfeature* globalcfg;
 
-#ifdef FLAGCALC_CUDA
-#include "cudameas.cu"
-#endif
+// #ifdef FLAGCALC_CUDA
+// #include "cudameas.cu"
+// #endif
 
 #include <chrono>
 #include <iostream>
@@ -30,10 +32,14 @@ inline configfeature* globalcfg;
 #include "mantel.h"
 #include "thread_pool.cpp"
 #include "ameas.h"
-#include "cudaengine.cuh"
-// #include "meas.cpp"
+// #include "cudaengine.cuh"
+#include "meas.cpp"
 #include "centralFactory.cpp"
-#include "builtinFactory.cpp"
+#include "builtinFactory.h"
+
+#include <map>
+#include <string>
+#include <nlohmann/json.hpp>
 
 #ifdef FLAGCALCWITHPYTHON
 // below all included in ameas.h
@@ -64,8 +70,6 @@ inline configfeature* globalcfg;
 
 #define THREADCHECKCRITERION
 
-#define PLUGINSFOLDER "./cmake-build-debug/plugins"
-#define PLUGINSSUBFOLDER "plugins"
 #define COMMENTSTARTDELIMITER "/*"
 #define COMMENTENDDELIMITER "*/"
 #define COMMENTENTIRELINEDELIMITER "////"
@@ -74,7 +78,14 @@ inline configfeature* globalcfg;
 
 #define QUICKSORTTHREADED_THRESHOLD 10000
 
-#define CONFIG_FILENAME "flagcalc.cfg"
+// should be defined in CMakeLists.txt
+#ifndef APP_NAME
+#define APP_NAME "flagcalc"
+#endif
+
+#ifndef UMBRELLA_NAME
+#define UMBRELLA_NAME "flagcalc"
+#endif
 
 
 class feature {
@@ -95,7 +106,7 @@ public:
     virtual void listoptions() {
         *_os << "Options for command line \"-" << cmdlineoption() << "\": " << cmdlineoptionlong() << "\n";
     }
-    virtual void execute(std::vector<std::string>) {};
+    virtual void execute(const std::vector<std::string>&);
     feature( std::istream* is, std::ostream* os, workspace* ws ) {
         _is = is;
         _os = os;
@@ -210,7 +221,7 @@ public:
     _sandboxfeature( std::istream* is, std::ostream* os, workspace* ws ) : feature( is, os, ws ) {
         //
     }
-    void execute(std::vector<std::string> args) override
+    void execute(const std::vector<std::string>& args) override
     {
 
         // 1. Instantiate once at application startup
@@ -410,7 +421,7 @@ public:
         feature::listoptions();
         *_os << "  " << "(this feature)\n";
     }
-    virtual void execute(std::vector<std::string> args) {
+    virtual void execute(const std::vector<std::string>& args) {
         feature::execute(args);
         std::vector<std::pair<std::string,std::string>> cmdlineoptions = cmdlineparseiterationtwo(args);
         bool found = false;
@@ -433,32 +444,10 @@ public:
 
 };
 
-inline void trim(std::string& str) {
-    // Find the first non-whitespace character from the beginning
-    auto first = std::find_if_not(str.begin(), str.end(), ::isspace);
-    str.erase(str.begin(), first); // Erase leading whitespace
-
-    // Find the first non-whitespace character from the end (use rbegin/rend)
-    auto last = std::find_if_not(str.rbegin(), str.rend(), ::isspace);
-    str.erase(last.base(), str.end()); // Erase trailing whitespace
-}
-
-namespace fs = std::filesystem;
-
-inline fs::path ensure_path(const fs::path& file_path, const fs::path& default_dir) {
-    // Check if the path has a parent/directory component
-    if (!file_path.has_relative_path() || file_path.filename() == file_path) {
-        // If it's just a filename, combine it with the default directory
-        return default_dir / file_path;
-    }
-    // Otherwise, return the original path
-    return file_path;
-}
-
 
 class configfeature : public feature {
 public:
-    std::map<std::string,std::string> config {};
+    ConfigMap configMap;
     std::string cmdlineoption() override {return "P";};
     std::string cmdlineoptionlong() { return "config";};
     void listoptions() override {
@@ -469,88 +458,29 @@ public:
         *_os << "\t\tspp=<filename>" << " \t\t path to stored procedures\n";
         *_os << "\t\tpp=<filename>" << " \t\t path to Python add-ons\n";
     }
-    virtual void execute(std::vector<std::string> args) {
+    virtual void execute(const std::vector<std::string>& args) {
         feature::execute(args);
         std::vector<std::pair<std::string,std::string>> cmdlineoptions = cmdlineparseiterationtwo(args);
-        std::string configfilename = CONFIG_FILENAME;
+        std::string configfilename = std::string(APP_NAME) + "_config.json";
         for (int n = 0; n < cmdlineoptions.size(); ++n) {
             if (cmdlineoptions[n].first == "i") {
-                std::string configfilename = cmdlineoptions[n].second;
+                configfilename = cmdlineoptions[n].second;
             }
         }
 
-        #define CONFIG_EXECUTABLEPATH "EXECUTABLEPATH"
-        #define CONFIG_EXECUTABLENAME "EXECUTABLENAME"
-        #define CONFIG_HEADERFILE "HEADERFILE"
-        #define CONFIG_INVOKE "INVOKE"
-        #define CONFIG_PATHTOGRAPHS "PATHTOGRAPHS"
-        #define CONFIG_PATHTOSTOREDPROCEDURES "PATHTOSTOREDPROCEDURES"
-        #define CONFIG_PATHTOPYTHONADDONS "PATHTOPYTHONADDONS"
-        #define CONFIG_PATHTOGRAPHOUT "PATHTOGRAPHOUT"
+        configMap.dirs.home_dir = ".";
+        configMap.dirs.bin_dir = "bin";
+        configMap.dirs.plugins_dir = "plugins_dir";
+        configMap.dirs.scripts_dir = "scripts_dir";
+        configMap.dirs.python_dir = "python_dir";
+        configMap.dirs.workspace_dir = "workspace_dir";
+        configMap.dirs.storedprocedures_dir = "workspace_dir";
+        configMap.dirs.testgraph_dir = "testgraph_dir";
+        configMap.dirs.graphout_dir = "graphout_dir";
+        configMap.dirs.workspace_dir = "workspace_dir";
+        configMap.dirs.verbosity_dir = "out";
 
-        config.clear();
-        config.insert({CONFIG_EXECUTABLEPATH,"."});
-        config.insert({CONFIG_EXECUTABLENAME,"flagcalc"});
-        config.insert({CONFIG_HEADERFILE,""});
-        config.insert({CONFIG_INVOKE,""});
-        config.insert({CONFIG_PATHTOGRAPHS,"./testgraph"});
-        config.insert({CONFIG_PATHTOSTOREDPROCEDURES,"./scripts"});
-        config.insert({CONFIG_PATHTOPYTHONADDONS,"./python"});
-        config.insert({CONFIG_PATHTOGRAPHOUT,"./graphout"});
-
-        std::ifstream configFile(configfilename);
-        if (configFile.is_open()) {
-            std::string line {};
-            while (std::getline(configFile, line)) {
-                size_t pos = line.find("=");
-                if (pos != std::string::npos) {
-                    auto left = line.substr(0,pos);
-                    trim(left);
-                    auto right = line.substr(pos+1);
-                    trim(right);
-                    if (left == CONFIG_EXECUTABLEPATH) {
-                        config[CONFIG_EXECUTABLEPATH] = right;
-                    }
-                    if (left == CONFIG_EXECUTABLENAME) {
-                        config[CONFIG_EXECUTABLENAME] = right;
-                    }
-                    if (left == CONFIG_HEADERFILE) {
-                        config[CONFIG_HEADERFILE] = right;
-                    }
-                    if (left == CONFIG_INVOKE) {
-                        config[CONFIG_INVOKE] = right;
-                    }
-                    if (left == CONFIG_PATHTOGRAPHS) {
-                        config[CONFIG_PATHTOGRAPHS] = right;
-                    }
-                    if (left == CONFIG_PATHTOSTOREDPROCEDURES) {
-                        config[CONFIG_PATHTOSTOREDPROCEDURES] = right;
-                    }
-                    if (left == CONFIG_PATHTOPYTHONADDONS) {
-                        config[CONFIG_PATHTOPYTHONADDONS] = right;
-                    }
-                    if (left == CONFIG_PATHTOGRAPHOUT) {
-                        config[CONFIG_PATHTOGRAPHOUT] = right;
-                    }
-                }
-            }
-            configFile.close();
-        }
-
-        for (int n = 0; n < cmdlineoptions.size(); ++n) {
-            if (cmdlineoptions[n].first == "gp") {
-                config[CONFIG_PATHTOGRAPHS] = cmdlineoptions[n].second;
-            }
-            if (cmdlineoptions[n].first == "h") {
-                config[CONFIG_HEADERFILE] = cmdlineoptions[n].second;
-            }
-            if (cmdlineoptions[n].first == "spp") {
-                config[CONFIG_PATHTOSTOREDPROCEDURES] = cmdlineoptions[n].second;
-            }
-            if (cmdlineoptions[n].first == "pp") {
-                config[CONFIG_PATHTOPYTHONADDONS] = cmdlineoptions[n].second;
-            }
-        }
+        configMap = loadConfig(getConfigFilePath(UMBRELLA_NAME, configfilename));
 
 
     }
@@ -558,6 +488,10 @@ public:
 
 };
 
+inline void feature::execute(const std::vector<std::string>& args)
+{
+    setthread_count(globalcfg->configMap.maxThreads);
+}
 
 class clearworkspacefeature : public feature {
 public:
@@ -567,7 +501,7 @@ public:
         feature::listoptions();
         *_os << "  " << "(no options)" << " \t\t clears the workspace\n";
     }
-    virtual void execute(std::vector<std::string> args) {
+    virtual void execute(const std::vector<std::string>& args) {
         feature::execute(args);
         for (int n = 0; n < _ws->items.size(); ++n) {
             _ws->items[n]->freemem();  // figure out if this is a memory leak
@@ -592,7 +526,7 @@ public:
         *_os << "  <n>" << " global set thread count" << " \t\t \n";
         *_os << "  p=<f>" << " global set thread portion (0 < f <= 1)" << " \t\t \n";
     }
-    void execute(std::vector<std::string> args) {
+    void execute(const std::vector<std::string>& args) {
         std::vector<std::pair<std::string,std::string>> cmdlineoptions = cmdlineparseiterationtwo(args);
         int cnt = 1;
         for (int n = 0; n < cmdlineoptions.size(); ++n) {
@@ -678,7 +612,7 @@ public:
 
     legacysamplerandomgraphsfeature( std::istream* is, std::ostream* os, workspace* ws ) : abstractrandomgraphsfeature( is, os, ws) {}
 
-    void execute(std::vector<std::string> args) override {
+    void execute(const std::vector<std::string>& args) override {
         int outof = 1000;
         int dim = 5;
         double edgecnt = dim*(dim-1)/4.0;
@@ -799,7 +733,7 @@ public:
 
     randomgraphsfeature( std::istream* is, std::ostream* os, workspace* ws ) : abstractrandomgraphsfeature( is, os, ws) {}
 
-    void execute(std::vector<std::string> args) override {
+    void execute(const std::vector<std::string>& args) override {
         abstractrandomgraphsfeature::execute(args);
         int dim = 5;
         //std::vector<abstractparameterizedrandomgraph> rs {};
@@ -1090,7 +1024,7 @@ public:
             execute(args);
         }
     }
-    void execute(std::vector<std::string> args) override {
+    void execute(const std::vector<std::string>& args) override {
         std::ofstream ofs;
         std::string ifname {};
         bool ofsrequiresclose = false;
@@ -1099,12 +1033,12 @@ public:
         for (int n = 0; n < cmdlineoptions.size(); ++n) {
             if (cmdlineoptions[n].first == "o") {
                 ofname = cmdlineoptions[n].second;
-                ofname = ensure_path(ofname,globalcfg->config[CONFIG_PATHTOSTOREDPROCEDURES]).string();
+                ofname = ensure_path(ofname,globalcfg->configMap.dirs.verbosity_dir);
                 continue;
             }
             if (cmdlineoptions[n].first == "i") {
                 ifname = cmdlineoptions[n].second;
-                auto path = globalcfg->config[CONFIG_PATHTOSTOREDPROCEDURES];
+                auto path = globalcfg->configMap.dirs.verbosity_dir;
                 ifname = ensure_path(ifname,path).string();
                 std::ifstream infile(ifname);
                 if (infile.good()) {
@@ -1209,7 +1143,7 @@ public:
 
     writegraphsfeature( std::istream* is, std::ostream* os, workspace* ws ) : feature( is, os, ws) {}
 
-    void execute(std::vector<std::string> args) override {
+    void execute(const std::vector<std::string>& args) override {
         std::ofstream ofs;
         bool ofsrequiresclose = false;
         bool append = true;
@@ -1247,7 +1181,8 @@ public:
             }
             if (cmdlineoptions[n].first == "o") {
                 ofname = cmdlineoptions[n].second;
-                ofname = ensure_path(ofname, globalcfg->config[CONFIG_PATHTOGRAPHOUT]).string();
+                std::string path = globalcfg->configMap.dirs.graphout_dir;
+                ofname = ensure_path(ofname, path);
                 continue;
             }
             if (cmdlineoptions[n].first == "default" && cmdlineoptions[n].second == CMDLINE_ENUMISOSSORTED) {
@@ -1490,7 +1425,7 @@ public:
     }
 
 
-    void execute(std::vector<std::string> args) override {
+    void execute(const std::vector<std::string>& args) override {
         lastbin.prefix = this->cmdlineoption();
         lastbin.inc();
         auto parsedargs = cmdlineparseiterationtwo(args);
@@ -1539,8 +1474,10 @@ public:
             std::istream* is = &std::cin;
             std::ostream* os = _os;
             if ((args.size() > filenameidx) && (args[filenameidx] != "std::cin")) {
-                auto path = globalcfg->config[CONFIG_PATHTOGRAPHS];
-                std::string filename = ensure_path(args[filenameidx],path).string();
+                std::string path = globalcfg->configMap.dirs.graphout_dir;
+                auto filename = args[filenameidx];
+                filename = ensure_path(filename, path);
+
                 *_os << "Opening file " << filename << "\n";
                 ifs.open(filename);
                 if (!ifs) {
@@ -1552,98 +1489,8 @@ public:
                 std::cout << "Using std::cin for input\n"; // recode so this is possible
             }
 
-            // unsigned const thread_count = std::thread::hardware_concurrency();
-
-
             openfcgfileandobtaingraphs(ifs, nullptr, _ws, true);
 
-            /* THE BELOW CUT-AND-PASTED into openfcgfileandobtaingraphs
-            std::vector<std::future<bool>> t;
-            t.resize(thread_count);
-
-            std::vector<std::vector<std::string>> items {};
-            items.resize(thread_count);
-
-            std::string item {};
-            int delimetercount = 0;
-
-            std::vector<bool> res {};
-            res.resize(thread_count);
-
-            std::vector<graphitem*> giv {};
-            giv.resize(thread_count);
-
-            std::vector<bool> foundname {};
-            foundname.resize(thread_count);
-
-            std::vector<std::string> name {};
-            name.resize(thread_count);
-
-            int threadidx = 0;
-            bool done = false;
-            while (!done) {
-                delimetercount = 0;
-
-                threadidx = 0;
-                while ((threadidx < thread_count) && !done) {
-                    foundname[threadidx] = false;
-                    done = !(*is >> item);
-
-                    while (!done) {
-                        if (item == "END" || item == "###") {
-                            if( ++delimetercount >= 2 ) {
-                                delimetercount = 0;
-                                done = done || (is == &std::cin);
-                                break;
-                            }
-                        } else
-                            items[threadidx].push_back(item);
-                        if (!foundname[threadidx])
-                            if (int pos = item.find("#name=") != std::string::npos) {
-                                foundname[threadidx] = true;
-                                std::string initial = item.substr(pos+5,item.size()-pos-5);
-                                if (int pos2 = initial.find(" ") != std::string::npos) {
-                                    name[threadidx] =  item.substr(pos+5,pos2);
-                                } else
-                                    name[threadidx] = item.substr(pos+5,item.size()-pos-5);
-                            }
-
-                        done = !(*is >> item);
-                    }
-                    giv[threadidx] = new graphitem();
-                    if (foundname[threadidx])
-                        giv[threadidx]->name = name[threadidx];
-                    t[threadidx] = std::async(&graphitem::isitemstr,giv[threadidx],items[threadidx]);
-                    ++threadidx;
-                }
-                for (int m = 0; m < threadidx; ++m) {
-                    res[m] = t[m].get();
-                    items[m].clear();
-                    items[m].resize(0);
-                }
-
-                for (int m = 0; m < threadidx; ++m) {
-                    if (res[m]) {
-                        if (giv[m]->name == "") {
-                            giv[m]->name = _ws->getuniquename(giv[m]->classname);
-                        }
-                        _ws->items.push_back(giv[m]);
-                    } else
-                        delete giv[m];
-                }
-            } */
-
-/*
-
-            graphitem* gi = new graphitem();
-            while (gi->isitem(*is)) {
-                if (gi->name == "") {
-                    gi->name = _ws->getuniquename(gi->classname);
-                }
-                _ws->items.push_back(gi);
-                gi = new graphitem();
-            }
-            delete gi; */
         }
     }
 
@@ -1675,9 +1522,8 @@ public:
 
 
 
-    void execute(std::vector<std::string> args) override
+    void execute(const std::vector<std::string>& args) override
     {
-        auto path = globalcfg->config[CONFIG_PATHTOGRAPHS];
         int initialnumofitemstotake = -1;
         int finalnumofitemstotake = -1;
         int numofitemstotake = -1;
@@ -1748,6 +1594,7 @@ public:
             if (cmdlineoptions[n].first == "i")
             {
                 std::string fn = cmdlineoptions[n].second;
+                std::string path = globalcfg->configMap.dirs.testgraph_dir;
                 fn = ensure_path(fn,path).string();
 
                 inputfilenames.push_back(fn);
@@ -2135,7 +1982,7 @@ public:
         *_os << "\t" << "\"c=<n>\": \t (not implemented yet) computes fingerprints for the last n graphs on the workspace\n";
     }
 
-    void execute(std::vector<std::string> args) override {
+    void execute(const std::vector<std::string>& args) override {
         std::vector<int> items {}; // a list of indices within workspace of the graph items to FP and sort
 
 
@@ -2386,7 +2233,7 @@ public:
     }
 
 
-    void execute(std::vector<std::string> args) override {
+    void execute(const std::vector<std::string>& args) override {
         std::vector<int> items {}; // a list of indices within workspace of the graph items to FP and sort
 
 
@@ -2711,12 +2558,9 @@ public:
     }
     abstractcheckcriterionfeature( std::istream* is, std::ostream* os, workspace* ws ) : feature( is, os, ws) {
 
-        std::string path {};
-        if (auto pth = globalcfg->config.find(CONFIG_EXECUTABLEPATH); pth != globalcfg->config.end())
-        {
-            path = pth->second + "/" + PLUGINSSUBFOLDER;
-        } else
-            path = PLUGINSFOLDER;
+        std::string path = globalcfg->configMap.dirs.plugins_dir;
+        if (path.empty())
+            path = std::filesystem::path(PLUGINSFOLDER) / std::string(PLUGINSSUBFOLDER);
 
         plugin_manager.loadPluginsFromDir(path);
 
@@ -2726,7 +2570,6 @@ public:
         // }
 
         register_plugin(plugin_manager.ctx);
-
 
 
     }
@@ -2887,94 +2730,6 @@ inline void readfromfile( std::string ifpath, std::string ifname, std::vector<st
     }
 }
 
-    /*
-inline void removecomments( std::vector<std::string> streamstr, std::vector<std::string>& streamout )
-{
-    bool incomment = false;
-    bool entirelinecomment = false;
-    int i = 0;
-    streamout.clear();
-    std::string workingstr;
-    if (streamstr.size() > 0)
-        workingstr = streamstr[0];
-    std::string outstr {};
-    while (i < streamstr.size())
-    {
-        if (!incomment)
-        {
-            auto commentstartpos = workingstr.find(COMMENTSTARTDELIMITER);
-            if (commentstartpos != std::string::npos)
-            {
-                incomment = true;
-                entirelinecomment = false;
-                outstr = workingstr.substr(0, commentstartpos);
-                workingstr = workingstr.substr(commentstartpos+strlen(COMMENTSTARTDELIMITER),workingstr.size()-commentstartpos-strlen(COMMENTSTARTDELIMITER));
-            }
-            else
-            {
-                commentstartpos = workingstr.find(COMMENTENTIRELINEDELIMITER);
-                if (commentstartpos != std::string::npos)
-                {
-                    incomment = true;
-                    entirelinecomment = true;
-                    outstr = workingstr.substr(0, commentstartpos);
-                    workingstr = workingstr.substr(commentstartpos+strlen(COMMENTENTIRELINEDELIMITER),workingstr.size()-commentstartpos-strlen(COMMENTENTIRELINEDELIMITER));
-                } else
-                {
-                    outstr = workingstr;
-                    streamout.push_back(outstr);
-                    outstr.clear();
-                    ++i;
-                    if (i < streamstr.size())
-                        workingstr = streamstr[i];
-                    continue;
-                }
-            }
-        }
-        if (incomment)
-        {
-            int commentendpos;
-            int delimsize;
-            if (!entirelinecomment) {
-                commentendpos = workingstr.find(COMMENTENDDELIMITER);
-                delimsize = strlen(COMMENTENDDELIMITER);
-            } else {
-                commentendpos = workingstr.find('\n');
-                if (commentendpos == std::string::npos) {
-                    commentendpos = workingstr.size()-1;
-                }
-                delimsize = 1;
-            }
-            if (commentendpos != std::string::npos)
-            {
-                incomment = false;
-                workingstr = workingstr.substr(commentendpos + delimsize, workingstr.size()-commentendpos - delimsize);
-                continue;
-            }
-            else
-            {
-                streamout.push_back(outstr);
-                outstr.clear();
-                ++i;
-                if (i < streamstr.size())
-                    workingstr = streamstr[i];
-                continue;
-            }
-        }
-
-    }
-
-}
-*/
-
-/*
-inline void readfromfileandremovecomments(std::string ifpath, std::string ifname, std::vector<std::string>& out, std::vector<std::string>& pyinclude )
-{
-    std::vector<std::string> streamstr;
-    readfromfile(ifpath, ifname, streamstr, pyinclude);
-    removecomments(streamstr, out);
-}
-*/
 
 
 struct compactcmdline
@@ -3867,12 +3622,10 @@ public:
     {
         if (pythonfilenames.empty())
             return;
-        auto pythonaddonpath = globalcfg->config[CONFIG_PATHTOPYTHONADDONS];
-
+        std::string pythonaddonpath = globalcfg->configMap.dirs.python_dir;
         setthread_count( 1 );
 
         // py::scoped_interpreter guard{}; // won't outlast the scope
-
 
         for (auto filename : pythonfilenames)
         {
@@ -3993,7 +3746,7 @@ public:
 
     }
 
-    void execute(std::vector<std::string> args) override
+    void execute(const std::vector<std::string>& args) override
     {
         std::vector<int> items {}; // a list of indices within workspace of the graph items to FP and sort
 
@@ -4175,8 +3928,9 @@ public:
             {
                 if (ccl.t == "isp") // Stored procedures from a file
                 {
+                    std::string path = globalcfg->configMap.dirs.storedprocedures_dir;
                     std::vector<std::string> filedata;
-                    readfromfile(globalcfg->config[CONFIG_PATHTOSTOREDPROCEDURES], parsedargs[i].second, filedata, pythonfilenames );
+                    readfromfile(path, parsedargs[i].second, filedata, pythonfilenames );
 
                     std::vector<std::vector<std::string>> tmp {};
                     for (auto d : filedata)
@@ -4445,15 +4199,6 @@ public:
                 littypes.push_back(mtdiscrete);
                 litnames.push_back(gi->name);
 
-
-
-                // litnumps.resize(iter.size());
-                // litnumps[iter.size()-1] = a.a.ts->pssz;
-                // littypes.resize(iter.size());
-                // littypes[iter.size()-1] = mtdiscrete;
-                // litnames.resize(iter.size());
-                // litnames[iter.size()-1] = gi->name;
-
                 continue;
 
             }
@@ -4463,8 +4208,8 @@ public:
             {
 
                 std::vector<std::string> filedata;
-
-                readfromfile( globalcfg->config[CONFIG_PATHTOSTOREDPROCEDURES], parsedargs[i].second, filedata, pythonfilenames);
+                std::string path = globalcfg->configMap.dirs.scripts_dir;
+                readfromfile( path, parsedargs[i].second, filedata, pythonfilenames);
 
                 for (auto q : filedata)
                 {
@@ -4498,8 +4243,8 @@ public:
                     std::cout << "No feature to negate here\n";
 
                 std::vector<std::string> filedata;
-
-                readfromfile( globalcfg->config[CONFIG_PATHTOSTOREDPROCEDURES], parsedargs[i].second, filedata, pythonfilenames);
+                std::string path = globalcfg->configMap.dirs.scripts_dir;
+                readfromfile( path, parsedargs[i].second, filedata, pythonfilenames);
 
                 for (auto q : filedata)
                 {
@@ -4529,7 +4274,8 @@ public:
             {
 
                 std::vector<std::string> filedata;
-                readfromfile(globalcfg->config[CONFIG_PATHTOGRAPHS], parsedargs[i].second, filedata, pythonfilenames );
+                std::string path = globalcfg->configMap.dirs.testgraph_dir;
+                readfromfile(path, parsedargs[i].second, filedata, pythonfilenames );
 
                 std::vector<std::vector<std::string>> tmp {};
                 for (auto d : filedata)
@@ -5185,65 +4931,6 @@ public:
 };
 
 
-/*
-class mantelstheoremfeature : public feature {
-public:
-    std::string cmdlineoption() { return "m"; }
-    std::string cmdlineoptionlong() { return "mantels"; }
-    mantelstheoremfeature( std::istream* is, std::ostream* os, workspace* ws ) : feature( is, os, ws) {}
-
-    void listoptions() override {
-        feature::listoptions();
-        *_os << "\t" << "<limitdim>: \t the dimension of graph being analyzed\n";
-        *_os << "\t" << "<outof>: \t\t uses up to outof random graphs looking for edge-count-maximal triangle-free graphs\n";
-    }
-
-
-    void execute(std::vector<std::string> args) override {
-        int outof = 100;
-        int limitdim = 10;
-        if (args.size() > 1) {
-            limitdim = std::stoi(args[1]);
-            if (args.size() > 2) {
-                outof = std::stoi(args[2]);
-            }
-        }
-
-        asymp* as = new asymp();
-        trianglefreecriterion* cr = new trianglefreecriterion();
-        edgecntmeasure* ms = new edgecntmeasure();;
-        double max = as->computeasymptotic(cr,ms,outof,limitdim, *_os, _ws);
-
-        auto mi = new mantelstheoremitem();
-        mi->limitdim = limitdim;
-        mi->outof = outof;
-        mi->max = max;
-
-        _ws->items.push_back(mi);
-
-        delete ms;
-        delete cr;
-        delete as;
-
-    }
-};
-
-class mantelsverifyfeature : public feature {
-public:
-    std::string cmdlineoption() { return "M"; }
-    std::string cmdlineoptionlong() { return "mantelsverify"; }
-    mantelsverifyfeature( std::istream* is, std::ostream* os, workspace* ws ) : feature( is, os, ws) {}
-    void execute(std::vector<std::string> args) override {
-        mantelstheoremfeature* ms = new mantelstheoremfeature(_is,_os,_ws);
-        ms->execute(args);
-        enumisomorphismsfeature* ei = new enumisomorphismsfeature(_is,_os,_ws);
-        //ei->useworkspaceg2 = true;
-        ei->execute(args); // or send it a smaller subset of args
-        delete ms;
-        delete ei;
-    }
-};
-*/
 
 class pairwisedisjointrandomfeature : public feature {
 protected:
@@ -5302,7 +4989,7 @@ protected:
 
 
 
-    void execute(std::vector<std::string> args) override {
+    void execute(const std::vector<std::string>& args) override {
         std::vector<std::pair<std::string,std::string>> parsedargs = cmdlineparseiterationtwo(args);
 
 
@@ -5583,7 +5270,7 @@ public:
     }
 
 
-    void execute(std::vector<std::string> args) override
+    void execute(const std::vector<std::string>& args) override
     {
         std::vector<std::pair<std::string,std::string>> parsedargs = cmdlineparseiterationtwo(args);
 
@@ -5819,7 +5506,7 @@ public:
     };
 
 
-    void execute(std::vector<std::string> args) override {
+    void execute(const std::vector<std::string>& args) override {
 
         SampleGraphsMode sm = SampleGraphsMode::Small;
         int cnt = 1;
@@ -6028,7 +5715,7 @@ public:
     }
 
 
-    void execute(std::vector<std::string> args) override {
+    void execute(const std::vector<std::string>& args) override {
 
         comparegraphsmodes mode = cmpall;
         int cnt = 1;

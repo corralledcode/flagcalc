@@ -5,10 +5,12 @@
 
 #include "PluginAPI.h"
 #include "meas.cpp"
+// #include "cudameas.cu"
+#include "builtinFactory.h"
 
+PLUGIN_EXPORT
+void register_plugin(PameasContext& ctx) {
 
-inline void register_plugin(PameasContext& ctx)
-{
     ctx.critFactory.registerClass<truecrit>();
     ctx.critFactory.registerClass<trianglefreecrit>();
     ctx.critFactory.registerClass<forestcrit>();
@@ -294,11 +296,10 @@ inline void register_plugin(PameasContext& ctx)
     ctx.setFactory.registerClass<nWalksvset>();
     ctx.setFactory.registerClass<Setnpartitionset>();
 #ifdef FLAGCALC_CUDA
-    ctx.setFactory.registerClass<CUDAConnset>();
 #endif
 
     /*
-    
+
     auto (Vs) = setfactory<Vset>;
     auto (Ps) = setfactory<Pset>;
     auto (Sizedsubs) = setfactory<Sizedsubset>;
@@ -391,8 +392,6 @@ inline void register_plugin(PameasContext& ctx)
     ctx.tupleFactory.registerClass<Tallytuple>();
     ctx.tupleFactory.registerClass<Flattentuple>();
 #ifdef FLAGCALC_CUDA
-    ctx.tupleFactory.registerClass<>();
-    ctx.tupleFactory.registerClass<>();
 #endif
 
 
@@ -485,4 +484,5 @@ inline void register_plugin(PameasContext& ctx)
         gms.push_back((*gmsfactory[n])(&rec));
     }
     */
+
 }

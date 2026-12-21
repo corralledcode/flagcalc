@@ -17,7 +17,8 @@
     using LibHandle = void*;
 #endif
 
-
+#define PLUGINSFOLDER "./cmake-build-debug/plugins"
+#define PLUGINSSUBFOLDER "plugins"
 
 template <typename InterfaceT, typename BaseT, typename... Args>
 class CentralFactory : public InterfaceT
@@ -116,13 +117,28 @@ public:
             }
         }
     }
+    using RegisterFn = void (*) (PameasContext&);
+    void registerLinkedLibrary(RegisterFn registerFn) {
+        if (!registerFn) return;
+        registerFn(ctx);
+    }
     // Optional: combines names from all sub-factories into one vector
     std::vector<std::string> allAvailableFunctions() const {
         auto all = measFactory.availableFunctions();
         auto critNames = critFactory.availableFunctions();
         auto tallyNames = tallyFactory.availableFunctions();
+        auto setNames = setFactory.availableFunctions();
+        auto tupleNames = tupleFactory.availableFunctions();
+        auto stringNames = stringFactory.availableFunctions();
+        auto graphNames = graphFactory.availableFunctions();
+        auto uncastNames = uncastFactory.availableFunctions();
         all.insert(all.end(), critNames.begin(), critNames.end());
         all.insert(all.end(), tallyNames.begin(), tallyNames.end());
+        all.insert(all.end(), setNames.begin(), setNames.end());
+        all.insert(all.end(), tupleNames.begin(), tupleNames.end());
+        all.insert(all.end(), stringNames.begin(), stringNames.end());
+        all.insert(all.end(), graphNames.begin(), graphNames.end());
+        all.insert(all.end(), uncastNames.begin(), uncastNames.end());
         return all;
     }
     ~PluginManager()

@@ -7,13 +7,74 @@
 #include <unordered_set>
 #include <random>
 
-#include "sdp.h"
-
 // #include "cudagraph.cuh"
 // #include "cudaengine.cuh"
 #include <ranges>
 #include <vector>
 
+#include "sdp.h"
+
+template<typename T> crit* critfactory(mrecords* recin) {return new T(recin);}
+template<typename T> meas* measfactory(mrecords* recin) {return new T(recin);}
+template<typename T> tally* tallyfactory(mrecords* recin) {return new T(recin);}
+template<typename T> set* setfactory(mrecords* recin) {return new T(recin);}
+template<typename T> set* tuplefactory(mrecords* recin) {return new T(recin);}
+template<typename T> strmeas* stringfactory(mrecords* recin) {return new T(recin);}
+template<typename T> gmeas* graphfactory(mrecords* recin) {return new T(recin);}
+
+
+
+class legacyembedscrit : public crit {
+public:
+    graphtype* flagg;
+    neighbors* flagns;
+    FP* fp;
+    legacyembedscrit( mrecords* recin , neighbors* flagnsin,FP* fpin)
+        : crit(recin , "embedsc","embeds type criterion"),
+        flagg{flagnsin->g},flagns{flagnsin},fp{fpin} {}
+    bool takemeas( neighborstype* ns, const params& ps ) override {
+        return negated != (embedsquick(flagns, fp, ns, 1));
+    }
+    bool takemeas( const int idx ) override {
+        return negated != (embedsquick(flagns, fp, (*this->rec->nsptrs)[idx], 1));
+    }
+    ~legacyembedscrit()
+    {
+        freefps(fp,flagg->dim);
+        delete fp;
+        delete flagg;
+        delete flagns;
+        flagg = nullptr;
+        flagns = nullptr;
+        fp = nullptr;
+    }
+};
+
+class embedstallyinternal : public tally { // this is a dinosaur and not used as a listed measure, only internally
+public:
+    graphtype* flagg;
+    neighbors* flagns;
+    FP* fp;
+    embedstallyinternal( mrecords* recin , neighbors* flagnsin,FP* fpin)
+        : tally(recin , "embedscmdlinet","embeds type tally"),
+        flagg{flagnsin->g},flagns{flagnsin},fp{fpin} {}
+    LONGINT takemeas( neighborstype* ns, const params& ps ) override {
+        return embedscount(flagns, fp, ns);
+    }
+    LONGINT takemeas( const int idx ) override {
+        return embedscount(flagns, fp, (*this->rec->nsptrs)[idx]);
+    }
+    ~embedstallyinternal()
+    {
+        freefps(fp,flagg->dim);
+        delete fp;
+        delete flagg;
+        delete flagns;
+        flagg = nullptr;
+        flagns = nullptr;
+        fp = nullptr;
+    }
+};
 
 class kncrit : public crit
 {
@@ -252,31 +313,6 @@ public:
 };
 
 
-class legacyembedscrit : public crit {
-public:
-    graphtype* flagg;
-    neighbors* flagns;
-    FP* fp;
-    legacyembedscrit( mrecords* recin , neighbors* flagnsin,FP* fpin)
-        : crit(recin , "embedsc","embeds type criterion"),
-        flagg{flagnsin->g},flagns{flagnsin},fp{fpin} {}
-    bool takemeas( neighborstype* ns, const params& ps ) override {
-        return negated != (embedsquick(flagns, fp, ns, 1));
-    }
-    bool takemeas( const int idx ) override {
-        return negated != (embedsquick(flagns, fp, (*this->rec->nsptrs)[idx], 1));
-    }
-    ~legacyembedscrit()
-    {
-        freefps(fp,flagg->dim);
-        delete fp;
-        delete flagg;
-        delete flagns;
-        flagg = nullptr;
-        flagns = nullptr;
-        fp = nullptr;
-    }
-};
 
 class embedscrit : public crit {
 public:
@@ -1577,39 +1613,7 @@ public:
     }
 };
 
-template<typename T> crit* critfactory(mrecords* recin) {return new T(recin);}
-template<typename T> meas* measfactory(mrecords* recin) {return new T(recin);}
-template<typename T> tally* tallyfactory(mrecords* recin) {return new T(recin);}
-template<typename T> set* setfactory(mrecords* recin) {return new T(recin);}
-template<typename T> set* tuplefactory(mrecords* recin) {return new T(recin);}
-template<typename T> strmeas* stringfactory(mrecords* recin) {return new T(recin);}
-template<typename T> gmeas* graphfactory(mrecords* recin) {return new T(recin);}
 
-class embedstallyinternal : public tally { // this is a dinosaur and not used as a listed measure, only internally
-public:
-    graphtype* flagg;
-    neighbors* flagns;
-    FP* fp;
-    embedstallyinternal( mrecords* recin , neighbors* flagnsin,FP* fpin)
-        : tally(recin , "embedscmdlinet","embeds type tally"),
-        flagg{flagnsin->g},flagns{flagnsin},fp{fpin} {}
-    LONGINT takemeas( neighborstype* ns, const params& ps ) override {
-        return embedscount(flagns, fp, ns);
-    }
-    LONGINT takemeas( const int idx ) override {
-        return embedscount(flagns, fp, (*this->rec->nsptrs)[idx]);
-    }
-    ~embedstallyinternal()
-    {
-        freefps(fp,flagg->dim);
-        delete fp;
-        delete flagg;
-        delete flagns;
-        flagg = nullptr;
-        flagns = nullptr;
-        fp = nullptr;
-    }
-};
 
 class embedsinducedtally : public tally {
 public:
@@ -2613,7 +2617,7 @@ inline std::vector<int> graphColoringtuple(const std::vector<std::vector<int> >&
 
     // Count unique colors to determine chromatic number
     std::unordered_set<int> uniqueColors(color.begin(),
-                                    color.end());
+                                         color.end());
     return color;
 }
 
@@ -2632,26 +2636,12 @@ inline std::vector<std::vector<int>> convertadjacencymatrix( neighborstype* ns )
     }
     // for (auto a : out)
     // {
-        // for (auto b : a)
-            // std::cout << b << " ";
-        // std::cout << "\n";
+    // for (auto b : a)
+    // std::cout << b << " ";
+    // std::cout << "\n";
     // }
     // std::cout << std::endl;
 
-    return out;
-}
-
-inline std::vector<std::pair<int,int>> convertadjacencymatrixtoedgepairs( neighborstype* ns )
-{
-    std::vector<std::pair<int,int>> out {};
-    for (int n = 0; n < ns->dim; ++n)
-    {
-        for (int m = n+1; m < ns->dim; ++m)
-        {
-            if (ns->g->adjacencymatrix[n*ns->dim + m])
-                out.push_back(std::make_pair(n,m));
-        }
-    }
     return out;
 }
 
@@ -3451,6 +3441,23 @@ public:
     }
 };
 
+
+inline std::vector<std::pair<int,int>> convertadjacencymatrixtoedgepairs( neighborstype* ns )
+{
+    std::vector<std::pair<int,int>> out {};
+    for (int n = 0; n < ns->dim; ++n)
+    {
+        for (int m = n+1; m < ns->dim; ++m)
+        {
+            if (ns->g->adjacencymatrix[n*ns->dim + m])
+                out.push_back(std::make_pair(n,m));
+        }
+    }
+    return out;
+}
+
+
+
 class Lovaszthetameas : public meas
 {
 public:
@@ -3473,5 +3480,96 @@ public:
     }
 };
 
+#ifdef FLAGCALC_CUDA
+
+void evalmformula::childCUDAspawnwithcriterion(formulaclass& fc, namedparams& context, bool* &crit, CUDAvalms* &out, unsigned int& sz,const int threadnumber)
+{
+
+#ifdef CUDADEBUG2
+    auto starttime = std::chrono::high_resolution_clock::now();
+#endif
+
+
+    CUDAdataspaces Cdss {};
+    CUDAdataspaces CdssNEW {};
+    Cdss.g = this->ns->g;
+    Cdss.ns = this->ns;
+
+    CUDAextendedcontext modelCec {};
+    quantifiermanager qm(this,fc,context,threadnumber);
+
+    if (qm.checkGPUquantforfast(fc, modelCec.numfastn, sz))
+    {
+        flattenformulaclassforCUDA(fc.fcright, Cdss);
+        flattencontextforCUDA(context,0,nullptr,Cdss);
+        Cdss.populateCUDAec(modelCec);
+        out = new CUDAvalms[sz];
+        crit = new bool[sz];
+        CUDAevalwithcriterionfast( crit, out, modelCec, modelCec.fctop, this->ns->g->dim, sz );
+        return;
+    }
+
+    flattenformulaclassforCUDA(fc.fcright, Cdss);
+
+    flattencontextforCUDA(context,0,nullptr,Cdss);
+
+    int oldcontextsize = context.size();
+
+    qm.prepwork();
+
+    bool first = true;
+    std::vector<CUDAextendedcontext> Cecv {};
+    Cdss.copyCUDAdataspaces(CdssNEW);
+    while (!qm.ended())
+    {
+        CUDAextendedcontext Cec;
+
+        flattencontextforCUDA(context,oldcontextsize,&Cdss,CdssNEW );
+
+        if (first)
+        {
+            CUDAprognosticatespaceneeded(CdssNEW,CdssNEW.fctop);
+            CdssNEW.populateCUDAec( modelCec );
+            first = false;
+        }
+        Cec = modelCec;
+        Cec.CUDAvalsarraysize = 0; // essential to avoid error
+        Cec.CUDAcontextsize = 0;
+        Cec.namedvararraysize = 0;
+        CdssNEW.populateCUDAecvolatileonly(Cec);
+        Cecv.push_back(Cec);
+        qm.multipleadvance();
+    }
+    qm.cleanup();
+
+    CUDAextendedcontext* Cecs = new CUDAextendedcontext[Cecv.size()];
+    int l = 0;
+    for (auto Ce : Cecv)
+        Cecs[l++] = Ce;
+
+#ifdef CUDADEBUG2
+    auto stoptime = std::chrono::high_resolution_clock::now();
+    auto duration = std::chrono::duration_cast<std::chrono::microseconds>(stoptime - starttime);
+
+    std::cout << "CUDA flattening and prep: " << duration.count() << " microseconds" << std::endl;
+#endif
+
+    sz = Cecv.size();
+    out = new CUDAvalms[sz];
+    crit = new bool[sz];
+    if (sz > 0)
+        CUDAevalwithcriterion( crit, out, Cecs, Cecs[0].fctop, sz );
+
+    for (auto Ce : Cecv)
+    {
+        // delete[] Ce.CUDAvalsarray;
+        // delete[] Ce.CUDAliteralarray;
+        // delete[] Ce.CUDAfcarray;
+        delete[] Ce.CUDAcontext;
+        // delete[] Ce.namedvararray;
+    }
+    delete[] Cecs;
+}
+#endif
 
 

@@ -23,6 +23,7 @@ int main(int argc, char* argv[]) {
 
     auto cfg = new configfeature(&std::cin,&std::cout,ws);
     globalcfg = cfg; // global pointer declared in feature.h
+    globalcfg->configMap.exeName = argv[0];
     globalcfg->execute({});
 
     auto gj = new threadsfeature(&std::cin,&std::cout,ws);

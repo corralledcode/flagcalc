@@ -32,7 +32,7 @@ public:
 
     // Convenience template so users don't have to write lambdas manually
     template <typename T>
-    requires std::derived_from<T, AbstractMeas> && (!std::is_abstract_v<T>)
+    // requires std::derived_from<T, AbstractMeas> && (!std::is_abstract_v<T>)
     void registerClass()
     {
         auto creator = [](Args... args) -> std::unique_ptr<U> {

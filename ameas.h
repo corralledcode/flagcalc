@@ -28,7 +28,7 @@ class workspace;
 namespace py = pybind11;
 #endif
 #ifdef FLAGCALC_CUDA
-#include "cuda.cuh"
+#include "../fcCUDAlib/cuda.cuh"
 #endif
 #include "graphio.h"
 #include "fcmath.h"

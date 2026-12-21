@@ -1,8 +1,10 @@
 cmake_minimum_required(VERSION 3.31)
 project(flagcalc LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-option(ENABLE_CUDA "Enable CUDA acceleration" ON) # handled in CMake under settings
+
+option(ENABLE_CUDA "Enable CUDA acceleration" OFF) # handled in CMake under settings
 option(ENABLE_PYTHON "Enable Python" ON) # handled in CMake under settings
 
 find_package(scs REQUIRED)
@@ -11,6 +13,12 @@ if(USE_LAPACK)
 find_package(LAPACK REQUIRED)
 endif ()
 
+include(FetchContent)
+FetchContent_Declare(
+        json
+        URL https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz
+)
+FetchContent_MakeAvailable(json)
 
 if (ENABLE_CUDA)
     enable_language(CUDA)
@@ -20,15 +28,16 @@ if (ENABLE_CUDA)
     add_compile_definitions(FLAGCALC_CUDA)
     include_directories(${CUDA_INCLUDE_DIRS})
 
-    add_library(
-            cuda.cu
-            cuda.cuh
-            cudafn.cu
-            cudaengine.cu
-            cudaengine.cuh
-            cudagraph.cu
-            cudameas.cu
-    )
+#    add_library(
+#            cuda.cu
+#            ../fcCUDAlib/cuda.cuh
+#            ../fcCUDAlib/cudafn.cu
+#            ../fcCUDAlib/cudaengine.cu
+#            ../fcCUDAlib/cudaengine.cuh
+#            ../fcCUDAlib/cudagraph.cu
+#            ../fcCUDAlib/cudameas.cu
+#            ../fcCUDAlib/cuda.cuh
+#    )
 
 
 endif ()
@@ -47,6 +56,33 @@ set (ENABLE_PYTHON ON)
 # endif ()
 
 find_package(Boost CONFIG REQUIRED COMPONENTS regex exception)
+
+# 1. Compile shared logic (.cpp) into a static library
+add_library(flagcalc_core STATIC
+        mathfn.cpp
+        fcmath.cpp
+        meas.cpp
+        graphs.cpp
+        graphio.cpp
+        sdp.h
+        builtinFactory.cpp
+        PluginAPI.h
+        centralFactory.cpp
+        config.cpp
+        config.h
+        # add any other shared .cpp files here (do NOT include CLI main.cpp)
+)
+
+target_link_libraries(flagcalc_core PUBLIC nlohmann_json::nlohmann_json)
+
+
+# 2. Expose the directory containing mathfn.h to anything that links flagcalc_core
+target_include_directories(flagcalc_core PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}
+)
+
+# 3. Command-line executable
+
 
 # Force Windows to link against the release Python library in Debug mode
 if(MSVC AND WIN32)
@@ -67,16 +103,13 @@ set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON) # Or mark functions with __declspec(dll
 
 add_executable(flagcalc
          main.cpp
-        graphs.cpp
         graphs.h
-        graphio.cpp
         graphio.h
         prob.cpp
         prob.h
         verboseio.cpp
         verboseio.h
          asymp.h
-        feature.cpp
         feature.h
         workspace.cpp
         workspace.h
@@ -85,20 +118,13 @@ add_executable(flagcalc
         graphoutcome.cpp
         graphoutcome.h
         mantel.h
-        fcmath.cpp
         mathfn.h
-        mathfn.cpp
         absmeas.h
         fcmath.h
          ameas.h
         probsub.cpp
         probsub.h
-        sdp.h
-        meas.cpp
-        PluginAPI.h
-        centralFactory.cpp
         pameas.h
-        builtinFactory.cpp
         #        cuda.cu
         #        cuda.cuh
         #        cudafn.cu
@@ -110,6 +136,15 @@ add_executable(flagcalc
 )
 
 set_target_properties(flagcalc PROPERTIES ENABLE_EXPORTS ON)
+
+target_link_libraries(flagcalc PRIVATE
+        $<LINK_LIBRARY:WHOLE_ARCHIVE,flagcalc_core>
+        # ... your existing libraries (Python, SCS, Boost, CUDA, etc.)
+)
+
+target_link_libraries(flagcalc PRIVATE nlohmann_json::nlohmann_json)
+
+
 
 if (MSVC)
     target_compile_options(flagcalc PRIVATE
@@ -129,42 +164,7 @@ endif()
 
 if (ENABLE_CUDA)
     set_source_files_properties(
-        main.cpp
-        graphs.cpp
-        graphs.h
-        graphio.cpp
-        graphio.h
-        prob.cpp
-        prob.h
-        verboseio.cpp
-        verboseio.h
-        asymp.h
-        feature.cpp
-        feature.h
-        workspace.cpp
-        workspace.h
-        thread_pool.cpp
-        thread_safe_queue.cpp
-        graphoutcome.cpp
-        graphoutcome.h
-        mantel.h
-            fcmath.cpp
-        # mathfn.h
-        mathfn.cpp
-        absmeas.h
-            fcmath.h
-        ameas.h
-        meas.cpp
-        probsub.cpp
-        probsub.h
-                 cuda.cu
-                 cuda.cuh
-                 cudafn.cu
-                 cudaengine.cu
-                 cudaengine.cuh
-                 cudagraph.cu
-                 cudagraph.cuh
-               ost  cudameas.cu
+
         PROPERTIES LANGUAGE CUDA
 )
 endif ()
@@ -181,7 +181,7 @@ endif ()
 # to find SCS semi-definite programming headers
 target_include_directories(flagcalc PRIVATE "/usr/local/lib")
 target_include_directories(flagcalc PRIVATE "/usr/local/include")
-target_link_libraries(flagcalc PRIVATE scs::scsdir)
+target_link_libraries(flagcalc_core PUBLIC scs::scsdir)
 
 add_compile_definitions("LONGINT=long long int")
 
@@ -207,4 +207,32 @@ if (ENABLE_CUDA)
             CUDA_SEPARABLE_COMPILATION ON)
     target_compile_definitions(flagcalc PRIVATE FLAGCALC_CMAKE_CUDA)
 endif ()
+
+target_link_libraries(flagcalc PRIVATE flagcalc_core)
+
+find_package(CUDAToolkit REQUIRED)
+find_package(Python3 REQUIRED COMPONENTS Interpreter Development.Embed)
+find_package(pybind11 REQUIRED)
+
+# Use PUBLIC so both flagcalc and explore inherit include paths AND linker flags
+target_link_libraries(flagcalc_core PUBLIC
+        CUDA::cudart
+        Python3::Python
+        pybind11::embed
+        # include any other libraries flagcalc_core uses (e.g., Boost::regex, scs, BLAS)
+)
+
+# Passes APP_NAME="flagcalc" to the compiler
+target_compile_definitions(flagcalc PRIVATE
+        APP_NAME="${CMAKE_PROJECT_NAME}"
+)
+
+target_compile_definitions(flagcalc PRIVATE
+        UMBRELLA_NAME="flagcalc"
+)
+
+# In debug mode find the .json config file in the CLionProjects project folder
+#target_compile_definitions(flagcalc_core PUBLIC
+#        $<$<CONFIG:Debug>:DEV_CONFIG_DIR="${CMAKE_SOURCE_DIR}/config">
+#)
 

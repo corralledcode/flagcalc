@@ -13,6 +13,8 @@
 // The THREADED2 functionality is now working, in some cases faster and in some slower
 //#define THREADPOOL2
 #define THREADED2
+#include "graphs.h"
+
 #include <variant>
 #ifdef MSVC
 #include <execution>
@@ -51,6 +53,7 @@
 
 #include <cmath>
 #include <cstdlib>
+#include <cstdint>
 #include <cstring>
 #include <functional>
 #include <future>
@@ -58,9 +61,10 @@
 #include <ranges>
 #include <vector>
 #include <string>
+#include <sstream>
 
-#include "cudaengine.cuh"
-#include "mathfn.cpp"
+
+#include "mathfn.h"
 #ifdef THREADPOOL
 #include "thread_pool.cpp"
 #endif
@@ -70,7 +74,7 @@
 
 #define MAXFACTORIAL 0
 
-inline bool neighbors::computeneighborslist()
+bool neighbors::computeneighborslist()
 {
 #ifdef CUDAFORCOMPUTENEIGHBORSLIST
     CUDAcomputeneighborslistwrapper(g, this);
@@ -79,7 +83,7 @@ inline bool neighbors::computeneighborslist()
 #endif
     return true;
 }
-inline bool neighbors::CPUcomputeneighborslist() {
+bool neighbors::CPUcomputeneighborslist() {
     maxdegree = -1;
     int* nondegrees = new int[dim];
     for (int n = 0; n < dim; ++n) {
@@ -351,7 +355,7 @@ int FPgenerouscmp( const neighbors* ns1, const neighbors* ns2, const FP* w1, con
 }
 */
 
-inline int partition2( std::vector<int> &arr, int start, int end, const neighbors* ns, FP* fpslist ) {
+int partition2( std::vector<int> &arr, int start, int end, const neighbors* ns, FP* fpslist ) {
     int pivot = arr[start];
     int count = 0;
     for (int i = start+1;i <= end; i++) {
@@ -379,7 +383,7 @@ inline int partition2( std::vector<int> &arr, int start, int end, const neighbor
     return pivotIndex;
 }
 
-inline void quickSort2( std::vector<int> &arr, int start, int end,const neighbors* ns, FP* fpslist ) {
+void quickSort2( std::vector<int> &arr, int start, int end,const neighbors* ns, FP* fpslist ) {
 
     if (start >= end)
         return;
@@ -391,7 +395,7 @@ inline void quickSort2( std::vector<int> &arr, int start, int end,const neighbor
 }
 
 /*
-inline int partition3( int start, int end, neighbors* ns, FP* fpslist ) {
+int partition3( int start, int end, neighbors* ns, FP* fpslist ) {
     int pivot = start;
     int count = 0;
     for (int i = start+1;i <= end; i++) {
@@ -419,7 +423,7 @@ inline int partition3( int start, int end, neighbors* ns, FP* fpslist ) {
     return pivotIndex;
 }
 
-inline void quickSort3( int start, int end,neighbors* ns, FP* fpslist ) {
+void quickSort3( int start, int end,neighbors* ns, FP* fpslist ) {
 
     if (start >= end)
         return;

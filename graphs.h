@@ -8,9 +8,8 @@
 #include <ostream>
 #include <vector>
 #include <algorithm>
+#include <cstdint>
 
-#define KNMAXCLIQUESIZE 30
-#define INDNMAXINDSIZE 30
 #define GRAPH_PRECOMPUTECYCLESCNT 15
 
 
@@ -204,7 +203,7 @@ bool test_k_subsets_perm(const std::vector<T>& items, std::size_t k, Predicate t
     if (k > n) return false;
 
     // Mask with k true values at the front, (n - k) false values at the back
-    std::vector<uint8_t> mask(n, false);
+    std::vector<std::uint8_t> mask(n, false);
     std::fill(mask.begin(), mask.begin() + k, true);
 
     std::vector<T> current_subset;

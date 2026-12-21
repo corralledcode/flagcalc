@@ -19,7 +19,7 @@
 #ifdef FLAGCALC_CUDA
 // #include "cuda.cu"
 // #include "cudaengine.cuh"
-#include "cudaengine.cu"
+// #include "cudaengine.cu"
 #endif
 #include "feature.h"
 #include "graphs.h"
@@ -37,7 +37,7 @@
 #define LITERAL_BIN "BIN"
 #define LITERAL_BIN_L -2
 
-inline bool is_number(const std::string& s)
+bool is_number(const std::string& s)
 {
     if (!s.empty() && s[0] == '-')
         return (is_number(s.substr(1,s.size()-1)));
@@ -45,14 +45,14 @@ inline bool is_number(const std::string& s)
         s.end(), [](unsigned char c) { return !std::isdigit(c); }) == s.end();
 }
 
-inline bool is_real(const std::string& s)
+bool is_real(const std::string& s)
 {
     char* end = nullptr;
     double val = strtod(s.c_str(), &end);
     return end != s.c_str() && *end == '\0' && val != HUGE_VAL;
 }
 
-inline bool is_string(const std::string& s)
+bool is_string(const std::string& s)
 {
     if (s.size() >= 2)
         if (s[0] == '"' && s[s.size()-1] == '"')
@@ -60,7 +60,7 @@ inline bool is_string(const std::string& s)
     return false;
 }
 
-inline bool evalsentence( logicalsentence ls, std::vector<bool> literals ) {
+bool evalsentence( logicalsentence ls, std::vector<bool> literals ) {
 
     bool res;
 
@@ -93,7 +93,7 @@ inline bool evalsentence( logicalsentence ls, std::vector<bool> literals ) {
     return ls.negated != res;
 }
 
-inline logicalsentence lscombine( const logicalsentence ls1, const logicalsentence ls2, const logicalconnective lc ) {
+logicalsentence lscombine( const logicalsentence ls1, const logicalsentence ls2, const logicalconnective lc ) {
     logicalsentence res;
     res.ls.push_back(ls1);
     res.ls.push_back(ls2);
@@ -105,7 +105,7 @@ inline logicalsentence lscombine( const logicalsentence ls1, const logicalsenten
 
 
 
-inline std::vector<std::string> parsecomponents( std::string str) {
+std::vector<std::string> parsecomponents( std::string str) {
     std::string partial {};
     std::vector<std::string> components {};
     bool bracketed = false;
@@ -373,7 +373,7 @@ inline std::vector<std::string> parsecomponents( std::string str) {
 }
 
 
-inline logicalsentence parsesentenceinternal (std::vector<std::string> components, int nesting ) {
+logicalsentence parsesentenceinternal (std::vector<std::string> components, int nesting ) {
     std::vector<std::string> left {};
     std::vector<std::string> right = components;
     logicalsentence ls;
@@ -456,7 +456,7 @@ inline logicalsentence parsesentenceinternal (std::vector<std::string> component
     return ls;
 }
 
-inline logicalsentence parsesentence( const std::string sentence ) {
+logicalsentence parsesentence( const std::string sentence ) {
     if (sentence != "")
         return parsesentenceinternal( parsecomponents(sentence), 0 );
     else {
@@ -471,7 +471,7 @@ inline logicalsentence parsesentence( const std::string sentence ) {
 class formulaclass;
 
 
-inline std::map<formulaoperator,bool> booleanopslookup {
+std::map<formulaoperator,bool> booleanopslookup {
                             {formulaoperator::foqexists,false},
                             {formulaoperator::foqforall,false},
                             {formulaoperator::foqsum,false},
@@ -535,7 +535,7 @@ inline std::map<formulaoperator,bool> booleanopslookup {
 };
 
 
-inline bool booleanops( const formulaoperator fo)
+bool booleanops( const formulaoperator fo)
 {
     // return booleanopslookup[fo];
     return (fo == formulaoperator::foand
@@ -546,7 +546,7 @@ inline bool booleanops( const formulaoperator fo)
             || fo == formulaoperator::foif);
 }
 
-inline std::map<formulaoperator,bool> equalityopslookup {
+std::map<formulaoperator,bool> equalityopslookup {
                             {formulaoperator::foqexists,false},
                             {formulaoperator::foqforall,false},
                             {formulaoperator::foqsum,false},
@@ -610,7 +610,7 @@ inline std::map<formulaoperator,bool> equalityopslookup {
 };
 
 
-inline bool equalityops( const formulaoperator fo)
+bool equalityops( const formulaoperator fo)
 {
     // return equalityopslookup[fo];
     return (fo == formulaoperator::folte
@@ -623,7 +623,7 @@ inline bool equalityops( const formulaoperator fo)
             || fo == formulaoperator::fodisjoint);
 }
 
-inline std::map<formulaoperator,bool> quantifieropslookup {
+std::map<formulaoperator,bool> quantifieropslookup {
                             {formulaoperator::foqexists,true},
                             {formulaoperator::foqforall,true},
                             {formulaoperator::foqsum,true},
@@ -688,7 +688,7 @@ inline std::map<formulaoperator,bool> quantifieropslookup {
 
 
 
-inline bool quantifierops( const formulaoperator fo )
+bool quantifierops( const formulaoperator fo )
 {
     // return quantifieropslookup[fo];
     return (fo == formulaoperator::foqforall
@@ -717,7 +717,7 @@ inline bool quantifierops( const formulaoperator fo )
             || fo == formulaoperator::foqforalln);
 }
 
-inline std::map<formulaoperator,bool> relationalopslookup {
+std::map<formulaoperator,bool> relationalopslookup {
                             {formulaoperator::foqexists,false},
                             {formulaoperator::foqforall,false},
                             {formulaoperator::foqsum,false},
@@ -781,7 +781,7 @@ inline std::map<formulaoperator,bool> relationalopslookup {
 };
 
 
-inline bool relationalops( const formulaoperator fo )
+bool relationalops( const formulaoperator fo )
 {
     // return relationalopslookup[fo];
     return (fo == formulaoperator::forsort
@@ -1238,7 +1238,7 @@ void evalmformula::threadeval(formulaclass* fc, namedparams* context, valms* res
     *res = this->evalinternal(*fc, *context, threadnumber);
 }
 
-inline void evalmformula::partitionmerge( formulaclass* fc, namedparams* context, int contextidxA, int  contextidxB,
+void evalmformula::partitionmerge( formulaclass* fc, namedparams* context, int contextidxA, int  contextidxB,
     std::vector<std::vector<valms>>* v1, std::vector<std::vector<valms>>* v2, std::vector<std::pair<int,int>>* a, const int threadnumber )
 {
     while (v2->size() > 0)
@@ -1593,96 +1593,6 @@ public:
 #endif
 };
 
-#ifdef FLAGCALC_CUDA
-void evalmformula::childCUDAspawnwithcriterion(formulaclass& fc, namedparams& context, bool* &crit, CUDAvalms* &out, unsigned int& sz,const int threadnumber)
-{
-
-#ifdef CUDADEBUG2
-    auto starttime = std::chrono::high_resolution_clock::now();
-#endif
-
-
-    CUDAdataspaces Cdss {};
-    CUDAdataspaces CdssNEW {};
-    Cdss.g = this->ns->g;
-    Cdss.ns = this->ns;
-
-    CUDAextendedcontext modelCec {};
-    quantifiermanager qm(this,fc,context,threadnumber);
-
-    if (qm.checkGPUquantforfast(fc, modelCec.numfastn, sz))
-    {
-        flattenformulaclassforCUDA(fc.fcright, Cdss);
-        flattencontextforCUDA(context,0,nullptr,Cdss);
-        Cdss.populateCUDAec(modelCec);
-        out = new CUDAvalms[sz];
-        crit = new bool[sz];
-        CUDAevalwithcriterionfast( crit, out, modelCec, modelCec.fctop, this->ns->g->dim, sz );
-        return;
-    }
-
-    flattenformulaclassforCUDA(fc.fcright, Cdss);
-
-    flattencontextforCUDA(context,0,nullptr,Cdss);
-
-    int oldcontextsize = context.size();
-
-    qm.prepwork();
-
-    bool first = true;
-    std::vector<CUDAextendedcontext> Cecv {};
-    Cdss.copyCUDAdataspaces(CdssNEW);
-    while (!qm.ended())
-    {
-        CUDAextendedcontext Cec;
-
-        flattencontextforCUDA(context,oldcontextsize,&Cdss,CdssNEW );
-
-        if (first)
-        {
-            CUDAprognosticatespaceneeded(CdssNEW,CdssNEW.fctop);
-            CdssNEW.populateCUDAec( modelCec );
-            first = false;
-        }
-        Cec = modelCec;
-        Cec.CUDAvalsarraysize = 0; // essential to avoid error
-        Cec.CUDAcontextsize = 0;
-        Cec.namedvararraysize = 0;
-        CdssNEW.populateCUDAecvolatileonly(Cec);
-        Cecv.push_back(Cec);
-        qm.multipleadvance();
-    }
-    qm.cleanup();
-
-    CUDAextendedcontext* Cecs = new CUDAextendedcontext[Cecv.size()];
-    int l = 0;
-    for (auto Ce : Cecv)
-        Cecs[l++] = Ce;
-
-#ifdef CUDADEBUG2
-    auto stoptime = std::chrono::high_resolution_clock::now();
-    auto duration = std::chrono::duration_cast<std::chrono::microseconds>(stoptime - starttime);
-
-    std::cout << "CUDA flattening and prep: " << duration.count() << " microseconds" << std::endl;
-#endif
-
-    sz = Cecv.size();
-    out = new CUDAvalms[sz];
-    crit = new bool[sz];
-    if (sz > 0)
-        CUDAevalwithcriterion( crit, out, Cecs, Cecs[0].fctop, sz );
-
-    for (auto Ce : Cecv)
-    {
-        // delete[] Ce.CUDAvalsarray;
-        // delete[] Ce.CUDAliteralarray;
-        // delete[] Ce.CUDAfcarray;
-        delete[] Ce.CUDAcontext;
-        // delete[] Ce.namedvararray;
-    }
-    delete[] Cecs;
-}
-#endif
 
 void evalmformula::threadrelationalcomputevectorportion(formulaclass* fc, namedparams* context, namedparams* vector,
     bool* boolvector, bool* computedvector, const int sz, const int idx, const int startidx, const int stopidx,
@@ -5023,7 +4933,7 @@ valms evalmformula::evalinternal( formulaclass& fc, namedparams& context, const 
 }
 
 
-inline valms evalmformula::eval( formulaclass& fc, namedparams& context, const int threadnumber )
+valms evalmformula::eval( formulaclass& fc, namedparams& context, const int threadnumber )
 {
     if (idx >= 0)
     {
@@ -5054,20 +4964,20 @@ inline valms evalmformula::eval( formulaclass& fc, namedparams& context, const i
 
 
 
-inline formulaclass* fccombine( const formulavalue& item, formulaclass* fc1, formulaclass* fc2, formulaoperator fo ) {
+formulaclass* fccombine( const formulavalue& item, formulaclass* fc1, formulaclass* fc2, formulaoperator fo ) {
     auto res = new formulaclass(item,fc1,fc2,fo);
     return res;
 }
 
 
-inline bool is_operator( const std::string& tok ) {
+bool is_operator( const std::string& tok ) {
     for (auto o : operatorsmap)
         if (o.first == tok)
             return true;
     return false;
 }
 
-inline formulaoperator lookupoperator( const std::string& tok ) {
+formulaoperator lookupoperator( const std::string& tok ) {
 
     for (auto o : operatorsmap ) {
         if (tok == o.first)
@@ -5076,17 +4986,17 @@ inline formulaoperator lookupoperator( const std::string& tok ) {
     return formulaoperator::fotimes;
 }
 
-inline bool is_truth( const std::string& tok )
+bool is_truth( const std::string& tok )
 {
     return tok == "TRUE" || tok == "FALSE";
 }
 
-inline formulaoperator lookuptruth( const std::string& tok )
+formulaoperator lookuptruth( const std::string& tok )
 {
     return tok == "TRUE" ? formulaoperator::fotrue : formulaoperator::fofalse;
 }
 
-inline int operatorprecedence( const std::string& tok1, const std::string& tok2) {
+int operatorprecedence( const std::string& tok1, const std::string& tok2) {
     formulaoperator tok1o = lookupoperator(tok1);
     formulaoperator tok2o = lookupoperator(tok2);
 
@@ -5098,7 +5008,7 @@ inline int operatorprecedence( const std::string& tok1, const std::string& tok2)
         return -1;
 }
 
-inline bool is_function(std::string tok) {
+bool is_function(std::string tok) {
     bool res = !tok.empty();
     for (auto c : tok)
         res = res && (isalnum(c) || c == '_');
@@ -5107,14 +5017,14 @@ inline bool is_function(std::string tok) {
     return res;
 }
 
-inline bool is_literal(std::string tok) {
+bool is_literal(std::string tok) {
     // if ((tok.size() > 2 && tok[0] == '[' && tok[tok.size()-1] == ']'))
         // return true;
     // else
         return is_function(tok);
 }
 
-inline bool is_variable(std::string tok) {
+bool is_variable(std::string tok) {
     bool res = tok.size() > 0 && isalpha(tok[0]);
     for (int i = 1; res && (i < tok.size()); ++i) {
         res = res && (isalnum(tok[i]) || tok[i] == '_');
@@ -5122,7 +5032,7 @@ inline bool is_variable(std::string tok) {
     return res;
 }
 
-inline std::string get_literal(std::string tok) {
+std::string get_literal(std::string tok) {
     if (is_literal(tok))
         // if (tok.size() > 2 && tok[0] == '[' && tok[tok.size()-1] == ']')
             // return tok.substr(1,tok.size()-2);
@@ -5131,14 +5041,14 @@ inline std::string get_literal(std::string tok) {
     return "";
 }
 
-inline bool is_quantifier( std::string tok ) {
+bool is_quantifier( std::string tok ) {
     for (auto q : operatorsmap)
         if (tok == q.first)
             return quantifierops(q.second);
     return false;
 }
 
-inline bool is_relational( std::string tok ) {
+bool is_relational( std::string tok ) {
     for (auto q : operatorsmap)
         if (tok == q.first)
             return relationalops(q.second);
@@ -5146,7 +5056,7 @@ inline bool is_relational( std::string tok ) {
 }
 
 
-inline bool is_naming(std::string tok)
+bool is_naming(std::string tok)
 {
     for (auto q : operatorsmap)
         if (tok == q.first)
@@ -5154,7 +5064,7 @@ inline bool is_naming(std::string tok)
     return false;
 }
 
-inline bool is_threaded(std::string tok)
+bool is_threaded(std::string tok)
 {
     for (auto q : operatorsmap)
         if (tok == q.first)
@@ -5162,7 +5072,7 @@ inline bool is_threaded(std::string tok)
     return false;
 }
 
-inline bool is_gpu(std::string tok)
+bool is_gpu(std::string tok)
 {
 #ifdef FLAGCALC_CUDA
     for (auto q : operatorsmap)
@@ -5177,7 +5087,7 @@ inline bool is_gpu(std::string tok)
 
 
 
-inline std::vector<std::string> Shuntingyardalg( const std::vector<std::string>& components, const std::vector<int>& litnumps) {
+std::vector<std::string> Shuntingyardalg( const std::vector<std::string>& components, const std::vector<int>& litnumps) {
     std::vector<std::string> output {};
     std::vector<std::string> operatorstack {};
 
@@ -5379,7 +5289,7 @@ inline std::vector<std::string> Shuntingyardalg( const std::vector<std::string>&
                         // continue;
                     } else
                     {
-                        std::cout << "Error in inline set\n";
+                        std::cout << "Error in set\n";
                     }
 
             }
@@ -5477,7 +5387,7 @@ inline std::vector<std::string> Shuntingyardalg( const std::vector<std::string>&
                         // continue;
                     } else
                     {
-                        std::cout << "Error in inline tuple\n";
+                        std::cout << "Error in tuple\n";
                     }
 
             }
@@ -5714,7 +5624,7 @@ inline std::vector<std::string> Shuntingyardalg( const std::vector<std::string>&
     return output;
 }
 
-inline formulaclass* parseformulainternal(
+formulaclass* parseformulainternal(
     std::vector<std::string>& q,
     int& pos,
     const std::vector<int>& litnumps,
@@ -6261,7 +6171,7 @@ formulaclass* parseformula(
     }
 }
 
-inline bool searchfcforvariable( formulaclass* fc, std::vector<std::string> bound)
+bool searchfcforvariable( formulaclass* fc, std::vector<std::string> bound)
 {
     if (!fc)
         return false;
