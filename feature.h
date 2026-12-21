@@ -470,15 +470,14 @@ public:
 
         configMap.dirs.home_dir = ".";
         configMap.dirs.bin_dir = "bin";
-        configMap.dirs.plugins_dir = "plugins_dir";
-        configMap.dirs.scripts_dir = "scripts_dir";
-        configMap.dirs.python_dir = "python_dir";
-        configMap.dirs.workspace_dir = "workspace_dir";
-        configMap.dirs.storedprocedures_dir = "workspace_dir";
-        configMap.dirs.testgraph_dir = "testgraph_dir";
-        configMap.dirs.graphout_dir = "graphout_dir";
-        configMap.dirs.workspace_dir = "workspace_dir";
-        configMap.dirs.verbosity_dir = "out";
+        configMap.dirs.plugins_dir = "bin/plugins";
+        configMap.dirs.scripts_dir = "scripts";
+        configMap.dirs.python_dir = "python";
+        configMap.dirs.workspace_dir = "workspace";
+        configMap.dirs.storedprocedures_dir = "storedprocedures";
+        configMap.dirs.testgraph_dir = "testgraph";
+        configMap.dirs.graphout_dir = "graphout";
+        configMap.dirs.verbosity_dir = "verbosity";
 
         configMap = loadConfig(getConfigFilePath(UMBRELLA_NAME, configfilename));
 
@@ -2563,6 +2562,25 @@ public:
             path = std::filesystem::path(PLUGINSFOLDER) / std::string(PLUGINSSUBFOLDER);
 
         plugin_manager.loadPluginsFromDir(path);
+        for (auto path : globalcfg->configMap.plugin_paths)
+        {
+            fs::path p(path);
+            if (p.empty())
+                continue;
+            std::error_code ec;
+            if (!fs::exists(p, ec)) {
+                std::cerr << "Path " << p << " from plugin_files (json) does not exist on disk.\n";
+                return;
+            }
+
+            if (fs::is_directory(p, ec)) {
+                plugin_manager.loadPluginsFromDir(p);
+            } else if (fs::is_regular_file(p, ec)) {
+                plugin_manager.loadPluginsFromFile(p);
+            } else {
+                std::cerr << "plugin_files path " << p << " (from json) exists, but is another type (e.g., symlink, socket).\n";
+            }
+        }
 
         // 3. List available registered function names (e.g., to populate a UI menu)
         // for (const std::string& name : plugin_manager.allAvailableFunctions()) {

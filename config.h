@@ -173,6 +173,7 @@ struct configDirs
 struct ConfigMap
 {
     configDirs dirs;
+    std::vector<std::string> plugin_paths {};
     // std::map<std::string, std::string> dirs {};
     std::string exeName {};
     int maxThreads = std::thread::hardware_concurrency();
@@ -253,6 +254,20 @@ inline ConfigMap loadConfig(const fs::path& configPath) {
                 configMap.dirs.workspace_dir = resolvePath(configMap.dirs.home_dir,val);
         }
     }
+
+
+
+    // 1. Check that the top-level JSON is an object, contains the key, and that it is an array
+    configMap.plugin_paths.clear();
+    if (config.is_object() && config.contains("plugin_paths") && config["plugin_paths"].is_array()) {
+        for (const auto& item : config["plugin_paths"]) {
+            // 2. Ensure each element inside the array is actually a string before extracting
+            if (item.is_string()) {
+                configMap.plugin_paths.push_back(resolvePath(configMap.dirs.home_dir, expandTilde(item.get<std::string>())));
+            }
+        }
+    }
+
     return configMap;
 }
 

@@ -66,55 +66,59 @@ public:
     PameasContext ctx{measFactory,critFactory,tallyFactory,setFactory,
         tupleFactory,stringFactory,graphFactory,uncastFactory};
 
-    void loadPluginsFromDir(const std::filesystem::path& dir) {
+    void loadPluginsFromFile(const std::filesystem::path& entry) {
+        LibHandle handle = nullptr;
+
+        RegisterPluginFn initFn = nullptr;
+
+#if defined(_WIN32)
+        handle = LoadLibraryA(entry.path().string().c_str());
+        if (handle) {
+            initFn = reinterpret_cast<RegisterPluginFn>(GetProcAddress(handle, "register_plugin"));
+        }
+#else
+        handle = dlopen(entry.c_str(), RTLD_NOW | RTLD_LOCAL);
+        if (handle) {
+            initFn = reinterpret_cast<RegisterPluginFn>(dlsym(handle, "register_plugin"));
+        }
+#endif
+        if (handle && initFn) {
+            initFn(ctx);
+            handles_.push_back(handle);
+        } else {
+#if defined(_WIN32)
+            DWORD errCode = GetLastError();
+            if (!handle) {
+                std::cerr << "LoadLibraryA failed for " << entry.path() << " (error " << errCode << ")\n";
+                continue;
+            }
+            if (!initFn) {
+                std::cerr << "GetProcAddress failed for " << entry.path() << " (error " << errCode << ")\n";
+                FreeLibrary(handle);
+                continue;
+            }
+#else
+            if (!handle) {
+                std::cerr << "dlopen failed for " << entry << ": " << dlerror() << "\n";
+                return;
+            }
+            if (const char* err = dlerror(); err != nullptr || !initFn) {
+                std::cerr << "dlsym failed for " << entry << ": " << (err ? err : "null symbol") << "\n";
+                dlclose(handle);
+                return;
+            }
+#endif
+        }
+    }
+    void loadPluginsFromDir(const std::filesystem::path& dir)
+    {
         if (!std::filesystem::exists(dir)) return;
 
-        for (const auto& entry : std::filesystem::directory_iterator(dir)) {
+        for (const auto& entry : std::filesystem::directory_iterator(dir))
+        {
             const auto ext = entry.path().extension();
             if (ext != ".dll" && ext != ".so" && ext != ".dylib") continue;
-
-            LibHandle handle = nullptr;
-
-            RegisterPluginFn initFn = nullptr;
-
-#if defined(_WIN32)
-            handle = LoadLibraryA(entry.path().string().c_str());
-            if (handle) {
-                initFn = reinterpret_cast<RegisterPluginFn>(GetProcAddress(handle, "register_plugin"));
-            }
-#else
-            handle = dlopen(entry.path().c_str(), RTLD_NOW | RTLD_LOCAL);
-            if (handle) {
-                initFn = reinterpret_cast<RegisterPluginFn>(dlsym(handle, "register_plugin"));
-            }
-#endif
-            if (handle && initFn) {
-                initFn(ctx);
-                handles_.push_back(handle);
-            } else {
-#if defined(_WIN32)
-                DWORD errCode = GetLastError();
-                if (!handle) {
-                    std::cerr << "LoadLibraryA failed for " << entry.path() << " (error " << errCode << ")\n";
-                    continue;
-                }
-                if (!initFn) {
-                    std::cerr << "GetProcAddress failed for " << entry.path() << " (error " << errCode << ")\n";
-                    FreeLibrary(handle);
-                    continue;
-                }
-#else
-                if (!handle) {
-                    std::cerr << "dlopen failed for " << entry.path() << ": " << dlerror() << "\n";
-                    continue;
-                }
-                if (const char* err = dlerror(); err != nullptr || !initFn) {
-                    std::cerr << "dlsym failed for " << entry.path() << ": " << (err ? err : "null symbol") << "\n";
-                    dlclose(handle);
-                    continue;
-                }
-#endif
-            }
+            loadPluginsFromFile(entry.path());
         }
     }
     using RegisterFn = void (*) (PameasContext&);
