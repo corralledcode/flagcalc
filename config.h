@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <iostream>
 #include <string>
 #include <thread>
 #include <nlohmann/json.hpp>
@@ -99,7 +100,8 @@ void inline ensureDefaultConfig(const std::filesystem::path& configPath) {
             {"verbosity_dir", "verbosity"}
         })},
         {"max_threads", -1},
-        {"flagcalc_exe_name","flagcalc"}
+        {"flagcalc_exe_name","flagcalc"},
+        {"plugin_paths", nlohmann::json::array({})}
     });
     std::ofstream out(configPath);
     out << defaultConfig.dump(4) << '\n'; // Pretty-print with 4-space indent
@@ -194,7 +196,17 @@ inline ConfigMap loadConfig(const fs::path& configPath) {
 
     ConfigMap configMap;
     if (config.is_object()) {
-        configMap.maxThreads = config.value("max_threads", -1);
+        try
+        {
+            configMap.maxThreads = config.value("max_threads", -1);
+        }
+        catch (const json::type_error& e) {
+            std::cerr << "JSON Type Error (ID " << e.id << "): " << e.what() << '\n';
+        }
+        catch (const json::exception& e) {
+            // Optional: catches all other nlohmann::json errors (parse_error, out_of_range, etc.)
+            std::cerr << "Other JSON Error: " << e.what() << '\n';
+        }
     } else
     {
         // File was an array, null, or invalid JSON: use defaults (and optionally overwrite the bad file)
@@ -206,7 +218,18 @@ inline ConfigMap loadConfig(const fs::path& configPath) {
 
 #if defined(_WIN32)
     if (config.is_object()) {
-        configMap.exeName = config.value("flagcalc_exe_name", "flagcalc.exe");
+        try
+        {
+            configMap.exeName = config.value("flagcalc_exe_name", "flagcalc.exe");
+        }
+        catch (const json::type_error& e) {
+            std::cerr << "JSON Type Error (ID " << e.id << "): " << e.what() << '\n';
+        }
+        catch (const json::exception& e) {
+            // Optional: catches all other nlohmann::json errors (parse_error, out_of_range, etc.)
+            std::cerr << "Other JSON Error: " << e.what() << '\n';
+        }
+
     } else
     {
         // File was an array, null, or invalid JSON: use defaults (and optionally overwrite the bad file)
@@ -214,7 +237,18 @@ inline ConfigMap loadConfig(const fs::path& configPath) {
     }
 #else
     if (config.is_object()) {
-        configMap.exeName = config.value("flagcalc_exe_name", "flagcalc");
+        try
+        {
+            configMap.exeName = config.value("flagcalc_exe_name", "flagcalc");
+        }
+    catch (const json::type_error& e) {
+        std::cerr << "JSON Type Error (ID " << e.id << "): " << e.what() << '\n';
+    }
+    catch (const json::exception& e) {
+        // Optional: catches all other nlohmann::json errors (parse_error, out_of_range, etc.)
+        std::cerr << "Other JSON Error: " << e.what() << '\n';
+    }
+
     } else
     {
         // File was an array, null, or invalid JSON: use defaults (and optionally overwrite the bad file)

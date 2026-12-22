@@ -240,3 +240,12 @@ target_compile_definitions(flagcalc PRIVATE
 #        $<$<CONFIG:Debug>:DEV_CONFIG_DIR="${CMAKE_SOURCE_DIR}/config">
 #)
 
+if(WIN32)
+    set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON)
+endif()
+
+set_target_properties(flagcalc PROPERTIES
+        ENABLE_EXPORTS ON
+        WINDOWS_EXPORT_ALL_SYMBOLS ON
+)
+
