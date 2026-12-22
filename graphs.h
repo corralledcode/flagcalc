@@ -4,6 +4,9 @@
 
 #ifndef GRAPHS_H
 #define GRAPHS_H
+
+#pragma once
+
 #include <iostream>
 #include <ostream>
 #include <vector>

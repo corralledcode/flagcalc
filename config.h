@@ -40,6 +40,9 @@ inline fs::path resolvePath(const fs::path& basePath, const fs::path& secondPath
     if (secondPath.empty()) {
         return basePath;
     }
+    if (secondPath.is_absolute()) {
+        return secondPath;
+    }
     return basePath / secondPath;
 }
 
@@ -63,7 +66,7 @@ inline fs::path getHomeDir() {
 }
 
 // Expands a leading '~' in a std::filesystem::path
-inline fs::path expandTilde(fs::path p) {
+inline fs::path expandTilde(const fs::path& p) {
     std::string str = p.string();
 
     if (str == "~") {
@@ -259,15 +262,20 @@ inline ConfigMap loadConfig(const fs::path& configPath) {
     // 2. Iterate through all key-value pairs in the "paths" object
     if (config.contains("dirs") && config["dirs"].is_object())
     {
+        configMap.dirs.home_dir = ".";
         for (const auto& [key, val] : config["dirs"].items())
         {
             if (key == "home_dir")
+            {
                 configMap.dirs.home_dir = expandTilde(val).string();
+                break;
+            }
         }
     }
+
     if (config.contains("dirs") && config["dirs"].is_object()) {
-        for (const auto& [key, val] : config["dirs"].items()) {
-            val = expandTilde(val);
+        for (const auto& [key, val2] : config["dirs"].items()) {
+            std::string val = expandTilde(val2).string();
             if (key == "plugins_dir")
                 configMap.dirs.plugins_dir = resolvePath(configMap.dirs.home_dir,val).string();
             else if (key == "bin_dir")
@@ -288,7 +296,6 @@ inline ConfigMap loadConfig(const fs::path& configPath) {
                 configMap.dirs.workspace_dir = resolvePath(configMap.dirs.home_dir,val).string();
         }
     }
-
 
 
     // 1. Check that the top-level JSON is an object, contains the key, and that it is an array

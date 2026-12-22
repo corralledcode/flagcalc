@@ -4,14 +4,14 @@
 
 #ifndef FEATURE_H
 #define FEATURE_H
+
+#pragma once
 #include <filesystem>
 
 #include "config.h"
 
 // #include "config.h"
 
-class configfeature;
-inline configfeature* globalcfg;
 
 // #ifdef FLAGCALC_CUDA
 // #include "cudameas.cu"
@@ -87,6 +87,8 @@ inline configfeature* globalcfg;
 #define UMBRELLA_NAME "flagcalc"
 #endif
 
+class configfeature;
+inline configfeature* globalcfg;
 
 class feature {
 protected:
@@ -112,7 +114,7 @@ public:
         _os = os;
         _ws = ws;
     }
-    virtual ~feature() {}
+    virtual ~feature() = default;
 };
 
 inline void feature::openfcgfileandobtaingraphs(std::ifstream& ifs, std::vector<int>* totake, workspace* newws, bool takeall)
@@ -2588,7 +2590,6 @@ public:
         // for (const std::string& name : plugin_manager.allAvailableFunctions()) {
             // std::cout << "Loaded function: " << name << "\n";
         // }
-
         register_plugin(plugin_manager.ctx);
 
 

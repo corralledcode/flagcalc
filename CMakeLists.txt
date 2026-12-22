@@ -193,7 +193,7 @@ if(APPLE)
     target_link_options(flagcalc PRIVATE "-Wl,-export_dynamic")
 endif()
 
-
+find_package(CUDAToolkit REQUIRED)
 #if (INTERNALFLAGCALC_CUDA)
 #    set_target_properties(flagcalc PROPERTIES
 #            CUDA_SEPARABLE_COMPILATION ON)
@@ -248,4 +248,5 @@ set_target_properties(flagcalc PROPERTIES
         ENABLE_EXPORTS ON
         WINDOWS_EXPORT_ALL_SYMBOLS ON
 )
-
+#target_compile_options(flagcalc PRIVATE -fsanitize=address -fno-omit-frame-pointer -g)
+#target_link_options(flagcalc PRIVATE -fsanitize=address)

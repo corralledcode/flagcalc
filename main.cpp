@@ -21,8 +21,7 @@ int main(int argc, char* argv[]) {
 
     workspace* ws = new workspace();
 
-    auto cfg = new configfeature(&std::cin,&std::cout,ws);
-    globalcfg = cfg; // global pointer declared in feature.h
+    globalcfg = new configfeature(&std::cin,&std::cout,ws);
     globalcfg->configMap.exeName = argv[0];
     globalcfg->execute({});
 
@@ -48,7 +47,7 @@ int main(int argc, char* argv[]) {
 
 
     std::vector<feature*> featureslist {};
-    featureslist.push_back(cfg);
+    featureslist.push_back(globalcfg);
     featureslist.push_back(gj);
     featureslist.push_back(ug);
     featureslist.push_back(rg);
@@ -85,11 +84,15 @@ int main(int argc, char* argv[]) {
             if (tmpv.size() > 0)
                 args.push_back(tmpv);
             tmpv.clear();
+
             char* longname = new char[std::strlen(argv[i])];
             std::strcpy( longname, &argv[i][2]);
             tmpv.push_back(longname);
             ++i;
             delete longname;
+
+            // tmpv.emplace_back(&argv[i][2]);
+            // ++i;
         } else {
             if (std::strlen(argv[i])>0 && argv[i][0] == '-') {
                 if (tmpv.size() > 0)
@@ -115,14 +118,14 @@ int main(int argc, char* argv[]) {
     if (tmpv.size()>0)
         args.push_back(tmpv);
 
-    /*  test code to ensure right parsing of the command line switches
-    for (int i = 0; i < args.size(); ++i) {
-        for (int j = 0; j < args[i].size(); ++j) {
-            std::cout << "args " << i<<", "<<j<<": "<<args[i][j]  << "\n";
-        }
-    }
-    return 0;
-    */
+    //   test code to ensure right parsing of the command line switches
+    // for (int i = 0; i < args.size(); ++i) {
+    //     for (int j = 0; j < args[i].size(); ++j) {
+    //         std::cout << "args " << i<<", "<<j<<": "<<args[i][j]  << "\n";
+    //     }
+    // }
+    // return 0;
+    //
 
 
     for (int i = 0; i < args.size(); ++i) {
@@ -149,11 +152,10 @@ int main(int argc, char* argv[]) {
         ws->items.push_back(tr);
     }
 
-
     for (int n = 0; n < featureslist.size(); ++n) {
         delete featureslist[n];
     }
-
+    globalcfg = nullptr;
 
     for (int n = 0; n < ws->items.size(); ++n) {
         ws->items[n]->freemem();  // figure out if this is a memory leak

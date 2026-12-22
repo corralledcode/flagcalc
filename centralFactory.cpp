@@ -50,7 +50,7 @@ public:
     void clear() { creators_.clear(); }
 
 private:
-    std::map<std::string, Creator> creators_;
+    std::map<std::string, Creator> creators_ {};
 };
 
 class PluginManager {
@@ -68,9 +68,7 @@ public:
 
     void loadPluginsFromFile(const std::filesystem::path& entry) {
         LibHandle handle = nullptr;
-
         RegisterPluginFn initFn = nullptr;
-
 #if defined(_WIN32)
         handle = LoadLibraryA(entry.string().c_str());
         if (handle) {
@@ -165,6 +163,6 @@ public:
     }
 
 private:
-    std::vector<LibHandle> handles_;
+    std::vector<LibHandle> handles_ {};
 };
 
