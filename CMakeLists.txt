@@ -6,6 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 option(ENABLE_CUDA "Enable CUDA acceleration" OFF) # handled in CMake under settings
 option(ENABLE_PYTHON "Enable Python" ON) # handled in CMake under settings
+option(FLAGCALC_SANDBOX "Barebones setup for testing pointer handling, etc" ON)
 
 find_package(scs REQUIRED)
 find_package(BLAS REQUIRED)
@@ -58,23 +59,91 @@ set (ENABLE_PYTHON ON)
 find_package(Boost CONFIG REQUIRED COMPONENTS regex exception)
 
 # 1. Compile shared logic (.cpp) into a static library
-add_library(flagcalc_core STATIC
+
+
+set (CORE_LIBRARY_SOURCES
+        types/types.h
+        types/types.cpp
+        setitr/setitr.h
         mathfn.cpp
-        fcmath.cpp
+        eval_formulaclass.cpp
         meas.cpp
-        graphs.cpp
-        graphio.cpp
-        sdp.h
-        builtinFactory.cpp
-        PluginAPI.h
+        types/graphs.cpp
+        measures/sdp.h
+        measures/builtinFactory.cpp
+        measures/PluginAPI.h
         centralFactory.cpp
         config.cpp
         config.h
-        # add any other shared .cpp files here (do NOT include CLI main.cpp)
+        types/types.cpp
 )
 
-target_link_libraries(flagcalc_core PUBLIC nlohmann_json::nlohmann_json)
 
+
+
+
+
+set(CORE_SOURCES
+        main.cpp
+        setitr/setitr_derived0.h
+        setitr/setitr_derived1.h
+        setitr/setitr_fast.cpp
+        setitr/setitr_fast.h
+        setitr/setitr_fast.cpp
+        measures/builtinFactory.h
+        measures/meas.h
+        measures/meas_nonsets.h
+        measures/meas_sentential.h
+        evaluate/eval_formulaclass.h
+        evaluate/eval_records.h
+
+        graphio.h
+        prob.cpp
+        prob.h
+        verboseio.cpp
+        verboseio.h
+        asymp.h
+        feature.h
+        workspace.cpp
+        workspace.h
+        thread_pool.cpp
+        thread_safe_queue.cpp
+        graphoutcome.h
+        mantel.h
+        mathfn.h
+        probsub.cpp
+        probsub.h
+        # ... other essential core files
+)
+
+# 3. Conditionally append the extension files
+if(NOT FLAGCALC_SANDBOX)
+    list(APPEND CORE_SOURCES
+            measures/meas_nonsets.h
+            setitr/setitr_derived2.h
+            measures/meas_sets1.h
+            measures/meas_sets2.h
+            measures/meas_graphs.h
+            #        cuda.cu
+            #        cuda.cuh
+            #        cudafn.cu
+            #        cudaengine.cu
+            #        cudaengine.cuh
+            #        cudagraph.cu
+            #        cudagraph.cuh
+            #        cudameas.cu
+            # ... your extension .cpp files here
+    )
+endif()
+
+add_library(flagcalc_core STATIC ${CORE_LIBRARY_SOURCES})
+
+# 4. Forward the CMake option to C++ as a compiler #define so #ifdef works in code
+if(FLAGCALC_SANDBOX)
+    target_compile_definitions(flagcalc_core PUBLIC FLAGCALC_SANDBOX)
+endif()
+
+target_link_libraries(flagcalc_core PUBLIC nlohmann_json::nlohmann_json)
 
 # 2. Expose the directory containing mathfn.h to anything that links flagcalc_core
 target_include_directories(flagcalc_core PUBLIC
@@ -100,40 +169,7 @@ endif()
 
 set(CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS ON) # Or mark functions with __declspec(dllexport)
 
-
-add_executable(flagcalc
-         main.cpp
-        graphs.h
-        graphio.h
-        prob.cpp
-        prob.h
-        verboseio.cpp
-        verboseio.h
-         asymp.h
-        feature.h
-        workspace.cpp
-        workspace.h
-        thread_pool.cpp
-        thread_safe_queue.cpp
-        graphoutcome.cpp
-        graphoutcome.h
-        mantel.h
-        mathfn.h
-        absmeas.h
-        fcmath.h
-         ameas.h
-        probsub.cpp
-        probsub.h
-        pameas.h
-        #        cuda.cu
-        #        cuda.cuh
-        #        cudafn.cu
-        #        cudaengine.cu
-        #        cudaengine.cuh
-        #        cudagraph.cu
-        #        cudagraph.cuh
-        #        cudameas.cu
-)
+add_executable(flagcalc ${CORE_SOURCES})
 
 set_target_properties(flagcalc PROPERTIES ENABLE_EXPORTS ON)
 
@@ -250,3 +286,6 @@ set_target_properties(flagcalc PROPERTIES
 )
 #target_compile_options(flagcalc PRIVATE -fsanitize=address -fno-omit-frame-pointer -g)
 #target_link_options(flagcalc PRIVATE -fsanitize=address)
+
+#add_compile_options(-fsanitize=address -g)
+#add_link_options(-fsanitize=address)

@@ -14,7 +14,7 @@
 #include <setjmp.h>
 
 #include "asymp.h"
-#include "graphs.h"
+#include "types/graphs.h"
 
 #define RANDOMRANGE 1000000000
 #define RANDOMRANGEdouble 1000000000.0
@@ -47,7 +47,7 @@ public:
     std::vector<graphtype*> randomgraphsinternal(const int dim, const double edgecnt, const int cnt) {
         std::vector<graphtype*> res {};
         res.resize(cnt);
-        for (int i = 0; i < cnt; ++i) {
+        for (VERTEX_t i = 0; i < cnt; ++i) {
             graphtype* rg = new graphtype(dim);
             randomgraph(rg,edgecnt);
             res[i] = rg;
@@ -70,7 +70,7 @@ public:
 
         std::vector<std::future<std::vector<graphtype*>>> t {};
         t.resize(thread_count);
-        for (int j = 0; j < thread_count; ++j) {
+        for (VERTEX_t j = 0; j < thread_count; ++j) {
             const int startidx = int(j*section);
             const int stopidx = int((j+1.0)*section);
 
@@ -78,15 +78,15 @@ public:
         }
         std::vector<std::vector<graphtype*>> gvv {};
         gvv.resize(thread_count);
-        for (int j = 0; j < thread_count; ++j) {
+        for (VERTEX_t j = 0; j < thread_count; ++j) {
             gvv[j] = t[j].get();
         }
         std::vector<graphtype*> res {};
         res.resize(cnt);
         //std::cout << (thread_count-1)*section + int(section) << "<-- highest index\n";
-        for (int j = 0; j < thread_count; ++j) {
+        for (VERTEX_t j = 0; j < thread_count; ++j) {
             //std::cout<<"section " << section << " , j*section  ="<< j*section << "\n";
-            for (int i = 0; i < gvv[j].size(); ++i) {
+            for (VERTEX_t i = 0; i < gvv[j].size(); ++i) {
                 res[int(j*section + i)] = gvv[j][i];
                 //res.push_back(gvv[j][i]);
             }
@@ -103,7 +103,7 @@ class abstractrandomgraph {
     std::vector<graphtype*> randomgraphsinternal(const int dim, const double edgecnt, const int cnt) {
         std::vector<graphtype*> res {};
         res.resize(cnt+1);
-        for (int i = 0; i < cnt+1; ++i) {
+        for (VERTEX_t i = 0; i < cnt+1; ++i) {
             graphtype* rg = new graphtype(dim);
             randomgraph(rg,edgecnt);;
             res[i] = rg;
@@ -129,20 +129,20 @@ public:
 
         std::vector<std::future<std::vector<graphtype*>>> t {};
         t.resize(thread_count);
-        for (int j = 0; j < thread_count; ++j) {
+        for (VERTEX_t j = 0; j < thread_count; ++j) {
             t[j] = std::async(&abstractrandomgraph::randomgraphsinternal,this,dim,edgecnt,section);
         }
         std::vector<std::vector<graphtype*>> gvv {};
         gvv.resize(thread_count);
-        for (int j = 0; j < thread_count; ++j) {
+        for (VERTEX_t j = 0; j < thread_count; ++j) {
             gvv[j] = t[j].get();
         }
         std::vector<graphtype*> res {};
         res.resize(cnt);
         //std::cout << (thread_count-1)*section + int(section) << "<-- highest index\n";
-        for (int j = 0; j < thread_count; ++j) {
+        for (VERTEX_t j = 0; j < thread_count; ++j) {
             //std::cout<<"section " << section << " , j*section  ="<< j*section << "\n";
-            for (int i = 0; i < gvv[j].size(); ++i) {
+            for (VERTEX_t i = 0; i < gvv[j].size(); ++i) {
                 res[int(j*section + i)] = gvv[j][i];
                 //res.push_back(gvv[j][i]);
             }
@@ -176,7 +176,7 @@ inline void stdrandomgraphfunc( graph* gptr, double edgecnt ) {
     std::uniform_int_distribution<std::mt19937::result_type> dist10000(0,RANDOMRANGE-1);
     for (int n = 0; n < gptr->dim; ++n) {
         gptr->adjacencymatrix[n*gptr->dim + n] = 0;
-        for (int i = n+1; i < gptr->dim; ++i) {
+        for (VERTEX_t i = n+1; i < gptr->dim; ++i) {
             gptr->adjacencymatrix[n*gptr->dim + i] = (dist10000(rng) < (RANDOMRANGE*double(edgecnt)/(gptr->dim * (gptr->dim-1)/2.0)));
             gptr->adjacencymatrix[i*gptr->dim + n] = gptr->adjacencymatrix[n*gptr->dim+i];
         }
@@ -203,11 +203,9 @@ public:
         std::mt19937 rng(dev());
         std::uniform_int_distribution<std::mt19937::result_type> dist10000(0,RANDOMRANGE-1);
         const unsigned int upperlimit = RANDOMRANGE*double(edgecnt)/(gptr->dim * (gptr->dim-1)/2.0);
-        for (int n = 0; n < gptr->dim; ++n) {
-            gptr->adjacencymatrix[n*gptr->dim + n] = 0;
-            for (int i = n+1; i < gptr->dim; ++i) {
-                gptr->adjacencymatrix[n*gptr->dim + i] = (dist10000(rng) < upperlimit);
-                gptr->adjacencymatrix[i*gptr->dim + n] = gptr->adjacencymatrix[n*gptr->dim+i];
+        for (VERTEX_t n = 0; n < gptr->dim; ++n) {
+            for (VERTEX_t i = n+1; i < gptr->dim; ++i) {
+                gptr->am->view.write_edge(n,i,(dist10000(rng) < upperlimit));
             }
         }
     }
@@ -228,19 +226,18 @@ public:
         std::random_device dev;
         std::mt19937 rng(dev());
         std::uniform_int_distribution<std::mt19937::result_type> dist10000(0,RANDOMRANGE-1);
-        for (int n = 0; n < gptr->dim; ++n) {
-            for (int i = 0; i < gptr->dim; ++i) {
-                gptr->adjacencymatrix[n*gptr->dim + i] = false;
+        for (VERTEX_t n = 0; n < gptr->dim; ++n) {
+            for (VERTEX_t i = n+1; i < gptr->dim; ++i) {
+                gptr->am->view.clear_edge(n,i);
             }
         }
         int n = 0;
 
         while (n < edgecnt) {
-            vertextype v1 = (vertextype)((double)dist10000(rng) * (double)(gptr->dim)/RANDOMRANGEdouble);
-            vertextype v2 = (vertextype)((double)dist10000(rng) * (double)(gptr->dim)/RANDOMRANGEdouble);
-            if ((v1 != v2) && !gptr->adjacencymatrix[v1*gptr->dim + v2]) {
-                gptr->adjacencymatrix[v1*gptr->dim + v2] = true;
-                gptr->adjacencymatrix[v2*gptr->dim + v1] = true;
+            auto v1 = static_cast<VERTEX_t>((double)dist10000(rng) * (double)(gptr->dim) / RANDOMRANGEdouble);
+            auto v2 = static_cast<VERTEX_t>((double)dist10000(rng) * (double)(gptr->dim) / RANDOMRANGEdouble);
+            if ((v1 != v2) && !gptr->am->view.get_edge(v1,v2)) {
+                gptr->am->view.set_edge(v1,v2);
                 ++n;
             }
         }
@@ -257,18 +254,13 @@ public:
     void randomgraph( graphtype* gptr, double edgecnt ) {
         //_edgecnt = edgecnt;
         //name = "random connected graph with fixed edge count " + std::to_string(_edgecnt) + " (ignoring unconnected outliers)";
-        for (int i = 0; i < gptr->dim; ++i) {
-            for (int j = 0; j < gptr->dim; ++j) {
-                gptr->adjacencymatrix[gptr->dim*i + j] = false;
-            }
-        }
         if (edgecnt == 0)
             return;
-        if (edgecnt >= (int)((gptr->dim*(gptr->dim-1)/2))) {
+        if (edgecnt >= static_cast<EDGE_t>((gptr->dim * (gptr->dim - 1) / 2))) {
             //populate entire adjacency matrix
-            for (int i = 0; i < gptr->dim; ++i) {
-                for (int j = 0; j < gptr->dim; ++j) {
-                    gptr->adjacencymatrix[i*gptr->dim + j] = (i != j);
+            for (VERTEX_t i = 0; i < gptr->dim; ++i) {
+                for (VERTEX_t j = i+1; j < gptr->dim; ++j) {
+                    gptr->am->view.set_edge(i,j);
                 }
                 return;
             }
@@ -276,37 +268,35 @@ public:
         std::random_device dev;
         std::mt19937 rng(dev());
         std::uniform_int_distribution<std::mt19937::result_type> dist10000(0,RANDOMRANGE-1);
-        std::vector<vertextype> edges {};
-        vertextype v1 = (vertextype)((double)dist10000(rng) * (double)(gptr->dim)/RANDOMRANGEdouble);
-        vertextype v2 = v1;
+        auto v1 = static_cast<VERTEX_t>(static_cast<double>(dist10000(rng)) * static_cast<double>(gptr->dim) / RANDOMRANGEdouble);
+        VERTEX_t v2 = v1;
         while (v2 == v1) {
-            v2 = (vertextype)((double)dist10000(rng) * (double)(gptr->dim)/RANDOMRANGEdouble);
+            v2 = static_cast<VERTEX_t>(static_cast<double>(dist10000(rng)) * static_cast<double>(gptr->dim) / RANDOMRANGEdouble);
         }
         bool* visited = new bool[gptr->dim];
-        for (vertextype i = 0; i < (gptr->dim); ++i) {
+        for (VERTEX_t i = 0; i < gptr->dim; ++i) {
             visited[i]=false;
         }
         visited[v1] = true;
         visited[v2] = true;
-        int visitedcnt = 2;
-        gptr->adjacencymatrix[v1*(gptr->dim) + v2] = true;
-        gptr->adjacencymatrix[v2*(gptr->dim) + v1] = true;
-        int cnt = edgecnt-1;
+        VERTEX_t visitedcnt = 2;
+        gptr->am->view.set_edge(v1,v2);
+        EDGE_t cnt = edgecnt-1;
         while (cnt > 0) {
-            vertextype candidatev1index = (vertextype)(double((dist10000(rng)) * double(visitedcnt))/RANDOMRANGEdouble);
-            int cnt2 = 0;
-            vertextype i = -1;
+            VERTEX_t candidatev1index = static_cast<VERTEX_t>(static_cast<double>((dist10000(rng)) * static_cast<double>(visitedcnt)) / RANDOMRANGEdouble);
+            EDGE_t cnt2 = 0;
+            VERTEX_t i = EMPTY_VERTEX;
             while (cnt2 <= candidatev1index) {
-                ++i;
+                i = i == EMPTY_VERTEX ? 0 : i+1;
                 if (visited[i]) {
                     cnt2++;
                 }
             }
-            vertextype candidatev1 = i;
+            VERTEX_t candidatev1 = i;
             //std::cout << "candidatev1 == i == " << i << "\n";
-            vertextype candidatev2 = candidatev1;
+            VERTEX_t candidatev2 = candidatev1;
             while (candidatev2 == candidatev1) {
-                candidatev2 = (vertextype)((double)dist10000(rng) * (double)(gptr->dim)/RANDOMRANGEdouble);
+                candidatev2 = static_cast<VERTEX_t>(static_cast<double>(dist10000(rng)) * static_cast<double>(gptr->dim) / RANDOMRANGEdouble);
             }
             if ((candidatev2 >= gptr->dim) || (candidatev1 >= gptr->dim))
                 std::cout << "ERROR\n";
@@ -314,13 +304,12 @@ public:
                 visitedcnt++;
                 visited[candidatev2] = true;
             }
-            if (!(gptr->adjacencymatrix[(candidatev1*gptr->dim) + candidatev2])) {
-                gptr->adjacencymatrix[candidatev1*(gptr->dim) + candidatev2] = true;
-                gptr->adjacencymatrix[candidatev2*(gptr->dim) + candidatev1] = true;
+            if (!gptr->am->view.get_edge(candidatev1,candidatev2)) {
+                gptr->am->view.set_edge(candidatev1,candidatev2);
                 cnt--;
             }
         }
-        delete visited;
+        delete[] visited;
     }
 };
 
@@ -333,46 +322,39 @@ public:
         legacyabstractrandomgraph::randomgraph(gptr, edgecnt);
         //_edgecnt = (int)edgecnt;
         //name = "random connected graph (algorithm does not find all such graphs...) edgecnt == " + std::to_string(_edgecnt);
-        for (int i = 0; i < gptr->dim; ++i) {
-            for (int j = 0; j < gptr->dim; ++j) {
-                gptr->adjacencymatrix[gptr->dim*i + j] = false;
-            }
-        }
         if (gptr->dim == 0)
             return;
         std::random_device dev;
         std::mt19937 rng(dev());
         std::uniform_int_distribution<std::mt19937::result_type> dist10000(0,RANDOMRANGE-1);
-        std::vector<vertextype> edges {};
-        vertextype v1 = (vertextype)((double)dist10000(rng) * (double)(gptr->dim)/RANDOMRANGEdouble);
-        vertextype v2 = v1;
+        auto v1 = static_cast<VERTEX_t>(static_cast<double>(dist10000(rng)) * static_cast<double>(gptr->dim) / RANDOMRANGEdouble);
+        VERTEX_t v2 = v1;
         while (v2 == v1) {
-            v2 = (vertextype)((double)dist10000(rng) * (double)(gptr->dim)/RANDOMRANGEdouble);
+            v2 = static_cast<VERTEX_t>(static_cast<double>(dist10000(rng)) * static_cast<double>(gptr->dim) / RANDOMRANGEdouble);
         }
-        bool* visited = new bool[gptr->dim];
-        for (vertextype i = 0; i < (gptr->dim); ++i) {
+        auto visited = new bool[gptr->dim];
+        for (VERTEX_t i = 0; i < (gptr->dim); ++i) {
             visited[i]=false;
         }
         visited[v1] = true;
         visited[v2] = true;
-        int visitedcnt = 2;
-        gptr->adjacencymatrix[v1*(gptr->dim) + v2] = true;
-        gptr->adjacencymatrix[v2*(gptr->dim) + v1] = true;
+        VERTEX_t visitedcnt = 2;
+        gptr->am->view.set_edge(v1,v2);
         while (visitedcnt<gptr->dim) {
-            vertextype candidatev1index = (vertextype)(double((dist10000(rng)) * double(visitedcnt))/RANDOMRANGEdouble);
-            int cnt2 = 0;
-            vertextype i = -1;
+            auto candidatev1index = static_cast<VERTEX_t>(static_cast<double>((dist10000(rng)) * static_cast<double>(visitedcnt)) / RANDOMRANGEdouble);
+            VERTEX_t cnt2 = 0;
+            VERTEX_t i = EMPTY_VERTEX;
             while (cnt2 <= candidatev1index) {
-                ++i;
+                i = i == EMPTY_VERTEX ? 0 : i + 1;
                 if (visited[i]) {
                     cnt2++;
                 }
             }
-            vertextype candidatev1 = i;
+            VERTEX_t candidatev1 = i;
             //std::cout << "candidatev1 == i == " << i << "\n";
-            vertextype candidatev2 = candidatev1;
+            VERTEX_t candidatev2 = candidatev1;
             while (candidatev2 == candidatev1) {
-                candidatev2 = (vertextype)((double)dist10000(rng) * (double)(gptr->dim)/RANDOMRANGEdouble);
+                candidatev2 = static_cast<VERTEX_t>(static_cast<double>(dist10000(rng)) * static_cast<double>(gptr->dim) / RANDOMRANGEdouble);
             }
             if ((candidatev2 >= gptr->dim) || (candidatev1 >= gptr->dim))
                 std::cout << "ERROR\n";
@@ -380,12 +362,11 @@ public:
                 visitedcnt++;
                 visited[candidatev2] = true;
             }
-            if (!(gptr->adjacencymatrix[(candidatev1*gptr->dim) + candidatev2])) {
-                gptr->adjacencymatrix[candidatev1*(gptr->dim) + candidatev2] = true;
-                gptr->adjacencymatrix[candidatev2*(gptr->dim) + candidatev1] = true;
+            if (!gptr->am->view.get_edge(candidatev1,candidatev2)) {
+                gptr->am->view.set_edge(candidatev1,candidatev2);
             }
         }
-        delete visited;
+        delete[] visited;
     }
 };
 
@@ -393,7 +374,7 @@ public:
 
 inline std::vector<weightstype> computeweights(int n) {
     std::vector<weightstype> res {};
-    for (int i = 0; i < n; ++i) {
+    for (VERTEX_t i = 0; i < n; ++i) {
         weightstype thisweights {};
         double weight = 1.0;
         for (int k = 0; k < i; ++k) {
@@ -405,7 +386,7 @@ inline std::vector<weightstype> computeweights(int n) {
             tmpweights.push_back(thisweights[i-k]);
         }
         res.push_back(tmpweights);
-        //for (int i = 0; i < tmpweights.size(); ++i)
+        //for (VERTEX_t i = 0; i < tmpweights.size(); ++i)
         //    std::cout << i << " with prob " << tmpweights[i] << ", ";
         //std::cout << "\n";
     }
@@ -420,9 +401,9 @@ public:
     void randomgraph( graphtype*  gptr, double edgecnt ) {
         std::vector<weightstype> weights = computeweights(gptr->dim); // obviously would be nice to only do this once per dim...
         //name = "random connected graph with balanced/weighted search";
-        for (int i = 0; i < gptr->dim; ++i) {
-            for (int j = 0; j < gptr->dim; ++j) {
-                gptr->adjacencymatrix[gptr->dim*i + j] = false;
+        for (VERTEX_t i = 0; i < gptr->dim; ++i) {
+            for (VERTEX_t j = 0; j < gptr->dim; ++j) {
+                gptr->am->view.clear_edge(i,j);
             }
         }
         if (gptr->dim == 0)
@@ -430,25 +411,23 @@ public:
         std::random_device dev;
         std::mt19937 rng(dev());
         std::uniform_int_distribution<std::mt19937::result_type> dist10000(0,RANDOMRANGE-1);
-        std::vector<vertextype> edges {};
-        vertextype v1 = (vertextype)((double)dist10000(rng) * (double)(gptr->dim)/RANDOMRANGEdouble);
-        vertextype v2 = v1;
+        auto v1 = static_cast<VERTEX_t>(static_cast<double>(dist10000(rng)) * static_cast<double>(gptr->dim) / RANDOMRANGEdouble);
+        VERTEX_t v2 = v1;
         while (v2 == v1) {
-            v2 = (vertextype)((double)dist10000(rng) * (double)(gptr->dim)/RANDOMRANGEdouble);
+            v2 = (VERTEX_t)((double)dist10000(rng) * (double)(gptr->dim)/RANDOMRANGEdouble);
         }
         bool* visited = new bool[gptr->dim];
-        for (vertextype i = 0; i < (gptr->dim); ++i) {
+        for (VERTEX_t i = 0; i < (gptr->dim); ++i) {
             visited[i]=false;
         }
         visited[v1] = true;
         visited[v2] = true;
         int visitedcnt = 2;
-        gptr->adjacencymatrix[v1*(gptr->dim) + v2] = true;
-        gptr->adjacencymatrix[v2*(gptr->dim) + v1] = true;
-        vertextype lastv1 = v1;
+        gptr->am->view.set_edge(v1,v2);
+        VERTEX_t lastv1 = v1;
         while (visitedcnt < gptr->dim) {
             int tmprnd = dist10000(rng);
-            vertextype candidatev1index = 0;
+            VERTEX_t candidatev1index = 0;
             while (candidatev1index < visitedcnt-1 && tmprnd > RANDOMRANGEdouble*weights[visitedcnt][candidatev1index+1])
                 ++candidatev1index;
             if (candidatev1index > visitedcnt-1) {
@@ -460,18 +439,18 @@ public:
 
 
             int cnt2 = 0;
-            vertextype i = -1;
+            VERTEX_t i = -1;
             while (cnt2 <= candidatev1index) {
                 ++i;
                 if (visited[i]) {
                     cnt2++;
                 }
             }
-            vertextype candidatev1 = i;
+            VERTEX_t candidatev1 = i;
             //std::cout << "candidatev1 == i == " << i << "\n";
-            vertextype candidatev2 = candidatev1;
+            VERTEX_t candidatev2 = candidatev1;
             while (candidatev2 == candidatev1) {
-                candidatev2 = (vertextype)((double)dist10000(rng) * (double)(gptr->dim)/RANDOMRANGEdouble);
+                candidatev2 = (VERTEX_t)((double)dist10000(rng) * (double)(gptr->dim)/RANDOMRANGEdouble);
             }
             if ((candidatev2 >= gptr->dim) || (candidatev1 >= gptr->dim))
                 std::cout << "ERROR in exceeding dim\n";
@@ -479,17 +458,15 @@ public:
                 visitedcnt++;
                 visited[candidatev2] = true;
             }
-            if (!(gptr->adjacencymatrix[(candidatev1*gptr->dim) + candidatev2])) {
-                gptr->adjacencymatrix[candidatev1*(gptr->dim) + candidatev2] = true;
-                gptr->adjacencymatrix[candidatev2*(gptr->dim) + candidatev1] = true;
+            if (!gptr->am->view.get_edge(candidatev1,candidatev2)) {
+                gptr->am->view.set_edge(candidatev1,candidatev2);
             }
             lastv1 = candidatev2;
         }
         if (dist10000(rng) > RANDOMRANGEdouble/2.0) {
-            vertextype lastv2 = (vertextype((double)dist10000(rng) * (double)(gptr->dim)/RANDOMRANGEdouble));
+            auto lastv2 = static_cast<VERTEX_t>(static_cast<double>(dist10000(rng)) * static_cast<double>(gptr->dim) / RANDOMRANGEdouble);
             if (lastv1 != lastv2) {
-                gptr->adjacencymatrix[lastv1*gptr->dim + lastv2] = true;
-                gptr->adjacencymatrix[lastv2*gptr->dim + lastv1] = true;
+                gptr->am->view.set_edge(lastv1,lastv2);
 
             }
         }
@@ -570,8 +547,8 @@ public:
             // Step 1: Create a pool of stubs (n vertices, each repeated d times)
             std::vector<int> stubs;
             stubs.reserve(n * d);
-            for (int i = 0; i < n; ++i) {
-                for (int j = 0; j < d; ++j) {
+            for (VERTEX_t i = 0; i < n; ++i) {
+                for (VERTEX_t j = 0; j < d; ++j) {
                     stubs.push_back(i);
                 }
             }
@@ -606,10 +583,9 @@ public:
             }
             // If the generated graph is simple, convert it to an adjacency list and return
             if (is_simple) {
-                memset(gptr->adjacencymatrix,0,sizeof(bool)*n*n);
+                memset(gptr->am,0,sizeof(bool)*n*n);
                 for (const auto& edge : unique_edges) {
-                    gptr->adjacencymatrix[edge.u*n + edge.v] = true;
-                    gptr->adjacencymatrix[edge.v*n + edge.u] = true;
+                    gptr->am->view.set_edge(edge.u, edge.v);
                 }
                 return;
             }

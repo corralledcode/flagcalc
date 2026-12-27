@@ -3,7 +3,7 @@
 #include <chrono>
 #include <iostream>
 
-#include "graphs.h"
+#include "types/graphs.h"
 #include <fstream>
 
 #ifdef FLAGCALC_CUDA
@@ -47,6 +47,7 @@ int main(int argc, char* argv[]) {
 
 
     std::vector<feature*> featureslist {};
+    featureslist.push_back(vb);
     featureslist.push_back(globalcfg);
     featureslist.push_back(gj);
     featureslist.push_back(ug);
@@ -58,7 +59,6 @@ int main(int argc, char* argv[]) {
     featureslist.push_back(cg);
     // featureslist.push_back(mt);
     // featureslist.push_back(mv);
-    featureslist.push_back(vb);
     featureslist.push_back(_sb);
     featureslist.push_back(pr);
     featureslist.push_back(cw);
@@ -119,8 +119,8 @@ int main(int argc, char* argv[]) {
         args.push_back(tmpv);
 
     //   test code to ensure right parsing of the command line switches
-    // for (int i = 0; i < args.size(); ++i) {
-    //     for (int j = 0; j < args[i].size(); ++j) {
+    // for (VERTEX_t i = 0; i < args.size(); ++i) {
+    //     for (VERTEX_t j = 0; j < args[i].size(); ++j) {
     //         std::cout << "args " << i<<", "<<j<<": "<<args[i][j]  << "\n";
     //     }
     // }
@@ -128,7 +128,7 @@ int main(int argc, char* argv[]) {
     //
 
 
-    for (int i = 0; i < args.size(); ++i) {
+    for (size_t i = 0; i < args.size(); ++i) {
         int f = 0; // note that this setup defaults to the most recently added feature in the list above
         for (int n = 0; n < featureslist.size(); ++n) {
             if (featureslist[n]->cmdlineoption()[0] == args[i][0][0] || featureslist[n]->cmdlineoptionlong() == args[i][0]) {

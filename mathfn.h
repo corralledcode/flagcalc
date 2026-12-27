@@ -9,13 +9,15 @@
 #include <map>
 #include <string>
 
+#include "types/graphs.h"
+
 #pragma once
 
 
-int nchoosek( const int n, const int k);
-int stirling(int n, int k);
+AUTCOUNT_t nchoosek( const VERTEX_t n, const VERTEX_t k);
+AUTCOUNT_t stirling(VERTEX_t n, VERTEX_t k);
 
-int bellNumber(int n);
+AUTCOUNT_t bellNumber(uint8_t n);
 
 double isinffn( std::vector<double>& din );
 
@@ -57,7 +59,7 @@ double atanfn( std::vector<double>& din);
 double atan2fn( std::vector<double>& din);
 double pifn( std::vector<double>& din);
 
-inline std::map<std::string,std::pair<double (*)(std::vector<double>&),int>> global_fnptrs
+inline std::map<std::string,std::pair<double (*)(std::vector<double>&),uint8_t>> global_fnptrs
     {{"log", {&logfn,1}},
      {"log10",{&log10fn,1}},
      {"log2",{&log2fn,1}},

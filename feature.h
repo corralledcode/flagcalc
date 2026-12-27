@@ -26,16 +26,17 @@
 #include "asymp.h"
 #include "graphio.h"
 #include "graphoutcome.h"
-#include "graphs.h"
+#include "types/graphs.h"
 #include "prob.h"
 #include "workspace.h"
 #include "mantel.h"
 #include "thread_pool.cpp"
-#include "ameas.h"
+#include "evaluate/eval_records.h"
 // #include "cudaengine.cuh"
 #include "meas.cpp"
 #include "centralFactory.cpp"
-#include "builtinFactory.h"
+#include "measures/builtinFactory.h"
+#include <variant>
 
 #include <map>
 #include <string>
@@ -50,7 +51,9 @@
 #endif
 
 #include "probsub.cpp"
-#include "fcmath.h"
+#include "evaluate/eval_formulaclass.h"
+#include "measures/meas_nonsets.h"
+#include "measures/meas_sentential.h"
 
 //default is to enumisomorphisms
 #define DEFAULTCMDLINESWITCH "i"
@@ -96,7 +99,7 @@ protected:
     std::ostream* _os;
     workspace* _ws;
 
-    void openfcgfileandobtaingraphs(std::ifstream& ifs, std::vector<int>* totake, workspace* newws, bool takeall);
+    void openfcgfileandobtaingraphs(std::ifstream& ifs, std::vector<WORKSPACEINDEX_t>* totake, workspace* newws, bool takeall);
 public:
     binclass lastbin;
     unsigned thread_count = std::thread::hardware_concurrency();
@@ -117,7 +120,7 @@ public:
     virtual ~feature() = default;
 };
 
-inline void feature::openfcgfileandobtaingraphs(std::ifstream& ifs, std::vector<int>* totake, workspace* newws, bool takeall)
+inline void feature::openfcgfileandobtaingraphs(std::ifstream& ifs, std::vector<WORKSPACEINDEX_t>* totake, workspace* newws, bool takeall)
 {
     std::istream* is = &ifs;
     std::ostream* os = _os;
@@ -144,9 +147,9 @@ inline void feature::openfcgfileandobtaingraphs(std::ifstream& ifs, std::vector<
     std::vector<std::string> name {};
     name.resize(thread_count);
 
-    int threadidx = 0;
-    int n = 0;
-    int m = 0;
+    THREADINDEX_t threadidx = 0;
+    WORKSPACEINDEX_t n = 0;
+    WORKSPACEINDEX_t m = 0;
     bool done = false;
     while (!done && (takeall || m < totake->size())) {
         delimetercount = 0;
@@ -180,7 +183,7 @@ inline void feature::openfcgfileandobtaingraphs(std::ifstream& ifs, std::vector<
 
                 done = !(*is >> item);
             }
-            if (takeall || (*totake)[m] == n-1)
+            if (takeall || (n > 0 && (*totake)[m] == n-1))
             {
                 giv[threadidx] = new graphitem();
                 if (foundname[threadidx])
@@ -190,21 +193,21 @@ inline void feature::openfcgfileandobtaingraphs(std::ifstream& ifs, std::vector<
                 ++m;
             }
         }
-        for (int m = 0; m < threadidx; ++m) {
-            res[m] = t[m].get();
-            items[m].clear();
-            items[m].resize(0);
+        for (THREADINDEX_t r = 0; r < threadidx; ++r) {
+            res[r] = t[r].get();
+            items[r].clear();
+            items[r].resize(0);
         }
 
-        for (int m = 0; m < threadidx; ++m) {
-            if (res[m]) {
-                if (giv[m]->name == "") {
-                    giv[m]->name = newws->getuniquename(giv[m]->classname);
+        for (THREADINDEX_t r = 0; r < threadidx; ++r) {
+            if (res[r]) {
+                if (giv[r]->name == "") {
+                    giv[r]->name = newws->getuniquename(giv[r]->classname);
                 }
-                giv[m]->bin = lastbin;
-                newws->items.push_back(giv[m]);
+                giv[r]->bin = lastbin;
+                newws->items.push_back(giv[r]);
             } else
-                delete giv[m];
+                delete giv[r];
         }
     }
 }
@@ -233,15 +236,14 @@ public:
         plugin_manager.loadPluginsFromDir("C:/Users/peter/CLionProjects/flagcalc/cmake-build-release/plugins");
 
         // 3. List available registered function names (e.g., to populate a UI menu)
-        for (const std::string& name : plugin_manager.allAvailableFunctions()) {
-            std::cout << "Loaded function: " << name << "\n";
+        for (auto pair : plugin_manager.allAvailableFunctions()) {
+            std::cout << "Loaded function: " << pair.first << "\n";
         }
 
         auto g = new graphtype(5);
         zerograph(g);
         auto ns = new neighborstype(g);
-        g->adjacencymatrix[5*0 + 2] = true;
-        g->adjacencymatrix[5*2 + 0] = true;
+        g->am->view.set_edge(0,2);
 
         ns->computeneighborslist();
 
@@ -370,10 +372,10 @@ public:
 
         /*
         std::vector<std::pair<std::string,std::string>> res = cmdlineparseiterationtwo(args);
-        for (int i = 0; i < res.size(); ++i) {
+        for (VERTEX_t i = 0; i < res.size(); ++i) {
             std::cout << res[i].first << " === " << res[i].second << "\n";
             std::vector<std::pair<std::string,std::vector<std::string>>> arg = cmdlineparseiterationthree(res[i].second);
-            for (int j = 0; j < arg.size(); ++j) {
+            for (VERTEX_t j = 0; j < arg.size(); ++j) {
                 std::cout << "\t" << arg[j].first << " : ";
                 for (auto s : arg[j].second) {
                     std::cout << s << ", " ;
@@ -395,7 +397,7 @@ public:
         for (int n = 0; n < numberofsubsets*dim1; n+=dim1) {
             std::cout << "n " << n <<", ";
 
-            for (int i = 0; i < dim1; ++i ) {
+            for (VERTEX_t i = 0; i < dim1; ++i ) {
                 std::cout << subsets[n+i] << ", ";
             }
             std::cout << "\n";
@@ -430,7 +432,7 @@ public:
         for (int n = 0; n < cmdlineoptions.size(); ++n)
         {
             if (cmdlineoptions[n].first == "default")
-                for (int i = 0; i < featureslist.size(); ++i)
+                for (VERTEX_t i = 0; i < featureslist.size(); ++i)
                     if (featureslist[i]->cmdlineoption() == cmdlineoptions[n].second)
                     {
                         featureslist[i]->listoptions();
@@ -585,7 +587,7 @@ public:
 
     ~abstractrandomgraphsfeature() {
 
-        for (int i = 0; i < rgs.size();++i) {
+        for (VERTEX_t i = 0; i < rgs.size();++i) {
             delete rgs[i];
         }
     }
@@ -634,7 +636,7 @@ public:
             outof = std::stoi(parsedargs[2].second);
         }
 
-        for (int i = 0; i < parsedargs.size(); ++i) {
+        for (VERTEX_t i = 0; i < parsedargs.size(); ++i) {
             if (parsedargs[i].first == "default" || parsedargs[i].first == "r") {
                 std::vector<std::pair<std::string,std::vector<std::string>>> parsedargs2 = cmdlineparseiterationthree(parsedargs[i].second);
                 for (int k = 0; k < parsedargs2.size(); ++k) {
@@ -748,7 +750,7 @@ public:
 
         // find which randomizer is chosen
         bool found = false;
-        for (int i = 0; i < parsedargs.size(); ++i) {
+        for (VERTEX_t i = 0; i < parsedargs.size(); ++i) {
             if (i == 0) // require randomizer name to appear first
             {
                 if (parsedargs[i].first == "default" || parsedargs[i].first == "r") {
@@ -778,7 +780,7 @@ public:
             edgecnt = std::stof(rgparams[2]);
         if (rgparams.size() > 3 && is_number(rgparams[rgparams.size()-1]))
             cnt = stoi(rgparams[rgparams.size()-1]);
-        for (int i = 0; i < parsedargs.size(); ++i) {
+        for (VERTEX_t i = 0; i < parsedargs.size(); ++i) {
             auto p = parsedargs[i];
             if (p.first == "p") {
                 double f = std::stof(p.second);
@@ -828,16 +830,16 @@ public:
 
         std::vector<std::future<std::vector<graphtype>>> t {};
         t.resize(thread_count);
-        for (int j = 0; j < thread_count; ++j) {
+        for (VERTEX_t j = 0; j < thread_count; ++j) {
             t[j] = std::async(&randomgraphs,rgs[rgidx],dim,edgecnt,int(double(cnt)/double(thread_count)));
         }
         std::vector<std::vector<graphtype>> gvv {};
         gvv.resize(thread_count);
-        for (int j = 0; j < thread_count; ++j) {
+        for (VERTEX_t j = 0; j < thread_count; ++j) {
             gvv[j] = t[j].get();
         }
-        for (int j = 0; j < thread_count; ++j) {
-            for (int i = 0; i < gvv[j].size(); ++i) {
+        for (VERTEX_t j = 0; j < thread_count; ++j) {
+            for (VERTEX_t i = 0; i < gvv[j].size(); ++i) {
                 gv.push_back(gvv[j][i]);
             }
 
@@ -852,15 +854,15 @@ public:
 /*
         std::vector<std::future<neighbors>> t {};
         t.resize(gv.size());
-        for (int j = 0; j < gv.size(); ++j) {
+        for (VERTEX_t j = 0; j < gv.size(); ++j) {
             t[j] = std::async(&computeneighborslist,gv[j]);
         }
         std::vector<neighbors> nv {};
         nv.resize(gv.size());
-        for (int j = 0; j < gv.size(); ++j) {
+        for (VERTEX_t j = 0; j < gv.size(); ++j) {
             nv[j] = t[j].get();
         }
-        for (int j = 0; j < gv.size(); ++j) {
+        for (VERTEX_t j = 0; j < gv.size(); ++j) {
             auto wi = new graphitem;
             wi->g.dim = gv[j].dim;
             wi->g.adjacencymatrix = gv[j].adjacencymatrix;
@@ -891,7 +893,7 @@ public:
         std::vector<std::string> vertexlabels {};
         char ch = 'a';
         int idx = 1;
-        for (int i = 0; i < dim; ++i) {
+        for (VERTEX_t i = 0; i < dim; ++i) {
             if (idx == 1)
                 vertexlabels.push_back( std::string{ ch++ });
             else
@@ -908,7 +910,7 @@ public:
         nsv.resize(cnt);
         CUDAcomputeneighborslistenmassewrapper(gv,nsv);
 
-        for (int i = 0; i < cnt; ++i)
+        for (VERTEX_t i = 0; i < cnt; ++i)
         {
             auto wi = new graphitem;
             wi->ns = nsv[i];
@@ -921,7 +923,7 @@ public:
 #else
         lastbin.prefix = this->cmdlineoption(); // tedious unable to do this in constructor of binclass
         lastbin.inc();
-        for (int i = 0; i < cnt; ++i) {
+        for (VERTEX_t i = 0; i < cnt; ++i) {
             auto wi = new graphitem;
             wi->ns = new neighbors(gv[i]);
             wi->g = gv[i];
@@ -931,10 +933,10 @@ public:
             _ws->items.push_back( wi );
         }
 #endif
-/*        for (int i = 0; i < cnt; ++i) {
+/*        for (VERTEX_t i = 0; i < cnt; ++i) {
             _ws->items[s+i]->name = _ws->getuniquename(_ws->items[s+i]->classname);
         }*/
-/*        for (int i =1; i < starray.size(); ++i) {
+/*        for (VERTEX_t i =1; i < starray.size(); ++i) {
             std::cout << (starray[i]- starray[i-1])/1000000.0 << ",";
         }
         std::cout << "\n";*/
@@ -987,14 +989,16 @@ public:
         verbositylevels.push_back(new checkbooleanitem<bool>(*pab));
         auto pai = new TypedAbstractMeas<LONGINT>(nullptr,"","");
         verbositylevels.push_back(new checkdiscreteitem<LONGINT>(*pai));
-        auto pas = new TypedAbstractMeas<setitr*>(nullptr,"","");
-        verbositylevels.push_back(new checksetitem<setitr*>(*pas));
-        auto pat = new TypedAbstractMeas<setitr*>(nullptr,"","");
-        verbositylevels.push_back(new checktupleitem<setitr*>(*pat));
+        auto pas = new TypedAbstractMeas<std::unique_ptr<setitr>>(nullptr,"","");
+        verbositylevels.push_back(new checksetitem<std::unique_ptr<setitr>>(*pas));
+        auto pat = new TypedAbstractMeas<std::unique_ptr<setitr>>(nullptr,"","");
+        verbositylevels.push_back(new checktupleitem<std::unique_ptr<setitr>>(*pat));
         auto par = new TypedAbstractMeas<std::string*>(nullptr,"","");
         verbositylevels.push_back(new checkstringitem<std::string*>(*par));
         auto pag = new TypedAbstractMeas<neighborstype*>(nullptr,"","");
         verbositylevels.push_back(new checkgraphitem<neighborstype*>(*pag));
+        // auto ucg = new TypedAbstractMeas<uncastmeas>(nullptr,"","");
+        // verbositylevels.push_back(new checkuncastitem<neighborstype*>(*pag));
         delete pad;
         delete pab;
         delete pai;
@@ -1098,7 +1102,7 @@ public:
 
         auto starttime = std::chrono::high_resolution_clock::now();
 
-        for (int n = 0; n < _ws->items.size(); ++n) {
+        for (WORKSPACEINDEX_t n = 0; n < _ws->items.size(); ++n) {
             if (verbositycmdlineincludes(verbositylevel, _ws->items[n]->verbositylevel)) {
                 _ws->items[n]->ositem(*_os,verbositylevel);
             }
@@ -1232,7 +1236,7 @@ public:
         bool first = true;
 
         std::vector<int> items {};
-        for (int i = 0; i < _ws->items.size(); ++i) {
+        for (VERTEX_t i = 0; i < _ws->items.size(); ++i) {
             auto wi = _ws->items[i];
             if (wi->classname == "GRAPH") {
                 if (graphitem* gi = dynamic_cast<graphitem*>(wi))
@@ -1310,7 +1314,7 @@ public:
         }
 
 
-        for (int i = 0; i < eqclass.size(); ++i) {
+        for (VERTEX_t i = 0; i < eqclass.size(); ++i) {
             if (graphitem* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[i]]])) {
                 if (sortedbool)
                 {
@@ -1432,7 +1436,7 @@ public:
         lastbin.prefix = this->cmdlineoption();
         lastbin.inc();
         auto parsedargs = cmdlineparseiterationtwo(args);
-        for (int i = 0; i < parsedargs.size(); ++i)
+        for (VERTEX_t i = 0; i < parsedargs.size(); ++i)
         {
             if (parsedargs[i].first == "f")
             {
@@ -1527,9 +1531,9 @@ public:
 
     void execute(const std::vector<std::string>& args) override
     {
-        int initialnumofitemstotake = -1;
-        int finalnumofitemstotake = -1;
-        int numofitemstotake = -1;
+        WORKSPACEINDEX_t initialnumofitemstotake = EMPTY_WORKSPACEINDEX;
+        WORKSPACEINDEX_t finalnumofitemstotake = EMPTY_WORKSPACEINDEX;
+        WORKSPACEINDEX_t numofitemstotake = EMPTY_WORKSPACEINDEX;
         double proportiontotake = 1.0;
         bool passedbool = false;
         bool failedbool = false;
@@ -1612,11 +1616,11 @@ public:
 
         // first handle passed and sorted boolean options, i.e. not input files but what's already on the workspace
 
-        std::vector<int> items {};
-        for (int i = 0; i < _ws->items.size(); ++i) {
+        std::vector<WORKSPACEINDEX_t> items {};
+        for (WORKSPACEINDEX_t i = 0; i < _ws->items.size(); ++i) {
             auto wi = _ws->items[i];
             if (wi->classname == "GRAPH") {
-                if (graphitem* gi = dynamic_cast<graphitem*>(wi))
+                if (auto gi = dynamic_cast<graphitem*>(wi))
                     if (!passedbool)
                         items.push_back(i); // default to working with all graphitems
                     else
@@ -1655,8 +1659,8 @@ public:
         }
 
 
-        int sortedcnt = 0;
-        std::vector<int> eqclass {};
+        WORKSPACEINDEX_t sortedcnt = 0;
+        std::vector<WORKSPACEINDEX_t> eqclass {};
 
         if (sortedbool) {
             if (items.size()==0) {
@@ -1666,7 +1670,7 @@ public:
 
             eqclass.push_back(0);
             for (int m = 0; m < items.size()-1; ++m) {
-                if (graphitem* gi = dynamic_cast<graphitem*>(_ws->items[items[m]])) {
+                if (auto gi = dynamic_cast<graphitem*>(_ws->items[items[m]])) {
 
                     bool found = false;
                     for (int r = 0; !found && (r < gi->intitems.size()); ++r) {
@@ -1692,7 +1696,7 @@ public:
             }
         }
 
-        std::vector<int> graphitems {};
+        std::vector<WORKSPACEINDEX_t> graphitems {};
 
         for (auto i = 0; i < eqclass.size(); ++i)
             graphitems.push_back(items[eqclass[i]]);
@@ -1700,9 +1704,9 @@ public:
         // ---
 
         // first count up how many graphs lie in the input files
-        int inputfilessumtotal = 0;
-        std::vector<int> inputfilecounts {};
-        for (int n = 0; n < inputfilenames.size(); ++n)
+        WORKSPACEINDEX_t inputfilessumtotal = 0;
+        std::vector<WORKSPACEINDEX_t> inputfilecounts {};
+        for (auto n = 0; n < inputfilenames.size(); ++n)
         {
             inputfilecounts.push_back(openfcgfileandgetcount(_os, inputfilenames[n]));
             inputfilessumtotal += inputfilecounts.back();
@@ -1717,27 +1721,27 @@ public:
                     graphitems.push_back(n);
         }*/
 
-        int sumtotal = graphitems.size() + inputfilessumtotal;
+        WORKSPACEINDEX_t sumtotal = graphitems.size() + inputfilessumtotal;
 
         // now proceed
 
-        std::vector<int> totakefromws {};
-        std::vector<std::vector<int>> totakefrominputfiles {};
+        std::vector<WORKSPACEINDEX_t> totakefromws {};
+        std::vector<std::vector<WORKSPACEINDEX_t>> totakefrominputfiles {};
         totakefrominputfiles.resize(inputfilenames.size());
-        for (int k = 0; k < totakefrominputfiles.size(); ++k)
+        for (WORKSPACEINDEX_t k = 0; k < totakefrominputfiles.size(); ++k)
             totakefrominputfiles[k].clear();
 
         if (initialnumofitemstotake >= 0)
         {
-            int n;
+            WORKSPACEINDEX_t n;
             for (n = 0; n < initialnumofitemstotake && n < graphitems.size(); ++n)
             {
                 totakefromws.push_back(graphitems[n]);
             }
-            for (int k = 0; k < inputfilenames.size(); ++k)
+            for (WORKSPACEINDEX_t k = 0; k < inputfilenames.size(); ++k)
             {
-                std::vector<int> inputfiletotake {};
-                for (int m = 0; n < initialnumofitemstotake && m < inputfilecounts[k]; ++n, ++m)
+                std::vector<WORKSPACEINDEX_t> inputfiletotake {};
+                for (WORKSPACEINDEX_t m = 0; n < initialnumofitemstotake && m < inputfilecounts[k]; ++n, ++m)
                 {
                     inputfiletotake.push_back(m);
                 }
@@ -1745,23 +1749,23 @@ public:
             }
         }
 
-        if (numofitemstotake < 0)
-            numofitemstotake = (int)(proportiontotake * (double)sumtotal);
-        if (initialnumofitemstotake >= 0)
+        if (numofitemstotake == EMPTY_WORKSPACEINDEX)
+            numofitemstotake = (WORKSPACEINDEX_t)(proportiontotake * (double)sumtotal);
+        if (initialnumofitemstotake != EMPTY_WORKSPACEINDEX)
             numofitemstotake = numofitemstotake - initialnumofitemstotake;
-        if (finalnumofitemstotake >= 0)
-            numofitemstotake = numofitemstotake - finalnumofitemstotake;
+        if (finalnumofitemstotake != EMPTY_WORKSPACEINDEX)
+            numofitemstotake = numofitemstotake >= finalnumofitemstotake ? numofitemstotake - finalnumofitemstotake : EMPTY_WORKSPACEINDEX;
 
 
-        if (numofitemstotake > 0)
+        if (numofitemstotake != EMPTY_WORKSPACEINDEX && numofitemstotake != 0)
         {
             // std::vector<int> numbers(finalnumofitemstotake >= 0 ? sumtotal - finalnumofitemstotake : sumtotal);
             // std::iota(numbers.begin(), numbers.end(), initialnumofitemstotake >= 0 ? initialnumofitemstotake : 0);
 
             // 2. Shuffle the vector randomly
-            std::vector<int> numbers = graphitems;
+            std::vector<WORKSPACEINDEX_t> numbers = graphitems;
 
-            int temp = graphitems.size();
+            WORKSPACEINDEX_t temp = graphitems.size();
             for (auto k = 0; k < inputfilenames.size(); ++k)
             {
                 for (auto l = 0; l < inputfilecounts[k]; ++l)
@@ -1769,14 +1773,14 @@ public:
                 temp += inputfilecounts[k];
             }
 
-            temp = initialnumofitemstotake >= 0 ? initialnumofitemstotake : 0;
+            temp = initialnumofitemstotake != EMPTY_WORKSPACEINDEX ? initialnumofitemstotake : 0;
             if (temp < numbers.size())
                 numbers.erase(numbers.begin(), numbers.begin() + temp);
-            temp = finalnumofitemstotake >= 0 ? finalnumofitemstotake : 0;
+            temp = finalnumofitemstotake != EMPTY_WORKSPACEINDEX ? finalnumofitemstotake : 0;
             if (temp < numbers.size())
-                numbers.erase( numbers.end() - temp, numbers.end() );
+                numbers.resize( numbers.size() - temp );
 
-            std::vector<int> out {};
+            std::vector<WORKSPACEINDEX_t> out {};
             if (Bernbool)
             {
                 std::vector<bool> chosen(numbers.size());
@@ -1785,12 +1789,12 @@ public:
                 std::random_device rd;
                 std::mt19937 gen(rd());
 
-                std::bernoulli_distribution d( (double)(numofitemstotake) / (double)sumtotal );
+                std::bernoulli_distribution d( static_cast<double>(numofitemstotake) / static_cast<double>(sumtotal) );
 
                 // Populate the vector
                 std::generate(chosen.begin(), chosen.end(), [&]() { return d(gen); });
 
-                for (int n = 0; n < chosen.size(); ++n)
+                for (WORKSPACEINDEX_t n = 0; n < chosen.size(); ++n)
                     if (chosen[n])
                         out.push_back(numbers[n]);
             } else
@@ -1805,13 +1809,13 @@ public:
                 out = numbers;
             }
 
-            int n;
+            WORKSPACEINDEX_t n;
             for (n = 0; n < out.size() && !graphitems.empty() && out[n] <= graphitems[graphitems.size()-1]; ++n)
             {
                 totakefromws.push_back(out[n]);
             }
-            int startnumber = graphitems.size();
-            for (int k = 0; k < inputfilenames.size() && n < out.size(); ++k)
+            WORKSPACEINDEX_t startnumber = graphitems.size();
+            for (auto k = 0; k < inputfilenames.size() && n < out.size(); ++k)
             {
                 for (; n < out.size() && (out[n] - startnumber) < inputfilecounts[k]; ++n)
                     totakefrominputfiles[k].push_back(out[n]-startnumber);
@@ -1819,10 +1823,10 @@ public:
             }
         }
 
-        if (finalnumofitemstotake >= 0)
+        if (finalnumofitemstotake != EMPTY_WORKSPACEINDEX)
         {
-            int tally = finalnumofitemstotake;
-            for (int k = inputfilenames.size() - 1; k >= 0 && tally > 0; --k)
+            WORKSPACEINDEX_t tally = finalnumofitemstotake;
+            for (int k = static_cast<int>(inputfilenames.size()) - 1; k >= 0 && tally > 0; --k)
             {
                 auto m = inputfilecounts[k] < tally ? 0 : inputfilecounts[k] - tally;
                 for (; m < inputfilecounts[k]; ++m)
@@ -1865,7 +1869,7 @@ inline int partition( std::vector<int> &arr, int start, int end, std::vector<nei
     int pivot = arr[end]; // Choosing the last element as pivot
     int i = start - 1;       // Index of the smaller element
 
-    for (int j = start; j < end; j++) {
+    for (VERTEX_t j = start; j < end; j++) {
         // If current element is smaller than or equal to the pivot
         if (FPcmp((*nslist)[arr[j]],(*nslist)[pivot],(*fpslist)[arr[j]],(*fpslist)[pivot]) >= 0) {
             i++;
@@ -1881,7 +1885,7 @@ inline int partition( std::vector<int> &arr, int start, int end, std::vector<nei
     /*
     int pivot = arr[start];
     int count = 0;
-    for (int i = start+1;i <= end; i++) {
+    for (VERTEX_t i = start+1;i <= end; i++) {
         if (FPcmp((*nslist)[arr[i]],(*nslist)[pivot],(*fpslist)[arr[i]],(*fpslist)[pivot]) >= 0) {
             count++;
         }
@@ -1927,7 +1931,7 @@ inline int threaded_partition( std::vector<int> &arr, int start, int end, std::v
     int pivot = arr[end]; // Choosing the last element as pivot
     int i = start - 1;       // Index of the smaller element
 
-    for (int j = start; j < end; j++) {
+    for (VERTEX_t j = start; j < end; j++) {
         // If current element is smaller than or equal to the pivot
         if (FPcmp((*nslist)[arr[j]],(*nslist)[pivot],(*fpslist)[arr[j]],(*fpslist)[pivot]) >= 0) {
             i++;
@@ -2014,7 +2018,7 @@ public:
 
         if (takepassedgraphitems)
         {
-            for (int idx = 0; idx < _ws->items.size(); ++idx)
+            for (VERTEX_t idx = 0; idx < _ws->items.size(); ++idx)
             {
                 if (_ws->items[idx]->classname == "GRAPH")
                 {
@@ -2080,7 +2084,7 @@ public:
         wi->glist.resize(items.size());
         wi->gnames.resize(items.size());
 
-        for (int i = 0; i < items.size(); ++i) {
+        for (VERTEX_t i = 0; i < items.size(); ++i) {
             auto gi = (graphitem*)(_ws->items[items[i]]);
             //std::cout << idx << ": " << _ws->items[idx]->classname << "\n";
             //gi->ositem(*_os,11741730);
@@ -2097,7 +2101,7 @@ public:
             //std::cout << "(" << i << ")\n";
 
 
-            for (vertextype n = 0; n < gi->g->dim; ++n) {
+            for (VERTEX_t n = 0; n < gi->g->dim; ++n) {
                 fpsptr[n].v = n;
                 fpsptr[n].ns = nullptr;
                 fpsptr[n].nscnt = 0;
@@ -2139,7 +2143,7 @@ public:
         bool overallresdont = true;
         int overallmatchcount = 0;
         wi->sorted.resize(items.size());
-        for (int i = 0; i < items.size(); ++i) {
+        for (VERTEX_t i = 0; i < items.size(); ++i) {
             wi->sorted[i] = i;
         }
         std::vector<int> res {};
@@ -2148,7 +2152,7 @@ public:
 #ifdef QUICKSORT
         threaded_quickSort( wi->sorted,0,wi->sorted.size()-1, &wi->nslist, &wi->fpslist);
 
-        for (int i = 0; i < items.size()-1; ++i) {
+        for (VERTEX_t i = 0; i < items.size()-1; ++i) {
             res[i] = FPcmp(wi->nslist[wi->sorted[i]],wi->nslist[wi->sorted[i+1]],wi->fpslist[wi->sorted[i]],wi->fpslist[wi->sorted[i+1]]);
             if (res[i] != 0)
                 overallres = false;
@@ -2164,7 +2168,7 @@ public:
         while (changed) {
             // to do: use threads to sort quickly
             changed = false;
-            for (int i = 0; i < items.size()-1; ++i) {
+            for (VERTEX_t i = 0; i < items.size()-1; ++i) {
                 res[i] = FPcmp(wi->nslist[wi->sorted[i]],wi->nslist[wi->sorted[i+1]],wi->fpslist[wi->sorted[i]],wi->fpslist[wi->sorted[i+1]]);
                 if (res[i] < 0) {
                     int tmp;
@@ -2329,7 +2333,7 @@ public:
         std::vector<neighbors*> nslist {};
         // code this to run takefingerprint only once if graph 1 = graph 2
 
-        for (int i = 0; i < items.size(); ++i)
+        for (VERTEX_t i = 0; i < items.size(); ++i)
         {
             auto gi = (graphitem*)(_ws->items[items[i]]);
             nslist.push_back(gi->ns);
@@ -2393,7 +2397,7 @@ public:
                 //t[m].detach();
                 threadgm[m] = t[m].get();
             }
-            for (int j=0; j < eqclass.size(); ++j) {
+            for (VERTEX_t j=0; j < eqclass.size(); ++j) {
                 auto wi = new enumisomorphismsitem;
                 wi->g1 = nslist[eqclass[j]]->g;
                 wi->g2 = nslist[eqclass[j]]->g;
@@ -2411,7 +2415,7 @@ public:
 
 #ifdef NOTTHREADED4
 
-            for (int j = 0; j < items.size(); ++j) {
+            for (VERTEX_t j = 0; j < items.size(); ++j) {
                 auto wi = new enumisomorphismsitem;
                 wi->gm = enumisomorphisms(nslist[j],nslist[j]);
                 wi->name = _ws->getuniquename(wi->classname);
@@ -2479,7 +2483,7 @@ public:
                         eqclassidx++;
                 }
                 eqclassidx = 1;
-                for (int j=0; j+1 < items.size() && eqclassidx < eqclass.size(); ++j) {
+                for (VERTEX_t j=0; j+1 < items.size() && eqclassidx < eqclass.size(); ++j) {
                     if ((j+1) != eqclass[eqclassidx]) {
                         auto wi = new enumisomorphismsitem;
                         wi->g1 = nslist[j]->g;
@@ -2519,9 +2523,11 @@ public:
 
 
 
-class abstractcheckcriterionfeature : public feature {
+class abstractcheckcriterionfeature : public feature
+{
 protected:
 
+    PluginManager plugin_manager;
     std::vector<ams> measures {};
     mrecords rec {};
     // std::vector<crit*> crs {};
@@ -2540,9 +2546,9 @@ protected:
     // std::vector<gmeas*(*)(mrecords*)> gmsfactory {};
     // std::vector<uncastmeas*> ucs {};
     // std::vector<uncastmeas*(*)(mrecords*)> ucsfactory {};
-    PluginManager plugin_manager;
 
 public:
+    std::vector<std::pair<std::string,measuretype>> availablefunctions {};
     void setthread_count(const unsigned thread_countin) override {
         feature::setthread_count(thread_countin);
         rec.thread_count = thread_count;
@@ -2554,6 +2560,7 @@ public:
         rec.uncastrecs.thread_count = thread_count;
         rec.stringrecs.thread_count = thread_count;
         rec.graphrecs.thread_count = thread_count;
+        rec.uncastrecs.thread_count = thread_count;
     }
 
     virtual void listoptions() override {
@@ -2590,36 +2597,36 @@ public:
         // for (const std::string& name : plugin_manager.allAvailableFunctions()) {
             // std::cout << "Loaded function: " << name << "\n";
         // }
-        register_plugin(plugin_manager.ctx);
-
+        register_plugin(plugin_manager.factories);
+        availablefunctions = plugin_manager.allAvailableFunctions();
 
     }
 
     ~abstractcheckcriterionfeature() {
 
         /*
-        for (int i = 0; i < crs.size();++i) {
+        for (VERTEX_t i = 0; i < crs.size();++i) {
             delete crs[i];
         }
-        for (int i = 0; i < mss.size(); ++i) {
+        for (VERTEX_t i = 0; i < mss.size(); ++i) {
             delete mss[i];
         }
-        for (int i = 0; i < tys.size(); ++i) {
+        for (VERTEX_t i = 0; i < tys.size(); ++i) {
             delete tys[i];
         }
-        for (int i = 0; i < sts.size(); ++i) {
+        for (VERTEX_t i = 0; i < sts.size(); ++i) {
             delete sts[i];
         }
-        for (int i = 0; i < oss.size(); ++i) {
+        for (VERTEX_t i = 0; i < oss.size(); ++i) {
             delete oss[i];
         }
-        for (int i = 0; i < rms.size(); ++i) {
+        for (VERTEX_t i = 0; i < rms.size(); ++i) {
             delete rms[i];
         }
-        for (int i = 0; i < gms.size(); ++i) {
+        for (VERTEX_t i = 0; i < gms.size(); ++i) {
             delete gms[i];
         }
-        for (int i = 0; i < ucs.size(); ++i) {
+        for (VERTEX_t i = 0; i < ucs.size(); ++i) {
             delete ucs[i];
         }*/
     }
@@ -2807,8 +2814,8 @@ void runthreads(const int iidx, const params& ps, thrrecords<T>& r ) {
         return;
     }
     for (int m = 0; m < r.thread_count; ++m) {
-        const int startidx = int(m*section);
-        const int stopidx = int((m+1.0)*section);
+        const auto startidx = static_cast<WORKSPACEINDEX_t>(m * section);
+        const auto stopidx = static_cast<WORKSPACEINDEX_t>((m + 1.0) * section);
         t[m] = std::async(&thrrecords<T>::threadfetch,&r,startidx,stopidx,iidx,ps);
     }
     for (int m = 0; m < r.thread_count; ++m)
@@ -2829,9 +2836,9 @@ void runthreadspartial(const int iidx, const params& ps, thrrecords<T>& r,
         r.threadfetchpartial(0,r.sz,iidx,ps,todo);
         return;
     }
-    for (int m = 0; m < r.thread_count; ++m) {
-        const int startidx = int(m*section);
-        const int stopidx = int((m+1.0)*section);
+    for (THREADINDEX_t m = 0; m < r.thread_count; ++m) {
+        const auto startidx = static_cast<WORKSPACEINDEX_t>(m * section);
+        const auto stopidx = static_cast<WORKSPACEINDEX_t>((m + 1.0) * section);
         t[m] = std::async(&thrrecords<T>::threadfetchpartial,&r,startidx,stopidx,iidx,ps,todo);
     }
     for (int m = 0; m < r.thread_count; ++m)
@@ -2892,7 +2899,7 @@ void populatewithreaded(chkmeasaitem<T>* wi, std::vector<T>& threaddata,
 */
 
 template<typename T>
-void populatewi(workspace* _ws, chkmeasaitem<T>* wi, std::vector<T>& threaddata, std::vector<int> items, std::vector<int>& eqclass,
+void populatewi(workspace* _ws, chkmeasaitem<T>* wi, std::vector<T>& threaddata, std::vector<WORKSPACEINDEX_t> items, std::vector<WORKSPACEINDEX_t>& eqclass,
     std::vector<graphtype*>& glist, std::vector<neighborstype*>& nslist,
     std::vector<bool>& todo ) {
 
@@ -2906,35 +2913,23 @@ void populatewi(workspace* _ws, chkmeasaitem<T>* wi, std::vector<T>& threaddata,
     wi->gnames.resize(eqclass.size());
     wi->nslist.resize(eqclass.size());
 
-    for (int m=0; m < eqclass.size(); ++m)
+    for (WORKSPACEINDEX_t m=0; m < eqclass.size(); ++m)
     {
         wi->parentbool[m] = todo[m];
         wi->parentboolcnt += (todo[m] ? 1 : 0);
         if (todo[m])
         {
-            wi->res[m] = threaddata[m];
+            if constexpr (std::is_same_v<T, std::unique_ptr<setitr>>) {
+                wi->res[m]  = threaddata[m] ? threaddata[m]->clone() : nullptr;
+                wi->meas[m] = threaddata[m] ? threaddata[m]->clone() : nullptr;
+            } else
+            {
+                wi->res[m]  = threaddata[m];
+                wi->meas[m] = threaddata[m];
+            }
             wi->glist[m] = glist[m];
             wi->sorted[m] = m;
             wi->nslist[m] = nslist[m];
-            wi->meas[m] = threaddata[m];
-            // if (k < res.size()) {
-            // recall all the sentence-level criteria were added after malloc
-            // if (l == 0)
-            // (res[k])[m] = wi->res[m];
-            // }
-            // if (l < resm.size())
-            // {
-            // if (threadbool[m])
-            // resm[l][m] = threaddouble[m];
-            // }
-            // wi->meas.resize(eqclass.size());
-            // if (wi->res[m]) {
-            // wi->meas[m] = threaddouble[m]; //ms[crmspairs[k][l]]->takemeasureidxed(eqclass[m]);
-            // if (!(done[m][l])) {
-            // gi->doubleitems.push_back( new abstractmeasureoutcome<double>(ms[l],gi,wi->meas[m]));
-            // done[m][l] = true;
-            // } // default for wi->meas[m] ?
-            // }
         }
     }
 
@@ -2995,46 +2990,51 @@ protected:
     bool is_pyinterpreterstarted = false;
 #endif
 
-    itn* newiteration( measuretype mtin, int roundin, const ams ain, const bool hiddenin = false )
+    itn* newiteration( measuretype mtin, int roundin, const ams& ain, const bool hiddenin = false )
     {
-        int j;
+        int j = -1;
         auto resi = new itn;
-        switch (mtin)
-        {
-        case measuretype::mtbool:
-            j = rec.boolrecs.pmsv->size();
-            rec.boolrecs.pmsv->push_back(dynamic_cast<crit*>(ain.a));
-            break;
-        case measuretype::mtdiscrete:
-            j = rec.intrecs.pmsv->size();
-            rec.intrecs.pmsv->push_back(dynamic_cast<tally*>(ain.a));
-            break;
-        case measuretype::mtcontinuous:
-            j = rec.doublerecs.pmsv->size();
-            rec.doublerecs.pmsv->push_back(dynamic_cast<meas*>(ain.a));
-            break;
-        case measuretype::mtset:
-            j = rec.setrecs.pmsv->size();
-            rec.setrecs.pmsv->push_back(dynamic_cast<set*>(ain.a));
-            break;
-        case measuretype::mttuple:
-            j = rec.tuplerecs.pmsv->size();
-            rec.tuplerecs.pmsv->push_back(dynamic_cast<set*>(ain.a));
-            break;
-        case measuretype::mtstring:
-            j = rec.stringrecs.pmsv->size();
-            rec.stringrecs.pmsv->push_back(dynamic_cast<strmeas*>(ain.a));
-            break;
-        case measuretype::mtgraph:
-            j = rec.graphrecs.pmsv->size();
-            rec.graphrecs.pmsv->push_back(dynamic_cast<gmeas*>(ain.a));
-            break;
-        case measuretype::mtuncast:
-            j = rec.uncastrecs.pmsv->size();
-            rec.uncastrecs.pmsv->push_back(dynamic_cast<uncastmeas*>(ain.a));
-            break;
+        auto p = rec.pmsvMap.at(mtin);
+        j = p->size();
+        p->emplace_back(ain.a);
 
-        }
+        // switch (mtin)
+        // {
+
+        // case measuretype::mtbool:
+            // j = rec.boolrecs.pmsv->size();
+            // rec.boolrecs.pmsv->push_back(dynamic_cast<crit*>(ain.a.get()));
+            // break;
+        // case measuretype::mtdiscrete:
+            // j = rec.intrecs.pmsv->size();
+            // rec.intrecs.pmsv->push_back(dynamic_cast<tally*>(ain.a.get()));
+            // break;
+        // case measuretype::mtcontinuous:
+            // j = rec.doublerecs.pmsv->size();
+            // rec.doublerecs.pmsv->push_back(dynamic_cast<meas*>(ain.a.get()));
+            // break;
+        // case measuretype::mtset:
+            // j = rec.setrecs.pmsv->size();
+            // rec.setrecs.pmsv->push_back(dynamic_cast<set*>(ain.a.get()));
+            // break;
+        // case measuretype::mttuple:
+            // j = rec.tuplerecs.pmsv->size();
+            // rec.tuplerecs.pmsv->push_back(dynamic_cast<set*>(ain.a.get()));
+            // break;
+        // case measuretype::mtstring:
+            // j = rec.stringrecs.pmsv->size();
+            // rec.stringrecs.pmsv->push_back(dynamic_cast<strmeas*>(ain.a.get()));
+            // break;
+        // case measuretype::mtgraph:
+            // j = rec.graphrecs.pmsv->size();
+            // rec.graphrecs.pmsv->push_back(dynamic_cast<gmeas*>(ain.a.get()));
+            // break;
+        // case measuretype::mtuncast:
+            // j = rec.uncastrecs.pmsv->size();
+            // rec.uncastrecs.pmsv->push_back(dynamic_cast<uncastmeas*>(ain.a.get()));
+            // break;
+
+        // }
 
         resi->nps = ain.a->nps;
         resi->t = mtin;
@@ -3050,9 +3050,9 @@ protected:
 
     int lookupstoredprocedure( const std::string sin, const int roundin )
     {
-        for (auto i = 0; i < storedprocedures.size(); ++i)
+        for (size_t i = 0; i < storedprocedures.size(); ++i)
         {
-            auto sps = storedprocedures[i];
+            auto& sps = storedprocedures[i];
             if (sin == sps.name) {
                 if (sps.iidx < 0)
                 {
@@ -3060,82 +3060,74 @@ protected:
                     namedparams nps = sps.nps;
                     std::string s = bindformula(sps.body, sps.a.t, roundin );
 
-//                    params ps2 {};
-//                    for (auto p : ps)
-//                        ps2.push_back(p.second);
-
+                    std::unique_ptr<AbstractMeas> new_meas;
                     switch (a.t)
                     {
                     case mtbool:
                         {
-                            auto cs = new sentofcrit(&rec,litnumps,littypes,litnames, nps , s, sps.name);
-                            a.a = cs;
-                            cs->negated = false;
-                            // crs.push_back(std::move(a.a));
+                            auto p = std::make_unique<sentofcrit>(&rec,litnumps,littypes,litnames, nps , s, sps.name);
+                            p->negated = false;
+                            new_meas = std::move(p);
                             break;
                         }
                     case mtdiscrete:
                         {
-                            auto ts = new formtally(&rec,litnumps,littypes,litnames, nps, s, sps.name);
-                            a.a = ts;
-                            // tys.push_back(a.a.ts);
+                            auto p = std::make_unique<formtally>(&rec,litnumps,littypes,litnames, nps, s, sps.name);
+                            new_meas = std::move(p);
                             break;
                         }
                     case mtcontinuous:
                         {
-                            auto ms = new formmeas(&rec,litnumps,littypes,litnames, nps,s, sps.name);
-                            a.a = ms;
+                            auto p = std::make_unique<formmeas>(&rec,litnumps,littypes,litnames, nps,s, sps.name);
+                            new_meas = std::move(p);
                             // mss.push_back(a.a);
                             break;
                         }
                     case mtset:
                         {
-                            auto ss = new formset(&rec,litnumps,littypes,litnames, nps, s, sps.name);
-                            a.a = ss;
+                            auto p = std::make_unique<formset>(&rec,litnumps,littypes,litnames, nps, s, sps.name);
+                            new_meas = std::move(p);
                             // sts.push_back(a.a.ss);
                             break;
                         }
                     case mttuple:
                         {
-                            auto os = new formtuple(&rec,litnumps,littypes,litnames,nps, s, sps.name);
-                            a.a = os;
+                            auto p = std::make_unique<formtuple>(&rec,litnumps,littypes,litnames,nps, s, sps.name);
+                            new_meas = std::move(p);
                             // oss.push_back(a.a.os);
                             break;
                         }
                     case mtstring:
                         {
-                            auto rs = new formstring(&rec,litnumps,littypes,litnames,nps, s, sps.name);
-                            a.a = rs;
+                            auto p = std::make_unique<formstring>(&rec,litnumps,littypes,litnames,nps, s, sps.name);
+                            new_meas = std::move(p);
                             // rms.push_back(a.a.rs);
                             break;
                         }
                     case mtgraph:
                         {
-                            auto gs = new formgraph(&rec,litnumps,littypes,litnames,nps, s, sps.name);
-                            a.a = gs;
+                            auto p = std::make_unique<formgraph>(&rec,litnumps,littypes,litnames,nps, s, sps.name);
+                            new_meas = std::move(p);
                             // gms.push_back(a.a.gs);
                             break;
                         }
+                    default:
+                        std::cerr << "No support here for mtuncast\n";
+                        return -1;
                     }
-
+                    a.a = new_meas.release();
                     measures.push_back(a);
 
                     auto it = newiteration(a.t,roundin,a,true);
 
                     // int j = addmeas( sps.name, sps.a.t, roundin);
-                    it->nps = nps;
+                    it->nps = std::move(nps);
                     iter.push_back(it);
 
                     int j = iter.size()-1;
-                    litnumps.push_back(nps.size());
+                    litnumps.push_back(it->nps.size());
                     littypes.push_back(a.t);
                     litnames.push_back(sps.name);
-//                    litnumps.resize(j+1);
-//                    litnumps[j] = ps.size();
-//                    littypes.resize(j+1);
-//                    littypes[j] = a.t;
-//                    litnames.resize(j+1);
-//                    litnames[j] = sps.name;
                     sps.iidx = j;
                     storedprocedures[i] = sps;
                     return sps.iidx;
@@ -3161,10 +3153,10 @@ protected:
 
                     std::string s {};
 
-                    auto pu = new pythonuncastmeas(&rec,pym.m,pym.nps,pym.ips,pym.name);
-                    a.a = pu;
+                    a.a = std::make_unique<pythonuncastmeas>(&rec,pym.m,pym.nps,pym.ips,pym.name).release();
 
                     auto it = newiteration(a.t,roundin,a,true);
+
 
                     it->nps = nps;
                     iter.push_back(it);
@@ -3227,7 +3219,7 @@ protected:
                     psstring.push_back(parsedstring[i++]);
                 ++i;
 
-                for (int j = 0; j < psstring.size(); j += 3)
+                for (VERTEX_t j = 0; j < psstring.size(); j += 3)
                 {
                     std::string ptype = psstring[j];
                     std::string pname = psstring[j+1];
@@ -3309,14 +3301,13 @@ protected:
 
     }
 
-
     int addmeas(const std::string sin, const measuretype mtin, const int roundin )
     {
         int li = lookupiter(sin);
         if (li >= 0)
             return li;
         /*
-        for (int i = 0; i < stsfactory.size(); ++i)
+        for (VERTEX_t i = 0; i < stsfactory.size(); ++i)
         {
             if (sin == sts[i]->shortname)
             {
@@ -3334,108 +3325,19 @@ protected:
         }*/
         ams a;
         bool found = false;
+        for (auto fpair : availablefunctions)
         {
-            auto mfactory = plugin_manager.critFactory;
-            auto availablefunctions = mfactory.availableFunctions();
-            for (int i = 0; i < availablefunctions.size(); ++i)
+            found = fpair.first == sin;
+            if (found)
             {
-                if (sin == availablefunctions[i])
-                {
-                    a.t = measuretype::mtbool;
-                    a.a = mfactory.create(sin,&rec);
-                    found = true;
+                a.t = fpair.second;
+                if (auto it = plugin_manager.factories.find(a.t); it != plugin_manager.factories.end() && it->second != nullptr) {
+                    AbstractFactory<mrecords*>* factory = it->second;
+                    a.a = factory->create(sin,&rec);
+                } else {
+                    std::cerr << "missing or empty dynamically-linked measure type \"" << sin << "\"\n";
                 }
-            }
-        }
-        {
-            auto mfactory = plugin_manager.measFactory;
-            auto availablefunctions = mfactory.availableFunctions();
-            for (int i = 0; i < availablefunctions.size(); ++i)
-            {
-                if (sin == availablefunctions[i])
-                {
-                    a.t = measuretype::mtcontinuous;
-                    a.a = mfactory.create(sin,&rec);
-                    found = true;
-                }
-            }
-        }
-        {
-            auto mfactory = plugin_manager.tallyFactory;
-            auto availablefunctions = mfactory.availableFunctions();
-            for (int i = 0; i < availablefunctions.size(); ++i)
-            {
-                if (sin == availablefunctions[i])
-                {
-                    a.t = measuretype::mtdiscrete;
-                    a.a = mfactory.create(sin,&rec);
-                    found = true;
-                }
-            }
-        }
-        {
-            auto mfactory = plugin_manager.setFactory;
-            auto availablefunctions = mfactory.availableFunctions();
-            for (int i = 0; i < availablefunctions.size(); ++i)
-            {
-                if (sin == availablefunctions[i])
-                {
-                    a.t = measuretype::mtset;
-                    a.a = mfactory.create(sin,&rec);
-                    found = true;
-                }
-            }
-        }
-        {
-            auto mfactory = plugin_manager.tupleFactory;
-            auto availablefunctions = mfactory.availableFunctions();
-            for (int i = 0; i < availablefunctions.size(); ++i)
-            {
-                if (sin == availablefunctions[i])
-                {
-                    a.t = measuretype::mttuple;
-                    a.a = mfactory.create(sin,&rec);
-                    found = true;
-                }
-            }
-        }
-        {
-            auto mfactory = plugin_manager.stringFactory;
-            auto availablefunctions = mfactory.availableFunctions();
-            for (int i = 0; i < availablefunctions.size(); ++i)
-            {
-                if (sin == availablefunctions[i])
-                {
-                    a.t = measuretype::mtstring;
-                    a.a = mfactory.create(sin,&rec);
-                    found = true;
-                }
-            }
-        }
-        {
-            auto mfactory = plugin_manager.graphFactory;
-            auto availablefunctions = mfactory.availableFunctions();
-            for (int i = 0; i < availablefunctions.size(); ++i)
-            {
-                if (sin == availablefunctions[i])
-                {
-                    a.t = measuretype::mtgraph;
-                    a.a = mfactory.create(sin,&rec);
-                    found = true;
-                }
-            }
-        }
-        {
-            auto mfactory = plugin_manager.uncastFactory;
-            auto availablefunctions = mfactory.availableFunctions();
-            for (int i = 0; i < availablefunctions.size(); ++i)
-            {
-                if (sin == availablefunctions[i])
-                {
-                    a.t = measuretype::mtuncast;
-                    a.a = mfactory.create(sin,&rec);
-                    found = true;
-                }
+                break;
             }
         }
         if (found)
@@ -3469,7 +3371,7 @@ protected:
             out2.push_back((*p)[1]);
         }
         /*
-        for (int i = 0; i < out.size(); ++i)
+        for (VERTEX_t i = 0; i < out.size(); ++i)
         {
             if (is_number(out[i]))
                 continue;
@@ -3493,7 +3395,7 @@ protected:
         }
         // std::cout << sin << "\n";
 */
-        for (int i = 0; i < out2.size(); ++i)
+        for (VERTEX_t i = 0; i < out2.size(); ++i)
         {
             if (is_operator(out2[i]))
                 continue;
@@ -3769,7 +3671,7 @@ public:
 
     void execute(const std::vector<std::string>& args) override
     {
-        std::vector<int> items {}; // a list of indices within workspace of the graph items to FP and sort
+        std::vector<WORKSPACEINDEX_t> items {}; // a list of indices within workspace of the graph items to FP and sort
 
         bool takeallgraphitems = true;
         int numofitemstotake = 1;
@@ -3788,15 +3690,15 @@ public:
         std::vector<graphitem*> flaggraphitems {};
 
         std::vector<FP*> fps {};
-        std::vector<int> dims {};
+        std::vector<VERTEX_t> dims {};
         std::vector<neighbors*> nss {};
         std::vector<FP*> fpsc {};
-        std::vector<int> dimsc {};
+        std::vector<VERTEX_t> dimsc {};
         std::vector<neighbors*> nssc {};
         std::vector<std::string> pythonfilenames {};
 
 
-        for (int i = 0; i < parsedargs.size(); ++i) {
+        for (VERTEX_t i = 0; i < parsedargs.size(); ++i) {
             if (parsedargs[i].first == "default" && parsedargs[i].second  == CMDLINE_ALL) {
                 // please note a change in formalism, no longer requiring "all" but removing eval only one graph functionality
                 takeallgraphitems = true;
@@ -3844,8 +3746,9 @@ public:
                 std::string s = bindformula(parsedargs[i].second,mtbool,ccl.i);
                 ams a;
                 a.t = measuretype::mtbool;
-                a.a = new sentofcrit(&rec,litnumps,littypes,litnames, paramnames,s);
-                dynamic_cast<crit*>(a.a)->negated = ccl.n;
+                auto tmp = std::make_unique<sentofcrit>(&rec,litnumps,littypes,litnames, paramnames,s);
+                tmp->negated = ccl.n;
+                a.a = tmp.release();
                 auto it = newiteration(mtbool,ccl.i,a);
                 iter.push_back(it);
                 litnames.push_back(s);
@@ -3861,7 +3764,7 @@ public:
                 std::string s = bindformula(parsedargs[i].second,mtcontinuous,ccl.i);
                 ams a;
                 a.t = measuretype::mtcontinuous;
-                a.a = new formmeas(&rec,litnumps,littypes,litnames, paramnames, s);
+                a.a = std::make_unique<formmeas>(&rec,litnumps,littypes,litnames, paramnames, s).release();
                 auto it = newiteration(mtcontinuous,ccl.i,a);
                 iter.push_back(it);
                 litnames.push_back(s);
@@ -3878,7 +3781,7 @@ public:
                 std::string s = bindformula(parsedargs[i].second,mtdiscrete,ccl.i);
                 ams a;
                 a.t = measuretype::mtdiscrete;
-                a.a = new formtally(&rec,litnumps,littypes,litnames, paramnames, s);
+                a.a = std::make_unique<formtally>(&rec,litnumps,littypes,litnames, paramnames, s).release();
                 auto it = newiteration(mtdiscrete,ccl.i,a);
                 iter.push_back(it);
                 litnames.push_back(s);
@@ -3895,7 +3798,7 @@ public:
                 std::string s = bindformula(parsedargs[i].second,mtgraph,ccl.i);
                 ams a;
                 a.t = measuretype::mtgraph;
-                a.a = new formgraph(&rec,litnumps,littypes,litnames, paramnames, s);
+                a.a = std::make_unique<formgraph>(&rec,litnumps,littypes,litnames, paramnames, s).release();
                 auto it = newiteration(mtgraph,ccl.i,a);
                 iter.push_back(it);
                 litnames.push_back(s);
@@ -3912,7 +3815,7 @@ public:
                 std::string s = bindformula(parsedargs[i].second,mtset,ccl.i);
                 ams a;
                 a.t = measuretype::mtset;
-                a.a = new formset(&rec,litnumps,littypes,litnames, paramnames, s);
+                a.a = std::make_unique<formset>(&rec,litnumps,littypes,litnames, paramnames, s).release();
                 auto it = newiteration(mtset,ccl.i,a);
                 iter.push_back(it);
                 litnames.push_back(s);
@@ -3929,7 +3832,7 @@ public:
                 std::string s = bindformula(parsedargs[i].second,mttuple,ccl.i);
                 ams a;
                 a.t = measuretype::mttuple;
-                a.a = new formtuple(&rec,litnumps,littypes,litnames,paramnames,s);
+                a.a = std::make_unique<formtuple>(&rec,litnumps,littypes,litnames,paramnames,s).release();
                 auto it = newiteration(mttuple,ccl.i,a);
                 iter.push_back(it);
                 litnames.push_back(s);
@@ -4011,10 +3914,10 @@ public:
                             a.t = mtbool;
                             if (lookupiter(parsedargs2[m].first) < 0)
                             {
-                                a.a = pfactory.create(ids[n],&rec);
-                                dynamic_cast<crit*>(a.a)->negated = ccl.n;
+                                auto tmp =pfactory.create(ids[n],&rec);
+                                tmp->negated = ccl.n;
+                                a.a = tmp;
                                 iter.push_back( newiteration(mtbool,ccl.i,a));
-
                                 litnumps.push_back(a.a->npssz);
                                 littypes.push_back(mtbool);
                                 litnames.push_back(parsedargs2[m].first);
@@ -4128,23 +4031,20 @@ public:
 
                 std::vector<std::string> flagv {};
                 flagv.push_back(parsedargs[i].second);
-
-
-
                 graphitem* gi = new graphitem();
                 gi->g = igraphstyle({parsedargs[i].second});
                 gi->ns = new neighbors(gi->g);
                 gi->name = _ws->getuniquename(gi->classname) + "FLAG";
                 flaggraphitems.push_back(gi);
                 //_ws->items.push_back(gi);
-                int dim = gi->ns->g->dim;
-                FP* fp = (FP*)malloc(dim*sizeof(FP));
-                for (int j = 0; j < dim; ++j) {
+                VERTEX_t dim = gi->ns->g->dim;
+                auto fp = static_cast<FP*>(malloc(dim * sizeof(FP)));
+                for (VERTEX_t j = 0; j < dim; ++j) {
                     fp[j].v=j;
                     fp[j].ns = nullptr;
                     fp[j].nscnt = dim;
                     fp[j].parent = nullptr;
-                    fp[j].invert = gi->ns->degrees[j] >= int((dim+1)/2);
+                    fp[j].invert = gi->ns->degrees[j] >= static_cast<VERTEX_t>((dim + 1) / 2);
                 }
                 takefingerprint(gi->ns,fp,dim);
 
@@ -4154,8 +4054,9 @@ public:
 
                 ams a;
                 a.t = mtbool;
-                a.a = new legacyembedscrit(&rec,gi->ns,fp);
-                dynamic_cast<crit*>(a.a)->negated = ccl.n;
+                auto tmp = std::make_unique<legacyembedscrit>(&rec,gi->ns,fp);
+                tmp->negated = ccl.n;
+                a.a = tmp.release();
                 auto it = newiteration(mtbool,ccl.i,a);
                 iter.push_back(it);
 
@@ -4174,34 +4075,26 @@ public:
                 continue;
 
             }
-
-
             if (ccl.t == "ft")
             {
-
                 if (ccl.n)
                     std::cout << "No feature to negate here\n";
-
-
                 std::vector<std::string> flagv {};
                 flagv.push_back(parsedargs[i].second);
-
-
-
-                graphitem* gi = new graphitem();
+                auto gi = new graphitem();
                 gi->g = igraphstyle({parsedargs[i].second});
                 gi->ns = new neighbors(gi->g);
                 gi->name = _ws->getuniquename(gi->classname) + "FLAG";
                 flaggraphitems.push_back(gi);
                 //_ws->items.push_back(gi);
-                int dim = gi->ns->g->dim;
-                FP* fp = (FP*)malloc(dim*sizeof(FP));
-                for (int j = 0; j < dim; ++j) {
+                VERTEX_t dim = gi->ns->g->dim;
+                auto fp = static_cast<FP*>(malloc(dim * sizeof(FP)));
+                for (VERTEX_t j = 0; j < dim; ++j) {
                     fp[j].v=j;
                     fp[j].ns = nullptr;
                     fp[j].nscnt = dim;
                     fp[j].parent = nullptr;
-                    fp[j].invert = gi->ns->degrees[j] >= int((dim+1)/2);
+                    fp[j].invert = gi->ns->degrees[j] >= static_cast<VERTEX_t>((dim + 1) / 2);
                 }
                 takefingerprint(gi->ns,fp,dim);
 
@@ -4211,10 +4104,9 @@ public:
 
                 ams a;
                 a.t = mtdiscrete;
-                a.a = new embedstallyinternal(&rec,gi->ns,fp);
+                a.a = std::make_unique<embedstallyinternal>(&rec,gi->ns,fp).release();
                 auto it = newiteration(mtdiscrete,ccl.i,a);
                 iter.push_back(it);
-
 
                 litnumps.push_back(a.a->npssz);
                 littypes.push_back(mtdiscrete);
@@ -4229,7 +4121,7 @@ public:
             {
 
                 std::vector<std::string> filedata;
-                std::string path = globalcfg->configMap.dirs.scripts_dir;
+                std::string path = globalcfg->configMap.dirs.storedprocedures_dir;
                 readfromfile( path, parsedargs[i].second, filedata, pythonfilenames);
 
                 for (auto q : filedata)
@@ -4237,8 +4129,9 @@ public:
                     std::string s = bindformula(q,mtbool,ccl.i);
                     ams a;
                     a.t = measuretype::mtbool;
-                    a.a = new sentofcrit(&rec,litnumps,littypes,litnames, paramnames, s);
-                    dynamic_cast<crit*>(a.a)->negated = ccl.n;
+                    auto tmp = std::make_unique<sentofcrit>(&rec,litnumps,littypes,litnames, paramnames, s);
+                    tmp->negated = ccl.n;
+                    a.a = tmp.release();
                     auto it = newiteration(mtbool,ccl.i,a);
                     iter.push_back(it);
 
@@ -4264,7 +4157,7 @@ public:
                     std::cout << "No feature to negate here\n";
 
                 std::vector<std::string> filedata;
-                std::string path = globalcfg->configMap.dirs.scripts_dir;
+                std::string path = globalcfg->configMap.dirs.storedprocedures_dir;
                 readfromfile( path, parsedargs[i].second, filedata, pythonfilenames);
 
                 for (auto q : filedata)
@@ -4272,7 +4165,7 @@ public:
                     std::string s = bindformula(q,mtcontinuous,ccl.i);
                     ams a;
                     a.t = measuretype::mtcontinuous;
-                    a.a = new formmeas(&rec,litnumps,littypes,litnames,paramnames,s);
+                    a.a = std::make_unique<formmeas>(&rec,litnumps,littypes,litnames,paramnames,s).release();
                     auto it = newiteration(mtcontinuous,ccl.i,a);
                     iter.push_back(it);
 
@@ -4308,14 +4201,14 @@ public:
                 }
 
                 int n = 0;
-                graphitem* gi = new graphitem();
+                auto gi = new graphitem();
                 while (n < tmp.size() && gi->isitemstr(tmp[n++])) {
                     gi->name = _ws->getuniquename(gi->classname) + "FLAG";
                     flaggraphitems.push_back(gi);
                     //_ws->items.push_back(gi);
-                    int dim = gi->ns->g->dim;
-                    FP* fp = (FP*)malloc(dim*sizeof(FP));
-                    for (int j = 0; j < dim; ++j) {
+                    VERTEX_t dim = gi->ns->g->dim;
+                    auto fp = static_cast<FP*>(malloc(dim * sizeof(FP)));
+                    for (VERTEX_t j = 0; j < dim; ++j) {
                         fp[j].v=j;
                         fp[j].ns = nullptr;
                         fp[j].nscnt = dim;
@@ -4331,12 +4224,13 @@ public:
                 }
                 delete gi;
 
-                for (int i = 0; i < fps.size(); ++i)
+                for (VERTEX_t i = 0; i < fps.size(); ++i)
                 {
                     ams a;
                     a.t = mtbool;
-                    a.a = new legacyembedscrit(&rec,nss[i],fps[i]);
-                    dynamic_cast<crit*>(a.a)->negated = ccl.n;
+                    auto tmp = std::make_unique<legacyembedscrit>(&rec,nss[i],fps[i]);
+                    tmp->negated = ccl.n;
+                    a.a = tmp.release();
                     auto it = newiteration(mtbool,ccl.i,a);
                     iter.push_back(it);
 
@@ -4411,7 +4305,7 @@ public:
         //std::vector<bool*> res {};
 
 
-        std::vector<int> eqclass {};
+        std::vector<WORKSPACEINDEX_t> eqclass {};
         if (sortedbool && !takeallsubitems) {
             if (items.size()==0) {
                 std::cout << "No graphs to check criterion over\n";
@@ -4442,7 +4336,7 @@ public:
             }
         }
 
-        for (int i = 0; i < eqclass.size(); ++i)
+        for (VERTEX_t i = 0; i < eqclass.size(); ++i)
         {
             if (graphitem* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[i]]])) {
                 nslist[i] = gi->ns;
@@ -4493,8 +4387,8 @@ public:
         std::vector<bool> threadbool {};
         std::vector<LONGINT> threadint {};
         std::vector<double> threaddouble {};
-        std::vector<setitr*> threadset {};
-        std::vector<setitr*> threadtuple {};
+        std::vector<std::unique_ptr<setitr>> threadset {};
+        std::vector<std::unique_ptr<setitr>> threadtuple {};
         std::vector<std::string*> threadstring {};
         std::vector<neighborstype*> threadgraph {};
         std::vector<valms> threaduncast {};
@@ -4540,10 +4434,10 @@ public:
                     runthreads<double>(ilookup,ps,rec.doublerecs);
                     break;
                     case mtset:
-                    runthreads<setitr*>(ilookup,ps,rec.setrecs);
+                    runthreads<SETITR_t>(ilookup,ps,rec.setrecs);
                     break;
                     case mttuple:
-                    runthreads<setitr*>(ilookup,ps,rec.tuplerecs);
+                    runthreads<SETITR_t>(ilookup,ps,rec.tuplerecs);
                     break;
                     case mtstring:
                     runthreads<std::string*>(ilookup,ps,rec.stringrecs);
@@ -4568,10 +4462,10 @@ public:
                     runthreadspartial<double>(ilookup,ps,rec.doublerecs, &todo);
                     break;
                     case mtset:
-                    runthreadspartial<setitr*>(ilookup,ps,rec.setrecs, &todo);
+                    runthreadspartial<SETITR_t>(ilookup,ps,rec.setrecs, &todo);
                     break;
-                    case mttuple:
-                    runthreadspartial<setitr*>(ilookup,ps,rec.tuplerecs, &todo);
+                case mttuple:
+                    runthreadspartial<SETITR_t>(ilookup,ps,rec.tuplerecs, &todo);
                     break;
                     case mtstring:
                     runthreadspartial<std::string*>(ilookup,ps,rec.stringrecs, &todo);
@@ -4614,7 +4508,27 @@ public:
                 for (int m = 0; m < eqclass.size(); ++m)
                     rec.addliteralvalued( iter[k]->iidx, m, threaddouble[m]);
                 break;
-                case mtset:
+            case mtset:
+                for (int m = 0; m < eqclass.size(); ++m)
+                {
+                    if (alltodo || todo[m]) {
+                        const auto& fetched = rec.setrecs.fetch(m, ilookup, ps);
+                        threadset[m] = fetched ? fetched->clone() : nullptr;
+                    }
+                }
+                for (int m = 0; m < eqclass.size(); ++m)
+                    if (alltodo || todo[m])
+                        rec.addliteralvalues(iter[k]->iidx, m, threadset[m] ? threadset[m]->clone() : nullptr);
+                        // rec.addliteralvalues(iter[k]->iidx, m, std::move(threadset[m]));
+                break;
+
+
+
+
+
+
+                /*
+
                 for (int m = 0; m < eqclass.size(); ++m)
                 {
                     if (alltodo || todo[m])
@@ -4623,8 +4537,25 @@ public:
                 for (int m = 0; m < eqclass.size(); ++m)
                     if (alltodo || todo[m])
                         rec.addliteralvalues( iter[k]->iidx, m, threadset[m]);
+                break; */
+
+            case mttuple:
+
+
+
+                for (int m = 0; m < eqclass.size(); ++m)
+                {
+                    if (alltodo || todo[m]) {
+                        const auto& fetched = rec.tuplerecs.fetch(m, ilookup, ps);
+                        threadtuple[m] = fetched ? fetched->clone() : nullptr;
+                    }
+                }
+                for (int m = 0; m < eqclass.size(); ++m)
+                    if (alltodo || todo[m])
+                        rec.addliteralvaluet(iter[k]->iidx, m, std::move(threadtuple[m]));
                 break;
-                case mttuple:
+
+                /*
                 for (int m = 0; m < eqclass.size(); ++m)
                 {
                     if (alltodo || todo[m])
@@ -4633,7 +4564,10 @@ public:
                 for (int m = 0; m < eqclass.size(); ++m)
                     if (alltodo || todo[m])
                         rec.addliteralvaluet( iter[k]->iidx, m, threadtuple[m]);
-                break;
+                break;*/
+
+
+
                 case mtstring:
                 for (int m = 0; m < eqclass.size(); ++m)
                 {
@@ -4668,174 +4602,190 @@ public:
 
             switch (iter[k]->t)
             {
-            case mtbool: {
-                auto alookupa = dynamic_cast<crit*>(alookup.a);
-                auto wi = new checkbooleanitem<bool>(*alookupa);
-                populatewi<bool>(_ws, wi, threadbool,  items, eqclass,
-                    glist, nslist, todo );
-                for (int m = 0; m < eqclass.size(); ++m)
+            case mtbool:
                 {
-                    if (todo[m])
-                    {
-                        if (takeallsubitems)
+                    if (alookup.a) {
+                        auto* alookupa = static_cast<crit*>(alookup.a);
+                        auto wi = new checkbooleanitem<bool>(*alookupa);
+
+                        populatewi<bool>(_ws, wi, threadbool,  items, eqclass,
+                            glist, nslist, todo );
+                        for (int m = 0; m < eqclass.size(); ++m)
                         {
-                            // auto gi = (graphitem*)_ws->items[items[eqclass[m]]];
-                            if (graphitem* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[m]]]))
+                            if (todo[m])
                             {
-                                gi->boolitems.push_back(new ameasoutcome<bool>(alookupa,gi,threadbool[m]));
-                                wi->gnames[m] = gi->name;
-                                wi->last = k+1 == iter.size();
-                            }
-                            else
-                            {
-                                std::cout << "Dynamic cast error to graphitem*\n";
-                            }
-                        } else
-                        {
-                            // auto gi = (graphitem*)_ws->items[items[eqclass[m]]];
-                            if (graphitem* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[m]]]))
-                            {
-                                gi->boolitems.push_back(new ameasoutcome<bool>(alookupa,gi,threadbool[m]));
-                                wi->gnames[m] = gi->name;
-                                wi->last = k+1 == iter.size();
-                            }
-                            else
-                            {
-                                std::cout << "Dynamic cast error to graphitem*\n";
+                                if (takeallsubitems)
+                                {
+                                    // auto gi = (graphitem*)_ws->items[items[eqclass[m]]];
+                                    if (graphitem* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[m]]]))
+                                    {
+                                        gi->boolitems.push_back(new ameasoutcome<bool>(alookupa,gi,threadbool[m]));
+                                        wi->gnames[m] = gi->name;
+                                        wi->last = k+1 == iter.size();
+                                    }
+                                    else
+                                    {
+                                        std::cout << "Dynamic cast error to graphitem*\n";
+                                    }
+                                } else
+                                {
+                                    // auto gi = (graphitem*)_ws->items[items[eqclass[m]]];
+                                    if (graphitem* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[m]]]))
+                                    {
+                                        gi->boolitems.push_back(new ameasoutcome<bool>(alookupa,gi,threadbool[m]));
+                                        wi->gnames[m] = gi->name;
+                                        wi->last = k+1 == iter.size();
+                                    }
+                                    else
+                                    {
+                                        std::cout << "Dynamic cast error to graphitem*\n";
+                                    }
+                                }
                             }
                         }
                     }
+                    break;
+
                 }
-                break;
-            }
             case mtdiscrete:
-            {
-                auto alookupa = dynamic_cast<tally*>(alookup.a);
-                auto wi = new checkdiscreteitem<LONGINT>(*alookupa);
-                populatewi<LONGINT>(_ws, wi, threadint,  items, eqclass,
-                    glist, nslist, todo );
-                for (int m = 0; m < eqclass.size(); ++m)
                 {
-                    if (todo[m])
-                    {
-                        // auto gi = (graphitem*)_ws->items[items[eqclass[m]]];
-                        if (graphitem* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[m]]]))
+                    if (alookup.a) {
+                        auto* alookupa = static_cast<tally*>(alookup.a);
+                        auto wi = new checkdiscreteitem<LONGINT>(*alookupa);
+                        populatewi<LONGINT>(_ws, wi, threadint,  items, eqclass,
+                            glist, nslist, todo );
+                        for (int m = 0; m < eqclass.size(); ++m)
                         {
-                            gi->intitems.push_back(new ameasoutcome<LONGINT>(alookupa,gi,threadint[m]));
-                            wi->gnames[m] = gi->name;
+                            if (todo[m])
+                            {
+                                // auto gi = (graphitem*)_ws->items[items[eqclass[m]]];
+                                if (graphitem* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[m]]]))
+                                {
+                                    gi->intitems.push_back(new ameasoutcome<LONGINT>(alookupa,gi,threadint[m]));
+                                    wi->gnames[m] = gi->name;
+                                }
+                                else
+                                {
+                                    std::cout << "Dynamic cast error to graphitem*\n";
+                                }
+                            }
                         }
-                        else
-                        {
-                            std::cout << "Dynamic cast error to graphitem*\n";
-                        }
+
                     }
+                    break;
                 }
-                break;
-            }
             case mtcontinuous:
-            {
-                auto alookupa = dynamic_cast<meas*>(alookup.a);
-                auto wi = new checkcontinuousitem<double>(*alookupa);
-                populatewi<double>(_ws, wi, threaddouble,  items, eqclass,
-                    glist, nslist, todo );
-                for (int m = 0; m < eqclass.size(); ++m)
                 {
-                    if (todo[m])
-                    {
-                        // auto gi = (graphitem*)_ws->items[items[eqclass[m]]];
-                        if (graphitem* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[m]]]))
+                    if (alookup.a) {
+                        auto* alookupa = static_cast<meas*>(alookup.a);
+                        auto wi = new checkcontinuousitem<double>(*alookupa);
+                        populatewi<double>(_ws, wi, threaddouble,  items, eqclass,
+                            glist, nslist, todo );
+                        for (int m = 0; m < eqclass.size(); ++m)
                         {
-                            gi->doubleitems.push_back(new ameasoutcome<double>(alookupa,gi,threaddouble[m]));
-                            wi->gnames[m] = gi->name;
+                            if (todo[m])
+                            {
+                                // auto gi = (graphitem*)_ws->items[items[eqclass[m]]];
+                                if (graphitem* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[m]]]))
+                                {
+                                    gi->doubleitems.push_back(new ameasoutcome<double>(alookupa,gi,threaddouble[m]));
+                                    wi->gnames[m] = gi->name;
+                                }
+                                else
+                                {
+                                    std::cout << "Dynamic cast error to graphitem*\n";
+                                }
+                            }
                         }
-                        else
-                        {
-                            std::cout << "Dynamic cast error to graphitem*\n";
-                        }
+
                     }
+                    break;
                 }
-                break;
-            }
             case mtset:
-            {
-                auto alookupa = dynamic_cast<set*>(alookup.a);
-                auto wi = new checksetitem<setitr*>(*alookupa);
-                populatewi<setitr*>(_ws, wi, threadset,  items, eqclass,
-                    glist, nslist, todo );
-                for (int m = 0; m < eqclass.size(); ++m)
                 {
-                    if (todo[m])
-                    {
-                        // auto gi = (graphitem*)_ws->items[items[eqclass[m]]];
-                        if (graphitem* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[m]]]))
+                    if (alookup.a) {
+                        auto* alookupa = static_cast<set*>(alookup.a);
+                        auto wi = new checksetitem<std::unique_ptr<setitr>>(*alookupa);
+                        populatewi<std::unique_ptr<setitr>>(_ws, wi, threadset,  items, eqclass,
+                            glist, nslist, todo );
+                        for (int m = 0; m < eqclass.size(); ++m)
                         {
-                            gi->setitems.push_back(new setoutcome<setitr*>(alookupa,gi,threadset[m]));
-                            wi->gnames[m] = gi->name;
+                            if (todo[m])
+                            {
+                                if (auto* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[m]]]))
+                                {
+
+                                    gi->setitems.push_back(new setoutcome<std::unique_ptr<setitr>>(alookupa,gi,std::move(threadset[m])));
+                                    wi->gnames[m] = gi->name;
+                                }
+                                else
+                                {
+                                    std::cout << "Dynamic cast error to graphitem*\n";
+                                }
+                            }
                         }
-                        else
+
+                        // SPECIAL TREATMENT FOR TYPE "e" MTSET:
+
+                        if (!takeallgraphitems)
                         {
-                            std::cout << "Dynamic cast error to graphitem*\n";
+                            auto itr = threadset[0]->getitrpos(false);
+                            bool all = true;
+                            while (!itr.ended() && all)
+                                all = all && itr.getnext().t == mtgraph;
+                            lastbin.prefix = cmdlineoption();
+                            lastbin.inc();
+                            if (all)
+                            {
+                                itr.reset();
+                                int n = 0;
+                                while (!itr.ended())
+                                {
+                                    auto ns = itr.getnext().v.nsv;
+                                    auto wig = new graphitem;
+                                    wig->g = new graphtype(ns->g->dim);
+                                    copygraph(ns->g,wig->g);
+                                    wig->ns = new neighborstype(wig->g);
+                                    // wig->g = ns->g;
+                                    // wig->ns = ns;
+                                    wig->name = lastbin.name + "." + std::to_string(n);
+                                    wig->bin = lastbin;
+                                    // gv[i]->vertexlabels = vertexlabels;
+                                    // vertexlabels: can copy code ll 907ff from feature.h here, but will slow down quite a bit
+                                    _ws->items.push_back( wig );
+                                    n++;
+                                }
+                            }
+                            // delete itr;
                         }
+
+
+                        // ... END SPECIAL TREATMENT
                     }
+                    break;
                 }
-
-                // SPECIAL TREATMENT FOR TYPE "e" MTSET:
-
-                if (!takeallgraphitems)
-                {
-                    auto itr = threadset[0]->getitrpos(false);
-                    bool all = true;
-                    while (!itr->ended() && all)
-                        all = all && itr->getnext().t == mtgraph;
-                    lastbin.prefix = cmdlineoption();
-                    lastbin.inc();
-                    if (all)
-                    {
-                        itr->reset();
-                        int n = 0;
-                        while (!itr->ended())
-                        {
-                            auto ns = itr->getnext().v.nsv;
-                            auto wig = new graphitem;
-                            wig->g = new graphtype(ns->g->dim);
-                            copygraph(ns->g,wig->g);
-                            wig->ns = new neighborstype(wig->g);
-                            // wig->g = ns->g;
-                            // wig->ns = ns;
-                            wig->name = lastbin.name + "." + std::to_string(n);
-                            wig->bin = lastbin;
-                            // gv[i]->vertexlabels = vertexlabels;
-                            // vertexlabels: can copy code ll 907ff from feature.h here, but will slow down quite a bit
-                            _ws->items.push_back( wig );
-                            n++;
-                        }
-                    }
-                    delete itr;
-                }
-
-
-                // ... END SPECIAL TREATMENT
-                break;
-            }
             case mttuple:
             {
-                auto alookupa = dynamic_cast<set*>(alookup.a);
-                auto wi = new checktupleitem<setitr*>(*alookupa);
-                populatewi<setitr*>(_ws, wi, threadtuple,  items, eqclass,
-                    glist, nslist, todo );
-                for (int m = 0; m < eqclass.size(); ++m)
+                if (alookup.a)
                 {
-                    if (todo[m])
+                    auto* alookupa = static_cast<set*>(alookup.a);
+                    auto wi = new checktupleitem<std::unique_ptr<setitr>>(*alookupa);
+                    populatewi(_ws, wi, threadtuple,  items, eqclass,
+                        glist, nslist, todo );
+                    for (int m = 0; m < eqclass.size(); ++m)
                     {
-                        // auto gi = (graphitem*)_ws->items[items[eqclass[m]]];
-                        if (graphitem* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[m]]]))
+                        if (todo[m])
                         {
-                            gi->tupleitems.push_back(new tupleoutcome<setitr*>(alookupa,gi,threadset[m]));
-                            wi->gnames[m] = gi->name;
-                        }
-                        else
-                        {
-                            std::cout << "Dynamic cast error to graphitem*\n";
+                            // auto gi = (graphitem*)_ws->items[items[eqclass[m]]];
+                            if (auto* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[m]]]))
+                            {
+                                gi->tupleitems.push_back(new tupleoutcome<std::unique_ptr<setitr>>(alookupa,gi,std::move(threadtuple[m])));
+                                wi->gnames[m] = gi->name;
+                            }
+                            else
+                            {
+                                std::cout << "Dynamic cast error to graphitem*\n";
+                            }
                         }
                     }
                 }
@@ -4843,22 +4793,25 @@ public:
             }
             case mtstring:
             {
-                auto alookupa = dynamic_cast<strmeas*>(alookup.a);
-                auto wi = new checkstringitem<std::string*>(*alookupa);
-                populatewi<std::string*>(_ws, wi, threadstring,  items, eqclass,
-                    glist, nslist, todo );
-                for (int m = 0; m < eqclass.size(); ++m)
+                if (alookup.a)
                 {
-                    if (todo[m])
+                    auto* alookupa = static_cast<strmeas*>(alookup.a);
+                    auto wi = new checkstringitem<std::string*>(*alookupa);
+                    populatewi<std::string*>(_ws, wi, threadstring,  items, eqclass,
+                        glist, nslist, todo );
+                    for (int m = 0; m < eqclass.size(); ++m)
                     {
-                        if (graphitem* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[m]]]))
+                        if (todo[m])
                         {
-                            gi->stringitems.push_back(new stringoutcome<std::string*>(alookupa,gi,threadstring[m]));
-                            wi->gnames[m] = gi->name;
-                        }
-                        else
-                        {
-                            std::cout << "Dynamic cast error to graphitem*\n";
+                            if (graphitem* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[m]]]))
+                            {
+                                gi->stringitems.push_back(new stringoutcome<std::string*>(alookupa,gi,threadstring[m]));
+                                wi->gnames[m] = gi->name;
+                            }
+                            else
+                            {
+                                std::cout << "Dynamic cast error to graphitem*\n";
+                            }
                         }
                     }
                 }
@@ -4866,22 +4819,25 @@ public:
             }
             case mtgraph:
             {
-                auto alookupa = dynamic_cast<gmeas*>(alookup.a);
-                auto wi = new checkgraphitem<neighborstype*>(*alookupa);
-                populatewi<neighborstype*>(_ws, wi, threadgraph,  items, eqclass,
-                    glist, nslist, todo );
-                for (int m = 0; m < eqclass.size(); ++m)
+                if (alookup.a)
                 {
-                    if (todo[m])
+                    auto* alookupa = static_cast<gmeas*>(alookup.a);
+                    auto wi = new checkgraphitem<neighborstype*>(*alookupa);
+                    populatewi<neighborstype*>(_ws, wi, threadgraph,  items, eqclass,
+                        glist, nslist, todo );
+                    for (int m = 0; m < eqclass.size(); ++m)
                     {
-                        if (graphitem* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[m]]]))
+                        if (todo[m])
                         {
-                            gi->graphitems.push_back(new gmeasoutcome<neighborstype*>(alookupa,gi,threadgraph[m]));
-                            wi->gnames[m] = gi->name;
-                        }
-                        else
-                        {
-                            std::cout << "Dynamic cast error to graphitem*\n";
+                            if (graphitem* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[m]]]))
+                            {
+                                gi->graphitems.push_back(new gmeasoutcome<neighborstype*>(alookupa,gi,threadgraph[m]));
+                                wi->gnames[m] = gi->name;
+                            }
+                            else
+                            {
+                                std::cout << "Dynamic cast error to graphitem*\n";
+                            }
                         }
                     }
                 }
@@ -4931,11 +4887,11 @@ public:
         }
 
 
-        for (int i = 0; i < fps.size(); ++i) {
+        for (VERTEX_t i = 0; i < fps.size(); ++i) {
             freefps(fps[i],dims[i]);
             free(fps[i]);
         }
-        for (int i = 0; i < fpsc.size(); ++i) {
+        for (VERTEX_t i = 0; i < fpsc.size(); ++i) {
             freefps(fpsc[i],dimsc[i]);
             free(fpsc[i]);
         }
@@ -4992,10 +4948,10 @@ protected:
 
 
     std::vector<std::vector<graphtype*>> threadrandomgraphs( pairwisedisjointrandomgraph* r,
-        std::vector<int> dims, graphtype* parentgi, std::vector<int>* subg, const int cnt)
+        std::vector<VERTEX_t> dims, graphtype* parentgi, std::vector<VERTEX_t>* subg, const size_t cnt) const
     {
         std::vector<std::vector<graphtype*>> res {};
-        if (cnt <= 0)
+        if (cnt == SIZE_MAX || cnt == 0)
             return res;
 
         auto g = r->randomgraphs(dims,parentgi,subg, cnt, thread_count);
@@ -5014,11 +4970,11 @@ protected:
         std::vector<std::pair<std::string,std::string>> parsedargs = cmdlineparseiterationtwo(args);
 
 
-        int rgsidx = -1;
+        size_t rgsidx = SIZE_MAX; // uninitialized
         std::vector<std::string> rgparams {};
         std::vector<graphitem*> flags {};
         std::vector<std::string> workingv {};
-        std::vector<int> subg {};
+        std::vector<VERTEX_t> subg {};
 
         std::string giname;
         if (parsedargs.size() > 0)
@@ -5036,7 +4992,7 @@ protected:
         }
 
         bool found = false;
-        int i;
+        size_t i;
         for (i = 0; !found && (i < _ws->items.size()); ++i)
         {
             found = found || _ws->items[i]->name == giname;
@@ -5047,7 +5003,7 @@ protected:
         {
             if (gi = dynamic_cast<graphitem*>(_ws->items[--i]))
             {
-                for (int j = 1; j < parsedargs.size(); ++j)
+                for (size_t j = 1; j < parsedargs.size(); ++j)
                 {
                     found = false;
 
@@ -5061,7 +5017,7 @@ protected:
                         for (auto s : workingv)
                         {
                             bool found = false;
-                            for (auto i = 0; !found && (i < gi->g->vertexlabels.size()); ++i)
+                            for (size_t i = 0; !found && (i < gi->g->vertexlabels.size()); ++i)
                             {
                                 if (s==gi->g->vertexlabels[i])
                                 {
@@ -5078,7 +5034,7 @@ protected:
 
                     if (parsedargs[j].first.size() > 1 && parsedargs[j].first[0] == 'f' && is_number(parsedargs[j].first.substr(1, parsedargs[j].first.size()-1))) {
                         int fn = stoi(parsedargs[j].first.substr(1, parsedargs[j].first.size()-1));
-                        graphitem* gi = new graphitem();
+                        auto gi = new graphitem();
                         gi->g = igraphstyle({parsedargs[j].second});
                         gi->ns = new neighbors(gi->g);
                         gi->name = _ws->getuniquename(gi->classname);
@@ -5092,9 +5048,9 @@ protected:
                     {
                         auto parsedargs2 = cmdlineparseiterationthree(parsedargs[j].second);
 
-                        for (int r = 0; r < parsedargs2.size(); ++r)
+                        for (size_t r = 0; r < parsedargs2.size(); ++r)
                         {
-                            for (int l = 0; l < rgs.size(); ++l)
+                            for (size_t l = 0; l < rgs.size(); ++l)
                             {
                                 if (parsedargs2[r].first == rgs[l]->shortname())
                                 {
@@ -5116,30 +5072,30 @@ protected:
             std::cout << "Unknown graph item named " << giname << "\n";
             return;
         }
-        if (rgsidx >= 0)
+        if (rgsidx != SIZE_MAX)
         {
             std::vector<std::vector<graphtype*>> pdrg {};
             std::vector<std::vector<neighborstype*>> pdrns {};
-            std::vector<int> dims;
+            std::vector<VERTEX_t> dims;
             dims.resize(flags.size());
-            for (int i = 0; i < flags.size(); ++i) {
+            for (VERTEX_t i = 0; i < flags.size(); ++i) {
                 dims[i] = flags[i]->g->dim;
             }
 
-            int outof = 0;
+            size_t outof = 0;
             if (rgparams.size() > 0)
                 outof = stoi(rgparams[0]);
 
             // unsigned const thread_count = std::thread::hardware_concurrency();
             // unsigned const thread_count = 1;
 
-            int cnt2 = 0;
-            const double section = double(outof) / double(thread_count);
+            VERTEX_t cnt2 = 0;
+            const double section = static_cast<double>(outof) / static_cast<double>(thread_count);
             std::vector<std::future<std::vector<std::vector<graphtype*>>>> t;
             t.resize(thread_count);
-            for (int m = 0; m < thread_count; ++m) {
-                const int startidx = int(m*section);
-                const int stopidx = int((m+1.0)*section);
+            for (size_t m = 0; m < thread_count; ++m) {
+                const auto startidx = static_cast<size_t>(m * section);
+                const auto stopidx = static_cast<size_t>((m + 1.0) * section);
 
                 t[m] = std::async(&pairwisedisjointrandomfeature::threadrandomgraphs,this,
                     rgs[rgsidx], dims, gi->g, &subg, stopidx-startidx);
@@ -5155,14 +5111,14 @@ protected:
             }
 
             int cnt = 0;
-            std::vector<int*> m1s;
-            std::vector<int*> m2s;
+            std::vector<VERTEX_t*> m1s;
+            std::vector<VERTEX_t*> m2s;
             m1s.resize(flags.size());
-            for (int j = 0; j < flags.size(); ++j) {
+            for (VERTEX_t j = 0; j < flags.size(); ++j) {
                 int dim = flags[j]->g->dim;
-                m1s[j] = (int*)malloc(dim*sizeof(int));
-                memset(m1s[j],0,dim*sizeof(int));
-                for (int i = 0; i < subg.size(); ++i) {
+                m1s[j] = (VERTEX_t*)malloc(dim*sizeof(VERTEX_t));
+                memset(m1s[j],0,dim*sizeof(VERTEX_t));
+                for (VERTEX_t i = 0; i < subg.size(); ++i) {
                     for (int k = 0; k < dim; ++k) {
                         if (subg[i] == k)
                             m1s[j][k] = subg[i] + 1;
@@ -5170,11 +5126,11 @@ protected:
                 }
             }
             m2s.resize(flags.size());
-            for (int j = 0; j < flags.size(); ++j) {
+            for (VERTEX_t j = 0; j < flags.size(); ++j) {
                 int dim = flags[j]->g->dim;
-                m2s[j] = (int*)malloc(dim*sizeof(int));
-                memset(m2s[j],0,dim*sizeof(int));
-                for (int i = 0; i < subg.size(); ++i) {
+                m2s[j] = (VERTEX_t*)malloc(dim*sizeof(VERTEX_t));
+                memset(m2s[j],0,dim*sizeof(VERTEX_t));
+                for (VERTEX_t i = 0; i < subg.size(); ++i) {
                     for (int k = 0; k < dim; ++k) {
                         if (subg[i] == k)
                             m2s[j][k] = subg[i] + 1;
@@ -5182,13 +5138,13 @@ protected:
                 }
             }
             pdrns.resize(pdrg.size());
-            for (int i = 0; i < pdrg.size(); ++i) {
+            for (VERTEX_t i = 0; i < pdrg.size(); ++i) {
                 pdrns[i].resize(pdrg[i].size());
                 for (int k = 0; k < pdrg[i].size(); ++k) {
                     pdrns[i][k] = new neighborstype(pdrg[i][k]);
                 }
                 bool match = true;
-                for (int j = 0; match && (j < flags.size()); ++j) {
+                for (VERTEX_t j = 0; match && (j < flags.size()); ++j) {
                     match = match && existsiso2(m1s[j],m2s[j],flags[j]->g,flags[j]->ns,pdrg[i][j],pdrns[i][j]);
                 }
                 cnt += match ? 1 : 0;
@@ -5222,7 +5178,7 @@ protected:
     std::vector<abstractsubobjectitem*(*)(graphitem*,std::string)> asoifactory {};
     std::vector<abstractparameterizedsubrandomgraph*> rgs {};
     std::vector<abstractsubobjectitem*> sois {};
-    std::vector<int> soistypes {};
+    std::vector<size_t> soistypes {};
 
 public:
     virtual void listoptions() override {
@@ -5267,12 +5223,12 @@ public:
     {
         for (auto a : asois)
             delete a;
-        for (int i = 0; i < rgs.size();++i) {
+        for (VERTEX_t i = 0; i < rgs.size();++i) {
             delete rgs[i];
         }
     }
 
-    std::vector<workitems*> threadrandomgraphs( abstractparameterizedsubrandomgraph* r, const int i, graphitem* gi, const int dim, graphtype* parentgi, std::vector<int>* subg, const int cnt)
+    std::vector<workitems*> threadrandomgraphs( abstractparameterizedsubrandomgraph* r, const VERTEX_t i, graphitem* gi, const VERTEX_t dim, graphtype* parentgi, std::vector<VERTEX_t>* subg, const int& cnt)
     {
         std::vector<workitems*> res {};
         if (cnt <= 0)
@@ -5296,9 +5252,8 @@ public:
         std::vector<std::pair<std::string,std::string>> parsedargs = cmdlineparseiterationtwo(args);
 
 
-        int rgsidx = -1;
+        size_t rgsidx = SIZE_MAX;
         std::vector<std::string> rgparams {};
-
 
         std::string giname;
         if (parsedargs.size() > 0)
@@ -5316,7 +5271,7 @@ public:
         }
 
         bool found = false;
-        int i;
+        size_t i;
         for (i = 0; !found && (i < _ws->items.size()); ++i)
         {
             found = found || _ws->items[i]->name == giname;
@@ -5327,10 +5282,10 @@ public:
         {
             if (gi = dynamic_cast<graphitem*>(_ws->items[--i]))
             {
-                for (int j = 1; j < parsedargs.size(); ++j)
+                for (VERTEX_t j = 1; j < parsedargs.size(); ++j)
                 {
                     found = false;
-                    for (int k = 0; k < asois.size(); ++k)
+                    for (size_t k = 0; k < asois.size(); ++k)
                     {
                         if (parsedargs[j].first == asois[k]->shortname)
                         {
@@ -5349,9 +5304,9 @@ public:
                     {
                         auto parsedargs2 = cmdlineparseiterationthree(parsedargs[j].second);
 
-                        for (int r = 0; r < parsedargs2.size(); ++r)
+                        for (size_t r = 0; r < parsedargs2.size(); ++r)
                         {
-                            for (int l = 0; l < rgs.size(); ++l)
+                            for (size_t l = 0; l < rgs.size(); ++l)
                             {
                                 if (parsedargs2[r].first == rgs[l]->shortname())
                                 {
@@ -5376,7 +5331,7 @@ public:
         if (rgsidx >= 0)
         {
 
-            for (int i = 0; i < sois.size(); ++i) {
+            for (VERTEX_t i = 0; i < sois.size(); ++i) {
                 rgs[rgsidx]->setparams(rgparams);
                 int outof = stoi(rgparams[1]);
 
@@ -5388,8 +5343,8 @@ public:
                 std::vector<std::future<std::vector<workitems*>>> t;
                 t.resize(thread_count);
                 for (int m = 0; m < thread_count; ++m) {
-                    const int startidx = int(m*section);
-                    const int stopidx = int((m+1.0)*section);
+                    const auto startidx = static_cast<size_t>(m * section);
+                    const auto stopidx = static_cast<size_t>((m + 1.0) * section);
 
                     t[m] = std::async(&populatesubobjectfeature::threadrandomgraphs,this,
                         rgs[rgsidx],i, gi,stoi(rgparams[0]),
@@ -5406,7 +5361,7 @@ public:
             }
         } else
         {
-            for (int i = 0; i < sois.size(); ++i)
+            for (size_t i = 0; i < sois.size(); ++i)
                 _ws->items.push_back(sois[i]);
         }
         for (auto s : sois)
@@ -5445,10 +5400,10 @@ public:
         SmSub,
         SmCnt
     };
-    int sampleobjectsrandom( std::vector<int>* items, SampleGraphsMode sm, const int cnt)
+    size_t sampleobjectsrandom( std::vector<WORKSPACEINDEX_t>* items, SampleGraphsMode sm, const WORKSPACEINDEX_t cnt)
     {
-        int res = 0;
-        int sz = items->size();
+        size_t res = 0;
+        size_t sz = items->size();
 
         std::random_device dev;
         std::mt19937 rng(dev());
@@ -5456,40 +5411,40 @@ public:
 
         if (sm == SampleGraphsMode::SmSub)
         {
-            for (int j = 0; j < cnt; ++j)
+            for (VERTEX_t j = 0; j < cnt; ++j)
             {
-                int i1 = int((double)dist10000(rng)*((double)sz)/(RANDOMRANGEdouble));
-                int i2 = int((double)dist10000(rng)*((double)sz)/(RANDOMRANGEdouble));
+                auto i1 = static_cast<size_t>(static_cast<double>(dist10000(rng)) * static_cast<double>(sz) / (RANDOMRANGEdouble));
+                auto i2 = static_cast<size_t>(static_cast<double>(dist10000(rng)) * static_cast<double>(sz) / (RANDOMRANGEdouble));
 
                 auto w1 = _ws->items[(*items)[i1]];
                 auto w2 = _ws->items[(*items)[i2]];
-                if (abstractsubobjectitem* a1 = dynamic_cast<abstractsubobjectitem*>(w1))
-                    if (abstractsubobjectitem* a2 = dynamic_cast<abstractsubobjectitem*>(w2)) {
+                if (const auto a1 = dynamic_cast<abstractsubobjectitem*>(w1))
+                    if (const auto a2 = dynamic_cast<abstractsubobjectitem*>(w2)) {
                         if (a1->intvertices.size() == a2->intvertices.size()) {
                             if (!a1->m) {
-                                int dim = a1->g->dim;
-                                a1->m = (int*)malloc(dim*sizeof(int));
-                                memset(a1->m,0,dim*sizeof(int));
-                                for (int i = 0; i < a1->intvertices.size(); ++i) {
-                                    for (int j = 0; j < dim; ++j) {
+                                VERTEX_t dim = a1->g->dim;
+                                a1->m = static_cast<VERTEX_t*>(malloc(dim * sizeof(VERTEX_t)));
+                                memset(a1->m,0,dim*sizeof(VERTEX_t));
+                                for (VERTEX_t i = 0; i < a1->intvertices.size(); ++i) {
+                                    for (VERTEX_t j = 0; j < dim; ++j) {
                                         if (a1->intvertices[i] == j)
                                             a1->m[j] = a2->intvertices[i] + 1;
                                     }
                                 }
                             }
                             if (!a2->m) {
-                                int dim = a2->g->dim;
-                                a2->m = (int*)malloc(dim*sizeof(int));
-                                memset(a2->m,0,dim*sizeof(int));
-                                for (int i = 0; i < a2->intvertices.size(); ++i) {
-                                    for (int j = 0; j < dim; ++j) {
+                                VERTEX_t dim = a2->g->dim;
+                                a2->m = (VERTEX_t*)malloc(dim*sizeof(VERTEX_t));
+                                memset(a2->m,0,dim*sizeof(VERTEX_t));
+                                for (VERTEX_t i = 0; i < a2->intvertices.size(); ++i) {
+                                    for (VERTEX_t j = 0; j < dim; ++j) {
                                         if (a2->intvertices[i] == j)
                                             a2->m[j] = a1->intvertices[i] + 1;
                                     }
                                 }
                             }
                             // if (a1->intvertices.size() == a2->intvertices.size()) {
-                            // for (int i = 0; i < a1->intvertices.size(); ++i)
+                            // for (VERTEX_t i = 0; i < a1->intvertices.size(); ++i)
                             // m.push_back( {a1->intvertices[i],a2->intvertices[i]});
                             if (existsiso2( a1->m, a2->m, a1->g, a1->ns, a2->g, a2->ns ))
                                 res++;
@@ -5500,26 +5455,26 @@ public:
         }
         if (sm == SampleGraphsMode::Small || sm == SampleGraphsMode::SmCnt)
         {
-            for (int j = 0; j < cnt; ++j)
+            for (VERTEX_t j = 0; j < cnt; ++j)
             {
 
-                int i1 = int((double)dist10000(rng)*((double)sz)/(RANDOMRANGEdouble));
-                int i2 = int((double)dist10000(rng)*((double)sz)/(RANDOMRANGEdouble));
+                auto i1 = static_cast<size_t>(static_cast<double>(dist10000(rng)) * static_cast<double>(sz) / (RANDOMRANGEdouble));
+                auto i2 = static_cast<size_t>(static_cast<double>(dist10000(rng)) * static_cast<double>(sz) / (RANDOMRANGEdouble));
 
                 auto w1 = _ws->items[(*items)[i1]];
                 auto w2 = _ws->items[(*items)[i2]];
-                if (graphitem* a1 = dynamic_cast<graphitem*>(w1))
-                    if (graphitem* a2 = dynamic_cast<graphitem*>(w2))
+                if (const auto a1 = dynamic_cast<graphitem*>(w1))
+                    if (const auto a2 = dynamic_cast<graphitem*>(w2))
                     {
                         if (existsiso2( nullptr, nullptr, a1->g, a1->ns, a2->g, a2->ns ))
                             res++;
                     } else
                     {
-                        std::cout << "Dynamic cast error \n";
+                        std::cerr << "Dynamic cast error \n";
                     }
                 else
                 {
-                    std::cout << "Dynamic cast error \n";
+                    std::cerr << "Dynamic cast error \n";
                 }
             }
         }
@@ -5530,11 +5485,11 @@ public:
     void execute(const std::vector<std::string>& args) override {
 
         SampleGraphsMode sm = SampleGraphsMode::Small;
-        int cnt = 1;
-        int outof = 0;
+        WORKSPACEINDEX_t cnt = EMPTY_WORKSPACEINDEX;
+        WORKSPACEINDEX_t outof = 0;
 
         std::vector<std::pair<std::string,std::string>> parsedargs = cmdlineparseiterationtwo(args);
-        for (int i = 0; i < parsedargs.size(); ++i)
+        for (VERTEX_t i = 0; i < parsedargs.size(); ++i)
         {
             if (parsedargs[i].first == "all" || (parsedargs[i].first == "default" && parsedargs[i].second == "all")) {
                 sm = SampleGraphsMode::Small;
@@ -5564,37 +5519,37 @@ public:
             }
         }
 
-        std::vector<int> items {};
+        std::vector<WORKSPACEINDEX_t> items {};
         if (sm == SampleGraphsMode::Small)
         {
-            for (int i = 0; i < _ws->items.size(); ++i)
+            for (WORKSPACEINDEX_t i = 0; i < _ws->items.size(); ++i)
             {
                 if (_ws->items[i]->classname == "GRAPH")
-                    if (graphitem* gi = dynamic_cast<graphitem*>(_ws->items[i]))
+                    if (const auto gi = dynamic_cast<graphitem*>(_ws->items[i]))
                         items.push_back(i); // default to working with all graphitems
             }
         }
         if (sm == SampleGraphsMode::SmSub) {
-            for (int i = 0; i < _ws->items.size(); ++i)
+            for (WORKSPACEINDEX_t i = 0; i < _ws->items.size(); ++i)
             {
                 if (_ws->items[i]->classname == "SUBOBJECT")
-                    if (abstractsubobjectitem* asoi = dynamic_cast<abstractsubobjectitem*>(_ws->items[i]))
+                    if (const auto asoi = dynamic_cast<abstractsubobjectitem*>(_ws->items[i]))
                         items.push_back(i); // default to working with all graphitems
             }
         }
         if (sm == SampleGraphsMode::SmCnt)
         {
-            int j = _ws->items.size();
-            int i = j-1;
-            int c = 0;
-            while (c < cnt && i >= 0) {
+            WORKSPACEINDEX_t j = _ws->items.size();
+            WORKSPACEINDEX_t i = j > 0 ? j-1 : EMPTY_WORKSPACEINDEX;
+            WORKSPACEINDEX_t c = 0;
+            while (c < cnt && i != EMPTY_WORKSPACEINDEX) {
                 if (_ws->items[i]->classname == "GRAPH")
                 {
-                    if (graphitem* gi = dynamic_cast<graphitem*>(_ws->items[i]))
+                    if (const auto gi = dynamic_cast<graphitem*>(_ws->items[i]))
                         items.push_back(i); // default to working with all graphitems
                     ++c;
                 }
-                --i;
+                i = i > 0 ? i-1 : EMPTY_WORKSPACEINDEX;
             }
         }
 
@@ -5604,40 +5559,32 @@ public:
         // unsigned const thread_count = std::thread::hardware_concurrency();
         //unsigned const thread_count = 1;
 
-        int cnt2 = 0;
-        const double section = double(outof) / double(thread_count);
-        std::vector<std::future<int>> t;
+        WORKSPACEINDEX_t cnt2 = 0;
+        const double section = static_cast<double>(outof) / static_cast<double>(thread_count);
+        std::vector<std::future<WORKSPACEINDEX_t>> t;
         t.resize(thread_count);
-        for (int m = 0; m < thread_count; ++m) {
-            const int startidx = int(m*section);
-            const int stopidx = int((m+1.0)*section);
-
+        for (THREADINDEX_t m = 0; m < thread_count; ++m) {
+            const auto startidx = static_cast<WORKSPACEINDEX_t>(m * section);
+            const auto stopidx = static_cast<WORKSPACEINDEX_t>((m + 1.0) * section);
             t[m] = std::async(&samplegraphsfeature::sampleobjectsrandom,this,&items,sm,stopidx-startidx);
         }
-        for (int m = 0; m < thread_count; ++m)
+        for (THREADINDEX_t m = 0; m < thread_count; ++m)
         {
             auto i = t[m].get();
             cnt2 = cnt2 + i;
         }
-
-
-
         // int cnt = samplematchingrandomgraphs(rgs[rgsidx],dim,edgecnt, outof);
             // --- yet a third functionality: randomly range over connected graphs (however, the algorithm should be checked for the right sense of "randomness"
             // note the simple check of starting with a vertex, recursively obtaining sets of neighbors, then checking that all
             // vertices are obtained, is rather efficient too.
             // Note also this definition of "randomness" is not correct: for instance, on a graph on three vertices, it doesn't run all the way
             //  up to and including three edges; it stops as soon as the graph is connected, i.e. at two vertices.
-
-
-
-
         auto wi = new samplematchinggraphsitem;
         wi->cnt = cnt2;
         wi->outof = outof;
         wi->name = _ws->getuniquename(wi->classname);
 
-        wi-> percent = ((double)wi->cnt / (double)wi->outof);
+        wi-> percent = static_cast<double>(wi->cnt) / static_cast<double>(wi->outof);
         _ws->items.push_back(wi);
 
     }
@@ -5676,8 +5623,8 @@ public:
         /*
         if (mode == cmpsub)
         {
-            for (int i1 = startidx; i1 < stopidx; ++i1)
-                for (int i2 = i1+1; i2 < sz; ++i2)
+            for (VERTEX_t i1 = startidx; i1 < stopidx; ++i1)
+                for (VERTEX_t i2 = i1+1; i2 < sz; ++i2)
                 {
                     auto w1 = _ws->items[(*items)[i1]];
                     auto w2 = _ws->items[(*items)[i2]];
@@ -5688,8 +5635,8 @@ public:
                                     int dim = a1->g->dim;
                                     a1->m = (int*)malloc(dim*sizeof(int));
                                     memset(a1->m,0,dim*sizeof(int));
-                                    for (int i = 0; i < a1->intvertices.size(); ++i) {
-                                        for (int j = 0; j < dim; ++j) {
+                                    for (VERTEX_t i = 0; i < a1->intvertices.size(); ++i) {
+                                        for (VERTEX_t j = 0; j < dim; ++j) {
                                             if (a1->intvertices[i] == j)
                                                 a1->m[j] = a2->intvertices[i] + 1;
                                         }
@@ -5699,15 +5646,15 @@ public:
                                     int dim = a2->g->dim;
                                     a2->m = (int*)malloc(dim*sizeof(int));
                                     memset(a2->m,0,dim*sizeof(int));
-                                    for (int i = 0; i < a2->intvertices.size(); ++i) {
-                                        for (int j = 0; j < dim; ++j) {
+                                    for (VERTEX_t i = 0; i < a2->intvertices.size(); ++i) {
+                                        for (VERTEX_t j = 0; j < dim; ++j) {
                                             if (a2->intvertices[i] == j)
                                                 a2->m[j] = a1->intvertices[i] + 1;
                                         }
                                     }
                                 }
                                 // if (a1->intvertices.size() == a2->intvertices.size()) {
-                                // for (int i = 0; i < a1->intvertices.size(); ++i)
+                                // for (VERTEX_t i = 0; i < a1->intvertices.size(); ++i)
                                 // m.push_back( {a1->intvertices[i],a2->intvertices[i]});
                                 if (existsiso2( a1->m, a2->m, a1->g, a1->ns, a2->g, a2->ns ))
                                     matchinggraphs->push_back(std::pair<int,int>{i1,i2});
@@ -5719,10 +5666,10 @@ public:
             */
         if (mode == cmpall || mode == cmpcnt || mode == cmppassed)
         {
-            for (int i1 = startidx; i1 < stopidx; ++i1)
+            for (VERTEX_t i1 = startidx; i1 < stopidx; ++i1)
             {
                 auto a1 = (*items)[i1].first;
-                for (int i2 = i1+1; i2 < sz; ++i2)
+                for (VERTEX_t i2 = i1+1; i2 < sz; ++i2)
                 {
                     auto a2 = (*items)[i2].first;
                     // the below can be replaced at small time cost with existsiso3
@@ -5742,7 +5689,7 @@ public:
         int cnt = 1;
 
         std::vector<std::pair<std::string,std::string>> parsedargs = cmdlineparseiterationtwo(args);
-        for (int i = 0; i < parsedargs.size(); ++i)
+        for (VERTEX_t i = 0; i < parsedargs.size(); ++i)
         {
             if (parsedargs[i].first == CMDLINE_ALL || (parsedargs[i].first == "default" && parsedargs[i].second == CMDLINE_ALL)) {
                 mode = cmpall;
@@ -5762,7 +5709,7 @@ public:
         std::vector<std::pair<graphitem*,int>> items {};
         if (mode == cmpall)
         {
-            for (int i = 0; i < _ws->items.size(); ++i)
+            for (VERTEX_t i = 0; i < _ws->items.size(); ++i)
             {
                 if (_ws->items[i]->classname == "GRAPH")
                     if (graphitem* gi = dynamic_cast<graphitem*>(_ws->items[i]))
@@ -5770,7 +5717,7 @@ public:
             }
         }
         if (mode == cmpsub) {
-            for (int i = 0; i < _ws->items.size(); ++i)
+            for (VERTEX_t i = 0; i < _ws->items.size(); ++i)
             {
                 if (_ws->items[i]->classname == "SUBOBJECT")
                     if (abstractsubobjectitem* asoi = dynamic_cast<abstractsubobjectitem*>(_ws->items[i]))
@@ -5842,9 +5789,9 @@ public:
 
         auto wi = new comparegraphsitem;
         wi->matchinggraphs.clear();
-        for (int i = 0; i < thread_count; ++i)
+        for (VERTEX_t i = 0; i < thread_count; ++i)
         {
-            for (int j = 0; j < matchinggraphss[i].size(); ++j)
+            for (VERTEX_t j = 0; j < matchinggraphss[i].size(); ++j)
             {
                 auto first = matchinggraphss[i][j].first;
                 auto second = matchinggraphss[i][j].second;
@@ -5852,7 +5799,7 @@ public:
             }
         }
         wi->gnames.resize(items.size());
-        for (int i = 0; i < items.size(); ++i)
+        for (VERTEX_t i = 0; i < items.size(); ++i)
             wi->gnames[i] = _ws->items[items[i].second]->name;
 
         wi->name = _ws->getuniquename(wi->classname);

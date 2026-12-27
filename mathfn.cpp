@@ -11,9 +11,9 @@
 #include <vector>
 #include "mathfn.h"
 
-#include "fcmath.h"
+#include "evaluate/eval_formulaclass.h"
 
-int nchoosek( const int n, const int k) {
+AUTCOUNT_t nchoosek( const VERTEX_t n, const VERTEX_t k) {
     if (k == 0)
         return 1;
     return (n* nchoosek(n-1,k-1))/k;
@@ -21,7 +21,7 @@ int nchoosek( const int n, const int k) {
 
 // Function to compute Stirling numbers of
 // the second kind S(n, k) with memoization
-int stirling(int n, int k) {
+AUTCOUNT_t stirling(VERTEX_t n, VERTEX_t k) {
 
     // Base cases
     if (n == 0 && k == 0) return 1;
@@ -36,9 +36,9 @@ int stirling(int n, int k) {
 
 // Function to calculate the total number of
 // ways to partition a set of `n` elements
-int bellNumber(int n) {
+AUTCOUNT_t bellNumber(uint8_t n) {
 
-    int result = 0;
+    AUTCOUNT_t result = 0;
 
     // Sum up Stirling numbers S(n, k) for all
     // k from 1 to n

@@ -14,7 +14,7 @@
 #include <cstring>
 #include <future>
 
-#include "graphs.h"
+#include "types/graphs.h"
 
 
 // Threading here is actually slower by two or three times, so it is left out
@@ -90,7 +90,7 @@ public:
     negationgraphstyle() : tokenizedgraphstyle('!') {};
     void applytograph( std::string sin,  std::vector<std::string> vertices, std::vector<std::pair<bool,std::pair<std::string,std::string>>>* moves ) override
     {
-        for (int i = 0; i < moves->size(); ++i)
+        for (VERTEX_t i = 0; i < moves->size(); ++i)
             (*moves)[i].first = !(*moves)[i].first;
     }
 };
@@ -102,8 +102,8 @@ public:
     void applytograph( std::string sin,  std::vector<std::string> vertices, std::vector<std::pair<bool,std::pair<std::string,std::string>>>* moves ) override
     {
         moves->clear();
-        for (int i = 0; i < vertices.size(); ++i)
-            for (int j = i+1; j < vertices.size(); ++j)
+        for (VERTEX_t i = 0; i < vertices.size(); ++i)
+            for (VERTEX_t j = i+1; j < vertices.size(); ++j)
                 if (vertices[i] != vertices[j])
                     moves->push_back({true,{vertices[i],vertices[j]}});
     }
@@ -117,7 +117,7 @@ public:
     void applytograph(std::string sin, std::vector<std::string> vertices,  std::vector<std::pair<bool,std::pair<std::string,std::string>>>* moves) override
     {
         moves->clear();
-        for (int i = 0; i < vertices.size()-1; ++i)
+        for (VERTEX_t i = 0; i < vertices.size()-1; ++i)
         {
             if (vertices[i] != vertices[i+1])
                 moves->push_back({true,{vertices[i],vertices[i+1]}});
@@ -211,7 +211,7 @@ public:
         if (pos == std::string::npos)
             posv.push_back(news.size());
         int tally = 0;
-        for (int i = 0; i < posv.size(); ++i) {
+        for (VERTEX_t i = 0; i < posv.size(); ++i) {
             tally += posv[i];
             posv[i] = tally;
         }
@@ -220,13 +220,13 @@ public:
         auto vgs = new verticesforgraphstyle;
 
         vv.resize(posv.size()-1);
-        for (int i = 0; i < posv.size()-1; ++i) {
+        for (VERTEX_t i = 0; i < posv.size()-1; ++i) {
             vv[i] = vgs->getvertices(sin.substr(posv[i],posv[i+1]-posv[i]));
         }
         delete vgs;
 
-        for (int i = 0; i < vv.size(); ++i)
-            for (int j = i+1; j < vv.size(); ++j)
+        for (VERTEX_t i = 0; i < vv.size(); ++i)
+            for (VERTEX_t j = i+1; j < vv.size(); ++j)
                 for (auto v1 : vv[i])
                     for (auto v2 : vv[j])
                         if (v1 != v2)
@@ -265,7 +265,7 @@ inline void graphstylerecurse( std::vector<std::pair<bool,std::pair<std::string,
     std::vector<std::string> vertices, std::string sin, std::vector<graphstyle*>* gsv, const int defaultgsidx = 0, const bool repeated = false )
 {
     std::string sout {};
-    for (int i = 0; (i < gsv->size()); ++i)
+    for (VERTEX_t i = 0; (i < gsv->size()); ++i)
     {
         if ((*gsv)[i]->applies( sin, sout ))
         {
@@ -335,7 +335,7 @@ inline graphtype* igraphstyle( std::vector<std::string> vsin)
 
     outg->vertexlabels = v;
 
-    zerograph(outg);
+    // zerograph(outg);
 
     auto vgs = new verticesforgraphstyle();
 
@@ -370,8 +370,8 @@ inline graphtype* igraphstyle( std::vector<std::string> vsin)
                 for (int l = 0; l < v.size(); ++l)
                     if (m.second.first == v[k] && m.second.second == v[l])
                     {
-                        outg->adjacencymatrix[k*outg->dim + l] = m.first;
-                        outg->adjacencymatrix[l*outg->dim + k] = m.first;
+                        outg->am[k*outg->dim + l] = m.first;
+                        outg->am[l*outg->dim + k] = m.first;
                     }
         }
     }
@@ -388,12 +388,11 @@ inline graphtype* igraphstyle( std::vector<std::string> vsin)
         graphstylerecurse(&moves,workingv,s,&styles);
         for (auto m : moves)
         {
-            for (int k = 0; k < v.size(); ++k)
-                for (int l = 0; l < v.size(); ++l)
+            for (VERTEX_t k = 0; k < v.size(); ++k)
+                for (VERTEX_t l = 0; l < v.size(); ++l)
                     if (m.second.first == v[k] && m.second.second == v[l])
                     {
-                        outg->adjacencymatrix[k*outg->dim + l] = m.first;
-                        outg->adjacencymatrix[l*outg->dim + k] = m.first;
+                        outg->am->view.write_edge(k,l,m.first);
                     }
         }
     }
@@ -414,30 +413,34 @@ inline graphtype* igraphstyle( std::vector<std::string> vsin)
 
 
 class graphio {
+protected:
     int id = -1;
-    virtual graph readgraph();
-    virtual int writegraph(graph g);
+public:
+    virtual graphtype readgraph();
+    virtual int writegraph(graphtype g);
     virtual int newgraphid();
+    graphio() = default;
+    virtual ~graphio() = default;
 };
 
 class graphsqlio : graphio {
-    graph readgraph();
-    int writegraph(graph g);
+    graphtype readgraph();
+    int writegraph(graphtype g);
     int newgraphid();
 };
 
 class graphstreamio : graphio {
     std::ifstream ifs;
     std::istream* s = &std::cin;
-    graph readgraph();
-    int writegraph(graph g);
+    graphtype readgraph();
+    int writegraph(graphtype g);
 };
 
-inline graph graphio::readgraph() {
+inline graphtype graphio::readgraph() {
 
 }
 
-inline int graphio::writegraph(graph g) {
+inline int graphio::writegraph(graphtype g) {
 
 }
 
@@ -446,7 +449,7 @@ inline int graphio::newgraphid() {
 }
 
 
-inline graph graphsqlio::readgraph() {
+inline graphtype graphsqlio::readgraph() {
 
 }
 
@@ -454,7 +457,7 @@ inline int graphsqlio::newgraphid() {
 
 }
 
-inline int graphsqlio::writegraph(graph g) {
+inline int graphsqlio::writegraph(graphtype g) {
 
 }
 

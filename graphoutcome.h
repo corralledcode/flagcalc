@@ -18,10 +18,11 @@ public:
     std::vector<graphoutcome<LONGINT>*> intitems {};
     std::vector<graphoutcome<bool>*> boolitems {};
     std::vector<graphoutcome<double>*> doubleitems {};
-    std::vector<graphoutcome<setitr*>*> setitems {};
-    std::vector<graphoutcome<setitr*>*> tupleitems {};
+    std::vector<graphoutcome<std::unique_ptr<setitr>>*> setitems {};
+    std::vector<graphoutcome<std::unique_ptr<setitr>>*> tupleitems {};
     std::vector<graphoutcome<std::string*>*> stringitems {};
     std::vector<graphoutcome<neighborstype*>*> graphitems {};
+    std::vector<graphoutcome<uncastmeas*>*> uncastitems {};
 
 
     graphitem() : abstractgraphitem() {
@@ -56,6 +57,9 @@ public:
         for (auto go : graphitems) {
             delete &go;
         }
+        // for (auto* uo : uncastitems) {
+            // delete uo;
+        // } // tedious, just need a moment to get things declared in correct order
 
 
     }
@@ -66,14 +70,29 @@ public:
 template <typename T>
 class graphoutcome {
 public:
-    const T value;
-    const graphitem* gi;
-    graphoutcome(const graphitem* giin, const T newvalue) :value{newvalue}, gi{giin} {}
+    T value;
+    graphitem* gi;
+    graphoutcome(graphitem* giin, T newvalue) :value{std::move(newvalue)}, gi{giin} {}
     virtual std::string name() {return "_abstract";}
     virtual std::string longname() {return "_abstractlongname";}
+
+
     virtual void osdata(std::ostream& os) {
-        os << "#" << name() << "=" << value << "\n";
+        if constexpr (std::is_same_v<T, std::unique_ptr<setitr>>) {
+            os << "#" << name() << "=";
+            if (value) {
+                // Format elements via value->getitrpos(false), or delegate to a helper
+            }
+            os << "\n";
+        } else {
+            os << "#" << name() << "=" << value << "\n";
+        }
     }
+
+
+    // virtual void osdata(std::ostream& os) {
+        // os << "#" << name() << "=" << value << "\n";
+    // }
     virtual ~graphoutcome() {}
 };
 
@@ -83,7 +102,7 @@ protected:
     const std::string _name;
     const std::string _longname;
 public:
-    genericgraphoutcome(const std::string namein, const std::string longnamein, const graphitem* giin, const int newvalue)
+    genericgraphoutcome(const std::string namein, const std::string longnamein, graphitem* giin, const int newvalue)
         : graphoutcome<T>(giin,newvalue),_name{namein},_longname{longnamein} {}
     std::string name() override {return _name;}
     std::string longname() override {return _longname;}
@@ -100,7 +119,7 @@ public:
 class fpoutcome : public graphoutcome<LONGINT> {
 public:
     const FP* fp;
-    fpoutcome(const FP* infp, const graphitem* giin, const int newvalue) : graphoutcome<LONGINT>(giin,newvalue),fp{infp} {}
+    fpoutcome(const FP* infp,  graphitem* giin, const int newvalue) : graphoutcome<LONGINT>(giin,newvalue),fp{infp} {}
     std::string name() override {return "FP";}
     std::string longname() override {return "Fingerprint";}
 };
@@ -109,7 +128,7 @@ class automorphismsoutcome : public graphoutcome<LONGINT> {
 public:
     std::string name() override {return "automorphisms";}
     std::string longname() override {return "Number of automorphisms";}
-    automorphismsoutcome(const graphitem* giin, const int newvalue) : graphoutcome<LONGINT>(giin,newvalue) {}
+    automorphismsoutcome(graphitem* giin, const int newvalue) : graphoutcome<LONGINT>(giin,newvalue) {}
 };
 
 class isomorphismsoutcome : public graphoutcome<LONGINT> {
@@ -117,7 +136,7 @@ public:
     const graphitem* gi2;
     std::string name() override {return "isomorphisms";}
     std::string longname() override {return "Number of automorphisms with adjacent graph";}
-    isomorphismsoutcome(const graphitem* gi2in, const graphitem* giin, const int newvalue) : graphoutcome<LONGINT>(giin,newvalue), gi2{gi2in} {}
+    isomorphismsoutcome(graphitem* gi2in, graphitem* giin, const int newvalue) : graphoutcome<LONGINT>(giin,newvalue), gi2{gi2in} {}
 };
 
 template<typename Tm>
@@ -125,7 +144,7 @@ class abstractmeasureoutcome : public graphoutcome<Tm> {
     std::string _shortname;
     std::string _name;
     public:
-    abstractmeasureoutcome(abstractmeasure<Tm>* msin, const graphitem* giin, Tm newmvalue)
+    abstractmeasureoutcome(abstractmeasure<Tm>* msin, graphitem* giin, Tm newmvalue)
         : graphoutcome<Tm>(giin,newmvalue),_shortname{msin->shortname()}, _name{msin->name} {}
     std::string name() override {return _shortname;}
     std::string longname() override {return _name;}
@@ -136,7 +155,7 @@ class ameasoutcome : public graphoutcome<Tm> {
     std::string _shortname;
     std::string _name;
 public:
-    ameasoutcome(TypedAbstractMeas<Tm>* pamin, const graphitem* giin, Tm newmvalue)
+    ameasoutcome(TypedAbstractMeas<Tm>* pamin, graphitem* giin, Tm newmvalue)
         : graphoutcome<Tm>(giin,newmvalue),_shortname{pamin->shortname}, _name{pamin->name} {}
     std::string name() override {return _shortname;}
     std::string longname() override {return _name;}
@@ -147,8 +166,8 @@ class setoutcome : public graphoutcome<Tm> {
     std::string _shortname;
     std::string _name;
 public:
-    setoutcome(TypedAbstractMeas<Tm>* pamin, const graphitem* giin, setitr* newvaluein )
-        : graphoutcome<Tm>(giin, newvaluein),_shortname{pamin->shortname}, _name{pamin->name} {}
+    setoutcome(TypedAbstractMeas<Tm>* pamin, graphitem* giin, std::unique_ptr<setitr> newvaluein )
+        : graphoutcome<Tm>(giin, std::move(newvaluein)),_shortname{pamin->shortname}, _name{pamin->name} {}
     std::string name() override {return _shortname;}
     std::string longname() override {return _name;}
 };
@@ -158,8 +177,8 @@ class tupleoutcome : public graphoutcome<Tm> {
     std::string _shortname;
     std::string _name;
 public:
-    tupleoutcome(TypedAbstractMeas<Tm>* pamin, const graphitem* giin, setitr* newvaluein )
-        : graphoutcome<Tm>(giin, newvaluein),_shortname{pamin->shortname}, _name{pamin->name} {}
+    tupleoutcome(TypedAbstractMeas<Tm>* pamin, graphitem* giin, std::unique_ptr<setitr> newvaluein )
+        : graphoutcome<Tm>(giin, std::move(newvaluein)),_shortname{pamin->shortname}, _name{pamin->name} {}
     std::string name() override {return _shortname;}
     std::string longname() override {return _name;}
 };
@@ -169,7 +188,7 @@ class stringoutcome : public graphoutcome<Tm> {
     std::string _shortname;
     std::string _name;
 public:
-    stringoutcome(TypedAbstractMeas<Tm>* pamin, const graphitem* giin, std::string* newvaluein )
+    stringoutcome(TypedAbstractMeas<Tm>* pamin, graphitem* giin, std::string* newvaluein )
         : graphoutcome<Tm>(giin, newvaluein),_shortname{pamin->shortname}, _name{pamin->name} {}
     std::string name() override {return _shortname;}
     std::string longname() override {return _name;}
@@ -180,7 +199,7 @@ class gmeasoutcome : public graphoutcome<Tm> {
     std::string _shortname;
     std::string _name;
 public:
-    gmeasoutcome(TypedAbstractMeas<Tm>* pamin, const graphitem* giin, neighborstype* newvaluein )
+    gmeasoutcome(TypedAbstractMeas<Tm>* pamin, graphitem* giin, neighborstype* newvaluein )
         : graphoutcome<Tm>(giin, newvaluein),_shortname{pamin->shortname}, _name{pamin->name} {}
     std::string name() override {return _shortname;}
     std::string longname() override {return _name;}
@@ -190,24 +209,24 @@ inline void graphitem::osmachinereadablegraph( std::ostream &os ) {
     if (!intitems.empty() || !boolitems.empty() || !doubleitems.empty() || !setitems.empty()
         || !tupleitems.empty() || name != "") {
         os << "/* #name=" << name << "\n";
-        for (int i = 0; i < intitems.size(); ++i) {
+        for (VERTEX_t i = 0; i < intitems.size(); ++i) {
             os << " * ";
             intitems[i]->osdata(os);
         }
-        for (int i = 0; i < boolitems.size(); ++i) {
+        for (VERTEX_t i = 0; i < boolitems.size(); ++i) {
             os << " * ";
             boolitems[i]->osdata(os);
         }
-        for (int i = 0; i < doubleitems.size(); ++i) {
+        for (VERTEX_t i = 0; i < doubleitems.size(); ++i) {
             os << " * ";
             doubleitems[i]->osdata(os);
         }
-        for (int i = 0; i < setitems.size(); ++i)
+        for (VERTEX_t i = 0; i < setitems.size(); ++i)
         {
             os << " * ";
             setitems[i]->osdata(os);
         }
-        for (int i = 0; i < tupleitems.size(); ++i)
+        for (VERTEX_t i = 0; i < tupleitems.size(); ++i)
         {
             os << " * ";
             tupleitems[i]->osdata(os);
@@ -217,7 +236,7 @@ inline void graphitem::osmachinereadablegraph( std::ostream &os ) {
     if (g->vertexlabels.size() != g->dim) {
         char ch = 'a';
         int idx = 1;
-        for (int i = 0; i < g->dim; ++i) {
+        for (VERTEX_t i = 0; i < g->dim; ++i) {
             if (idx == 1)
                 g->vertexlabels.push_back( std::string{ ch++ });
             else
@@ -232,10 +251,10 @@ inline void graphitem::osmachinereadablegraph( std::ostream &os ) {
         os << l << " ";
     }
     os << "END\n";
-    for (int i = 0; i < g->dim-1; ++i) {
+    for (VERTEX_t i = 0; i < g->dim-1; ++i) {
         bool emptyline = true;
-        for (int j = i+1; j < g->dim; ++j) {
-            if (g->adjacencymatrix[i*g->dim + j]) {
+        for (VERTEX_t j = i+1; j < g->dim; ++j) {
+            if (g->am->view.get_edge(i,j)) {
                 os << g->vertexlabels[i] << g->vertexlabels[j] << " ";
                 emptyline = false;
             }
@@ -253,11 +272,11 @@ public:
 
     std::string shortname;
 
-    int* m = nullptr;
+    VERTEX_t* m = nullptr;
 
     std::string str; // used to pass vertex labels, edges, etc.
 
-    std::vector<int> intvertices {};
+    std::vector<VERTEX_t> intvertices {};
 
     // graphtype* g;
     // neighborstype* ns;
@@ -336,14 +355,12 @@ public:
         auto pdim = pg->dim;
         typeg = new graphtype(intvertices.size());
         int dim = typeg->dim;
-        for (int i = 0; i < dim; ++i)
+        for (VERTEX_t i = 0; i < dim; ++i)
         {
-            typeg->adjacencymatrix[i*dim + i] = false;
-            for (int j = i+1; j < dim; ++j)
+            for (VERTEX_t j = i+1; j < dim; ++j)
             {
-                bool b = pg->adjacencymatrix[intvertices[i]*pdim + intvertices[j]];
-                typeg->adjacencymatrix[i*dim + j] = b;
-                typeg->adjacencymatrix[j*dim + i] = b;
+                bool b = pg->am->view.get_edge(intvertices[i],intvertices[j]);
+                typeg->am->view.write_edge(i,j,b);
             }
         }
         typens = new neighborstype(typeg);
@@ -380,8 +397,8 @@ template<typename T> abstractsubobjectitem* abstractsubobjectitemfactory(graphit
 
 class pairwisedisjointitem : public workitems {
 public:
-    int cnt = 0;
-    int total = 1;
+    size_t cnt = 0;
+    size_t total = 1;
 
     virtual bool ositem( std::ostream& os, std::string verbositylevel ) {
         os << classname << " " << name << ":\n";

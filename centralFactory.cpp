@@ -2,12 +2,12 @@
 // Created by peter on 2026-12-16.
 //
 #pragma once
-#include "PluginAPI.h"
+#include "measures/PluginAPI.h"
 #include <filesystem>
 #include <iostream>
 #include <map>
 #include <vector>
-#include "ameas.h"
+#include "evaluate/eval_records.h"
 
 #if defined(_WIN32)
     #include <windows.h>
@@ -63,8 +63,24 @@ public:
     CentralFactory<StringFactory, strmeas, mrecords*> stringFactory;
     CentralFactory<GraphFactory, gmeas, mrecords*> graphFactory;
     CentralFactory<UncastFactory, uncastmeas, mrecords*> uncastFactory;
-    PameasContext ctx{measFactory,critFactory,tallyFactory,setFactory,
-        tupleFactory,stringFactory,graphFactory,uncastFactory};
+    // PameasContext ctx{measFactory,critFactory,tallyFactory,setFactory,
+        // tupleFactory,stringFactory,graphFactory,uncastFactory};
+    FactoryMap factories {
+        {measuretype::mtbool, &critFactory},
+        {measuretype::mtdiscrete, &tallyFactory},
+        {measuretype::mtcontinuous, &measFactory},
+        {measuretype::mtset, &setFactory},
+        {measuretype::mttuple, &tupleFactory},
+        {measuretype::mtgraph, &graphFactory},
+        {measuretype::mtuncast,&uncastFactory},
+        {measuretype::mtstring,&stringFactory}
+    };
+
+    PluginManager() = default;
+    PluginManager(const PluginManager&) = delete;
+    PluginManager& operator=(const PluginManager&) = delete;
+    PluginManager(PluginManager&&) = delete;
+    PluginManager& operator=(PluginManager&&) = delete;
 
     void loadPluginsFromFile(const std::filesystem::path& entry) {
         LibHandle handle = nullptr;
@@ -81,7 +97,7 @@ public:
         }
 #endif
         if (handle && initFn) {
-            initFn(ctx);
+            initFn(factories);
             handles_.push_back(handle);
         } else {
 #if defined(_WIN32)
@@ -120,13 +136,13 @@ public:
         }
     }
     using RegisterFn = void (*) (PameasContext&);
-    void registerLinkedLibrary(RegisterFn registerFn) {
-        if (!registerFn) return;
-        registerFn(ctx);
-    }
+    // void registerLinkedLibrary(RegisterFn registerFn) {
+        // if (!registerFn) return;
+        // registerFn(ctx);
+    // }
     // Optional: combines names from all sub-factories into one vector
-    std::vector<std::string> allAvailableFunctions() const {
-        auto all = measFactory.availableFunctions();
+    std::vector<std::pair<std::string,measuretype>> allAvailableFunctions() const {
+        auto measNames = measFactory.availableFunctions();
         auto critNames = critFactory.availableFunctions();
         auto tallyNames = tallyFactory.availableFunctions();
         auto setNames = setFactory.availableFunctions();
@@ -134,17 +150,28 @@ public:
         auto stringNames = stringFactory.availableFunctions();
         auto graphNames = graphFactory.availableFunctions();
         auto uncastNames = uncastFactory.availableFunctions();
-        all.insert(all.end(), critNames.begin(), critNames.end());
-        all.insert(all.end(), tallyNames.begin(), tallyNames.end());
-        all.insert(all.end(), setNames.begin(), setNames.end());
-        all.insert(all.end(), tupleNames.begin(), tupleNames.end());
-        all.insert(all.end(), stringNames.begin(), stringNames.end());
-        all.insert(all.end(), graphNames.begin(), graphNames.end());
-        all.insert(all.end(), uncastNames.begin(), uncastNames.end());
-        return all;
+        std::vector<std::pair<std::string,measuretype>> out {};
+        for (auto f : measNames)
+            out.emplace_back(f,mtcontinuous);
+        for (auto f : critNames)
+            out.emplace_back(f,mtbool);
+        for (auto f : tallyNames)
+            out.emplace_back(f,mtdiscrete);
+        for (auto s : setNames)
+            out.emplace_back(s,mtset);
+        for (auto f : tupleNames)
+            out.emplace_back(f,mttuple);
+        for (auto s : stringNames)
+            out.emplace_back(s,mtstring);
+        for (auto s : graphNames)
+            out.emplace_back(s,mtgraph);
+        for (auto s : uncastNames)
+            out.emplace_back(s,mtuncast);
+        return out;
     }
     ~PluginManager()
     {
+        // std::cerr << "PluginManager dtor: " << this << "\n";
         measFactory.clear();
         critFactory.clear();
         tallyFactory.clear();

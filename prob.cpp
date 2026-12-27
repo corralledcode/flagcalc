@@ -27,7 +27,7 @@ int samplematchingrandomgraphs( abstractparameterizedrandomgraph* rg, std::vecto
 
     rg->setparams(rgparams);
 
-    for (int i = 0; i < outof; ++i) {
+    for (VERTEX_t i = 0; i < outof; ++i) {
         rg->randomgraph(g5);
         //osadjacencymatrix(std::cout,g5);
         //std::cout << "\n";
@@ -42,7 +42,7 @@ int samplematchingrandomgraphs( abstractparameterizedrandomgraph* rg, std::vecto
         //osneighbors(std::cout,ns5);
 
         FP* fps5 = new FP[dim];
-        for (vertextype n = 0; n < dim; ++n) {
+        for (VERTEX_t n = 0; n < dim; ++n) {
             fps5[n].v = n;
             fps5[n].ns = nullptr;
             fps5[n].nscnt = 0;
@@ -54,7 +54,7 @@ int samplematchingrandomgraphs( abstractparameterizedrandomgraph* rg, std::vecto
         //osfingerprint(std::cout,ns5,fps5,g5.dim);
 
         FP* fps6 = new FP[g6->dim];
-        for (vertextype n = 0; n < dim; ++n) {
+        for (VERTEX_t n = 0; n < dim; ++n) {
             fps6[n].v = n;
             fps6[n].ns = nullptr;
             fps6[n].nscnt = 0;
@@ -128,12 +128,12 @@ int samplematchingrandomgraphs( abstractparameterizedrandomgraph* rg, std::vecto
 std::vector<graph> randomgraphs( abstractrandomgraph* rg, const int dim, const double edgecnt, const int cnt ) {
     std::vector<graph> gv {};
     gv.resize(cnt);
-    for (int i = 0; i < cnt; ++i) {
+    for (VERTEX_t i = 0; i < cnt; ++i) {
         gv[i].dim = dim;
         gv[i].adjacencymatrix = (bool*)malloc(dim * dim * sizeof(bool));
     }
 
-    for (int i = 0; i < cnt; ++i) {
+    for (VERTEX_t i = 0; i < cnt; ++i) {
         rg->randomgraph(&(gv[i]),edgecnt);
         //osadjacencymatrix(std::cout,g5);
         //std::cout << "\n";
@@ -149,11 +149,11 @@ std::vector<graphtype*> randomgraphs( abstractparameterizedrandomgraph* rg, std:
 /*    std::vector<graph> gv {};
     gv.resize(cnt);
 
-    for (int i = 0; i < cnt; ++i) {
+    for (VERTEX_t i = 0; i < cnt; ++i) {
         gv[i].dim = dim;
         gv[i].adjacencymatrix = (bool*)malloc(dim * dim * sizeof(bool));
     }
-    for (int i = 0; i < cnt; ++i) {
+    for (VERTEX_t i = 0; i < cnt; ++i) {
         rg->randomgraph(&(gv[i]),edgecnt);
         //osadjacencymatrix(std::cout,g5);
         //std::cout << "\n";
@@ -174,7 +174,7 @@ void randomgraph( graph* gptr, const double edgecnt ) {
     std::uniform_int_distribution<std::mt19937::result_type> dist10000(0,10000);
     for (int n = 0; n < gptr->dim; ++n) {
         gptr->adjacencymatrix[n*gptr->dim + n] = 0;
-        for (int i = n+1; i < gptr->dim; ++i) {
+        for (VERTEX_t i = n+1; i < gptr->dim; ++i) {
             gptr->adjacencymatrix[n*gptr->dim + i] = (dist10000(rng) < (10000*double(edgecnt)/(gptr->dim * (gptr->dim-1)/2.0)));
             gptr->adjacencymatrix[i*gptr->dim + n] = gptr->adjacencymatrix[n*gptr->dim+i];
         }
@@ -182,8 +182,8 @@ void randomgraph( graph* gptr, const double edgecnt ) {
 }
 
 void randomconnectedgraphfixededgecnt( graph* gptr, const int edgecnt ) {
-    for (int i = 0; i < gptr->dim; ++i) {
-        for (int j = 0; j < gptr->dim; ++j) {
+    for (VERTEX_t i = 0; i < gptr->dim; ++i) {
+        for (VERTEX_t j = 0; j < gptr->dim; ++j) {
             gptr->adjacencymatrix[gptr->dim*i + j] = false;
         }
     }
@@ -243,8 +243,8 @@ void randomconnectedgraphfixededgecnt( graph* gptr, const int edgecnt ) {
 
 /*
 void randomconnectedgraph( graph* gptr ) {
-    for (int i = 0; i < gptr->dim; ++i) {
-        for (int j = 0; j < gptr->dim; ++j) {
+    for (VERTEX_t i = 0; i < gptr->dim; ++i) {
+        for (VERTEX_t j = 0; j < gptr->dim; ++j) {
             gptr->adjacencymatrix[gptr->dim*i + j] = false;
         }
     }

@@ -21,9 +21,9 @@
 #include <thread>
 #include <map>
 
-#include "graphs.h"
+#include "types/graphs.h"
 #include "prob.h"
-#include "fcmath.h"
+#include "evaluate/eval_formulaclass.h"
 
 class girthmeasure;
 
@@ -64,7 +64,7 @@ public:
         sz = szin;
     }
     virtual T takemeasure( const graphtype* g, const neighbors* ns ) {return {};}
-    virtual T takemeasureidxed(const int idx ) {
+    virtual T takemeasureidxed(const WORKSPACEINDEX_t idx) {
         return takemeasure((*gptrs)[idx],(*nsptrs)[idx]);
     }
 
@@ -91,7 +91,7 @@ public:
         ps = pin;
     }
 
-    virtual T pstakemeasureidxed( const int idx, const std::vector<double>& psin)
+    virtual T pstakemeasureidxed( const WORKSPACEINDEX_t idx, const std::vector<double>& psin)
     {
         setparams(psin);
         return takemeasureidxed(idx);
@@ -112,7 +112,7 @@ public:
 
     std::string shortname() override {return "_amc";}
 
-    T takemeasureidxed( const int idx ) override
+    T takemeasureidxed( const WORKSPACEINDEX_t idx) override
     {
         if (idx >= abstractmeasure<T>::sz)
             std::cout << "Error in size of abstractmemorymeasure\n";
@@ -149,11 +149,11 @@ public:
     }
 
     virtual void takemeasurethreadsection( const int startidx, const int stopidx ) {
-        for (int i = startidx; i < stopidx; ++i)
+        for (VERTEX_t i = startidx; i < stopidx; ++i)
             this->takemeasureidxed(i);
     }
     virtual void takemeasurethreadsectionportion( const int startidx, const int stopidx, std::vector<bool>* todo ) {
-        for (int i = startidx; i < stopidx; ++i)
+        for (VERTEX_t i = startidx; i < stopidx; ++i)
             if ((*todo)[i])
                 this->takemeasureidxed(i);
     }
@@ -181,7 +181,7 @@ public:
 
     virtual std::string shortname() {return "_c";}
 
-    bool takemeasureidxed(const int idx) override
+    bool takemeasureidxed(const WORKSPACEINDEX_t idx) override
     {
         return negated != abstractmemorymeasure<bool>::takemeasureidxed(idx);
     }
@@ -209,7 +209,7 @@ public:
         //std::cout << "returning TRUE\n";
         return true;
     }
-//    bool takemeasureidxed( const int idx ) override {
+//    bool takemeasureidxed( const WORKSPACEINDEX_t idx) override {
 //        res[idx] = true;
 //        computed[idx] = true;
 //        return true;
@@ -221,13 +221,13 @@ public:
 class trianglefreecriterion : public criterion {
 public:
     bool takemeasure( const graphtype* g, const neighbors* ns) override {
-        int dim = g->dim;
-        for (int n = 0; n < dim-2; ++n) {
-            for (int i = n+1; i < dim-1; ++i) {
-                if (g->adjacencymatrix[n*dim + i]) {
-                    for (int k = i+1; k < dim; ++k) {
-                        if (g->adjacencymatrix[n*dim + k]
-                            && g->adjacencymatrix[i*dim + k])
+        VERTEX_t dim = g->dim;
+        for (VERTEX_t n = 0; n < dim; ++n) {
+            for (VERTEX_t i = n+1; i < dim; ++i) {
+                if (g->am->view.get_edge(n,i)) {
+                    for (VERTEX_t k = i+1; k < dim; ++k) {
+                        if (g->am->view.get_edge(n,k)
+                            && g->am->view.get_edge(i,k))
                             return false;
                     }
                 }
@@ -246,24 +246,24 @@ public:
 
 class kncriterion : public criterion {
 public:
-    const int n;
+    const VERTEX_t n;
     bool takemeasure( const graphtype* g, const neighbors* ns, const int mincnt = 1)  {
         if (n <= 0)
             return true;
         int dim = g->dim;
 
 
-        std::vector<int> subsets {};
+        std::vector<size_t> subsets {};
         enumsizedsubsets(0,n,nullptr,0,dim,&subsets);
 
         bool found = false;
-        int foundcnt = 0;
+        size_t foundcnt = 0;
         int j = 0;
         while ((foundcnt < mincnt) && (j < (subsets.size()/n))) {
             found = true;
-            for (auto i = 0; found && (i < n); ++i) {
-                for (auto k = i+1; found && (k < n); ++k)
-                    found = found && g->adjacencymatrix[dim*subsets[j*n + i] + subsets[j*n + k]];
+            for (VERTEX_t i = 0; found && (i < n); ++i) {
+                for (VERTEX_t k = i+1; found && (k < n); ++k)
+                    found = found && g->am->view.get_edge(subsets[j*n+i],subsets[j*n+k]);
             }
             foundcnt += (found ? 1 : 0);
             ++j;

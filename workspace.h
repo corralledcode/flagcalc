@@ -14,8 +14,8 @@
 
 #include "asymp.h"
 #include "graphio.h"
-#include "graphs.h"
-#include "ameas.h"
+#include "types/graphs.h"
+#include "evaluate/eval_records.h"
 
 #define VERBOSE_CMPFINGERPRINTLEVEL "cmp"
 #define VERBOSE_ENUMISOMORPHISMSLEVEL "enum"
@@ -79,7 +79,7 @@ inline bool verbositycmdlineincludes( const std::string str, const std::string s
 
 inline std::vector<std::pair<std::string,std::string>>  cmdlineparseiterationtwo( const std::vector<std::string> args ) {
     std::vector<std::pair<std::string,std::string>> res {};
-    for (int i = 1; i < args.size(); ++i) {
+    for (VERTEX_t i = 1; i < args.size(); ++i) {
 
         boost::regex r("([[:alnum:]]+)=((\\w|[[:punct:]]|\\s)*)"); // entire match will be 2 numbers
 
@@ -259,7 +259,7 @@ public:
         os << "\t\t" << "no suboptions\n";
     }
 
-    bool isitemstr( std::vector<std::string> streamstr) {
+    bool isitemstr( const std::vector<std::string>& streamstr) {
         std::vector<std::string> input {};
         //std::string item {};
         bool comment = false;
@@ -338,10 +338,10 @@ inline valms evalmformula::evalbin(params& ps)
         v.v.nsv = b;
         t.push_back(v);
     }
-    auto s = new setitrmodeone(t);
+    auto s = std::make_unique<setitr>(t);
     valms res;
     res.t = mtset;
-    res.seti = s;
+    res.seti = std::move(s);
     return res;
 }
 
@@ -559,7 +559,7 @@ public:
         if (verbositycmdlineincludes(verbositylevel,VERBOSE_CRITVERBOSE))
         {
             os << "Criterion " << ac.name << " results graph-by-graph:\n";
-            for (int i = 0; i < this->res.size(); ++i )
+            for (VERTEX_t i = 0; i < this->res.size(); ++i )
             {
                 os << this->gnames[i] << ": " << this->meas[i] << "\n";
                 // min = this->meas[i] < min ? this->meas[i] : min;
@@ -589,7 +589,7 @@ public:
             }
 
             bool found = false;
-            for (int i = 0; !found && (i < count.size()); ++i)
+            for (VERTEX_t i = 0; !found && (i < count.size()); ++i)
                 if (count[i].first == res[n]) {
                     count[i].second += 1;
                     found = true;
@@ -598,14 +598,14 @@ public:
                 count.push_back({res[n],1});
         }
 
-        for (int i = 0; i < count.size(); ++i)
+        for (VERTEX_t i = 0; i < count.size(); ++i)
             os << "result == " << count[i].first << ": " << count[i].second << " out of " << sorted.size() << ", " << (double)count[i].second / (double)sorted.size() << "\n";
 
         Tm sum = 0;
         int cnt = 0;
         double max = - std::numeric_limits<double>::infinity();
         double min = std::numeric_limits<double>::infinity();
-        for (int i = 0; i < res.size(); ++i ) {
+        for (VERTEX_t i = 0; i < res.size(); ++i ) {
             if (res[i]) {
                 min = meas[i] < min ? meas[i] : min;
                 sum += meas[i];
@@ -680,7 +680,7 @@ public:
         if (verbositycmdlineincludes(verbositylevel,VERBOSE_MEASVERBOSE))
         {
             os << "Measure " << this->pam.name << " results graph-by-graph:\n";
-            for (int i = 0; i < this->res.size(); ++i )
+            for (VERTEX_t i = 0; i < this->res.size(); ++i )
             {
                 if (this->parentbool[i])
                 {
@@ -697,7 +697,7 @@ public:
         int cnt = 0;
         double max = - std::numeric_limits<double>::infinity();
         double min = std::numeric_limits<double>::infinity();
-        for (int i = 0; i < this->parentbool.size(); ++i ) {
+        for (VERTEX_t i = 0; i < this->parentbool.size(); ++i ) {
             if (this->parentbool[i]) {
                 min = this->meas[i] < min ? this->meas[i] : min;
                 sum += this->meas[i];
@@ -744,7 +744,7 @@ public:
         if (verbositycmdlineincludes(verbositylevel,VERBOSE_CRITVERBOSE))
         {
             os << "Criterion " << this->pam.getname() << " results graph-by-graph:\n";
-            for (int i = 0; i < this->res.size(); ++i )
+            for (VERTEX_t i = 0; i < this->res.size(); ++i )
             {
                 if (this->parentbool[i])
                 {
@@ -760,7 +760,7 @@ public:
 
         if (last && verbositycmdlineincludes(verbositylevel,VERBOSE_LISTGRAPHSPASSED))
         {
-            for (int i = 0; i < this->res.size(); ++i )
+            for (VERTEX_t i = 0; i < this->res.size(); ++i )
             {
                 if (this->parentbool[i] && this->meas[i]) {
                     os << this->gnames[i] << ": result == " << this->meas[i] << "\n";
@@ -787,7 +787,7 @@ public:
 
             // "ANY" verbosity returns a randomly-chosen exemplar graph among those that pass all criteria
             int cnt = 0;
-            for (int i = 0; i < this->res.size(); ++i )
+            for (VERTEX_t i = 0; i < this->res.size(); ++i )
             {
                 if (this->parentbool[i] && this->meas[i])
                 {
@@ -843,7 +843,7 @@ public:
                 os << ": " << this->res[n] << "\n";
             }
             bool found = false;
-            for (int i = 0; !found && (i < count.size()); ++i)
+            for (VERTEX_t i = 0; !found && (i < count.size()); ++i)
             {
                 if (count[i].first == this->res[n]) {
                     count[i].second += 1;
@@ -854,7 +854,7 @@ public:
                 count.push_back({this->res[n],1});
         }
 
-        for (int i = 0; i < count.size(); ++i)
+        for (VERTEX_t i = 0; i < count.size(); ++i)
             os << "result == " << count[i].first << ": " << count[i].second << " out of " << this->parentboolcnt << ", " << (double)count[i].second / (double)this->parentboolcnt << "\n";
 
 
@@ -904,7 +904,7 @@ public:
         if (verbositycmdlineincludes(verbositylevel,VERBOSE_TALLYVERBOSE))
         {
             os << "Tally " << this->pam.getname() << " results graph-by-graph:\n";
-            for (int i = 0; i < this->res.size(); ++i )
+            for (VERTEX_t i = 0; i < this->res.size(); ++i )
             {
                 if (this->parentbool[i])
                 {
@@ -932,7 +932,7 @@ public:
                 os << ": " << this->res[n] << "\n";
             }
             bool found = false;
-            for (int i = 0; !found && (i < count.size()); ++i)
+            for (VERTEX_t i = 0; !found && (i < count.size()); ++i)
             {
                 if (count[i].first == this->res[n]) {
                     count[i].second += 1;
@@ -943,7 +943,7 @@ public:
                 count.push_back({this->res[n],1});
         }
 
-        for (int i = 0; i < count.size(); ++i)
+        for (VERTEX_t i = 0; i < count.size(); ++i)
             os << "result == " << count[i].first << ": " << count[i].second << " out of " << this->parentboolcnt << ", " << (double)count[i].second / (double)this->parentboolcnt << "\n";
 
 
@@ -958,15 +958,15 @@ public:
 };
 
 
-inline void osset( std::ostream& os, itrpos* itr, std::string pre, measuretype t, const int depth, bool alreadyindented = false )
+inline void osset( std::ostream& os, itrpos& itr, std::string pre, measuretype t, const int depth, bool alreadyindented = false )
 {
     if (depth == 0)
         return; // depth == -1 means all depth
     if (alreadyindented)
     {
-        os << "\t" << (t == mtset ? "Set" : "Tuple") << " type output, size == " << itr->getsize();
+        os << "\t" << (t == mtset ? "Set" : "Tuple") << " type output, size == " << itr.getsize();
     } else
-        os << pre << (t == mtset ? "Set" : "Tuple") << " type output, size == " << itr->getsize();
+        os << pre << (t == mtset ? "Set" : "Tuple") << " type output, size == " << itr.getsize();
 
     if (depth == 1)
     {
@@ -977,7 +977,7 @@ inline void osset( std::ostream& os, itrpos* itr, std::string pre, measuretype t
 
     os << pre << (t == mtset ? "{" : "<");
     alreadyindented = true;
-    bool e = itr->ended();
+    bool e = itr.ended();
     if (e)
     {
         std::cout << (t == mtset ? "}" : ">");
@@ -986,8 +986,8 @@ inline void osset( std::ostream& os, itrpos* itr, std::string pre, measuretype t
     bool newline;
     while (!e)
     {
-        valms v = itr->getnext();
-        e = itr->ended();
+        valms v = itr.getnext();
+        e = itr.ended();
         newline = false;
         switch (v.t)
         {
@@ -1011,7 +1011,7 @@ inline void osset( std::ostream& os, itrpos* itr, std::string pre, measuretype t
                 os << (e ? "\n" : ",\n ");
 
                 alreadyindented = false;
-                delete itr2;
+                // delete itr2;
                 break;
             }
         case mtstring:
@@ -1078,16 +1078,17 @@ public:
                 std::string int_str = match[2].str();
 
                 // Convert the string to an actual integer
-                if (int_str != "")
+                if (!int_str.empty())
                     DEPTHnumber = std::stoi(int_str);
             }
 
 
-            for (int i = 0; i < this->res.size(); ++i )
+
+            for (WORKSPACEINDEX_t i = 0; i < this->res.size(); ++i )
             {
                 if (this->parentbool[i])
                 {
-                    auto itr = this->meas[i];
+                    const auto& itr = this->meas[i];
                     auto pos = itr->getitrpos(false);
                     std::string pre = "";
                     osset( os, pos, pre, mtset, DEPTHnumber );
@@ -1096,22 +1097,62 @@ public:
                     // sum += this->meas[i];
                     // max = this->meas[i] > max ? this->meas[i] : max;
                     // cnt++;
-                    delete pos;
+                    // delete pos;
                 }
             }
+
+
+            /*
+            for (WORKSPACEINDEX_t i = 0; i < this->res.size(); ++i)
+            {
+                if (this->parentbool[i])
+                {
+                    const auto& itr = this->meas[i];
+                    if (!itr) {
+                        std::cerr << "Error: meas[" << i << "] is null while parentbool[" << i << "] is true\n";
+                        continue;
+                    }
+                    auto pos = itr->getitrpos(false);
+                    std::string pre = "";
+                    osset(os, pos, pre, mtset, DEPTHnumber);
+                    os << "\n";
+                }
+            }*/
+
+
+
+
         }
 
 
-        for (int i = 0; i < this->res.size(); ++i ) {
+        for (size_t i = 0; i < this->res.size(); ++i) {
             if (this->parentbool[i]) {
-                auto itr = this->meas[i];
-                int size = itr->getsize();
+                const auto& itr = this->meas[i];
+                if (!itr) {
+                    std::cerr << "Error: meas[" << i << "] is null while parentbool[" << i << "] is true\n";
+                    continue;
+                }
+                AUTCOUNT_t size = itr->getsize();
                 sizesum += size;
                 min = (min == -1 ? size : (size < min ? size : min));
                 max = size > max ? size : max;
                 cnt++;
             }
         }
+
+
+
+/*
+        for (EDGE_t i = 0; i < this->res.size(); ++i ) {
+            if (this->parentbool[i]) {
+                auto itr = this->meas[i];
+                AUTCOUNT_t size = itr->getsize();
+                sizesum += size;
+                min = (min == -1 ? size : (size < min ? size : min));
+                max = size > max ? size : max;
+                cnt++;
+            }
+        } */
         if (cnt > 0)
             os << "Count, average, min, max of set size " << this->pam.name << ": " << cnt << ", " << (double)sizesum/(double)cnt << ", " << min << ", " << max << "\n";
         else
@@ -1129,7 +1170,8 @@ public:
 };
 
 template<typename Tm>
-class checktupleitem : public chkmeasaitem<Tm> {
+class checktupleitem : public chkmeasaitem<Tm>
+{
 public:
     checktupleitem( TypedAbstractMeas<Tm>& pamin ) : chkmeasaitem<Tm>(pamin) {
         this->classname = "APPLYTUPLECRITERION";
@@ -1182,258 +1224,282 @@ public:
 
 
 
-            for (int i = 0; i < this->res.size(); ++i ) {
+            for (VERTEX_t i = 0; i < this->res.size(); ++i) {
                 if (this->parentbool[i])
                 {
-                    auto itr = this->meas[i];
+                    const auto& itr = this->meas[i]; // or: auto* itr = this->meas[i].get();
                     auto pos = itr->getitrpos(false);
                     std::string pre = "";
-                    osset( os, pos, pre, mttuple, DEPTHnumber );
+                    osset(os, pos, pre, mttuple, DEPTHnumber);
                     os << "\n";
-                    // min = this->meas[i] < min ? this->meas[i] : min;
-                    // sum += this->meas[i];
-                    // max = this->meas[i] > max ? this->meas[i] : max;
-                    // cnt++;
-                    delete pos;
                 }
             }
-        }
 
-
-        for (int i = 0; i < this->res.size(); ++i ) {
-            if (this->parentbool[i]) {
-                auto itr = this->meas[i];
-                int size = itr->getsize();
-                sizesum += size;
-                min = (min == -1 ? size : (size < min ? size : min));
-                max = size > max ? size : max;
-                cnt++;
+            for (VERTEX_t i = 0; i < this->res.size(); ++i) {
+                if (this->parentbool[i]) {
+                    const auto& itr = this->meas[i]; // or: auto* itr = this->meas[i].get();
+                    int size = itr->getsize();
+                    sizesum += size;
+                    min = (min == -1 ? size : (size < min ? size : min));
+                    max = size > max ? size : max;
+                    cnt++;
+                }
             }
-        }
-        if (cnt > 0)
-            os << "Count, average, min, max of tuple size " << this->pam.name << ": " << cnt << ", " << (double)sizesum/(double)cnt << ", " << min << ", " << max << "\n";
-        else
-            os << "Count, average, min, max of tuple size " << this->pam.name << ": 0, undef, undef, undef\n";
-
-        // recode this to do coordinate-wise avg, min, max
 
 
-        return true;
-    }
-    void osverbosity( std::ostream& os )
-    {
-        workitems::osverbosity(os);
-        os << "\t\t" << VERBOSE_SETVERBOSE << ": List tuples in detail\n";
-        os << "\t\t" << VERBOSE_SETDEPTH << "n: List tuples to depth n\n";
-    }
-
-};
-
-
-template<typename Tc>
-class checkstringitem : public chkmeasaitem<Tc> {
-public:
-    checkstringitem(TypedAbstractMeas<Tc>& pamin ) : chkmeasaitem<Tc>(pamin) {
-        this->classname = "APPLYSTRINGCRITERION";
-        this->verbositylevel = VERBOSE_APPLYSTRING;
-    }
-    void freemem() override {
-
-        // graph items are already freed by graphitem freemem
-
-        /*        for (int n = 0; n < fpslist.size(); ++n) {
-                    if (fpslist[n]->nscnt > 0) {
-                        freefps(fpslist[n]->ns,fpslist[n]->nscnt);
-                        free(fpslist[n]->ns);
+/*
+                        for (VERTEX_t i = 0; i < this->res.size(); ++i ) {
+                            if (this->parentbool[i])
+                            {
+                                auto itr = this->meas[i];
+                                auto pos = itr->getitrpos(false);
+                                std::string pre = "";
+                                osset( os, pos, pre, mttuple, DEPTHnumber );
+                                os << "\n";
+                                // min = this->meas[i] < min ? this->meas[i] : min;
+                                // sum += this->meas[i];
+                                // max = this->meas[i] > max ? this->meas[i] : max;
+                                // cnt++;
+                                // delete pos;
+                            }
+                        } */
                     }
-                }*/ // no: the format has changed to a vector of pointers
 
-    }
-    bool ositem( std::ostream& os, std::string verbositylevel ) override {
-        workitems::ositem(os,verbositylevel);
-        std::vector<std::pair<Tc,int>> count = {};
-        count.clear();
-        count.resize(0);
-        //if (!verbositycmdlineincludes(verbositylevel,VERBOSE_MINIMAL))
-        os << "String "<< this->pam.getname() << " results of graphs:\n";
-        for (int n = 0; n < this->res.size(); ++n) {
-            if (!this->parentbool[n])
-                continue;
-            if (!verbositycmdlineincludes(verbositylevel,VERBOSE_MINIMAL)) {
-                os << this->gnames[n]<<", number " << n+1 << " out of " << this->parentboolcnt;
-                os << ": " << this->res[n] << "\n";
+            /*
+                    for (VERTEX_t i = 0; i < this->res.size(); ++i ) {
+                        if (this->parentbool[i]) {
+                            auto itr = this->meas[i];
+                            int size = itr->getsize();
+                            sizesum += size;
+                            min = (min == -1 ? size : (size < min ? size : min));
+                            max = size > max ? size : max;
+                            cnt++;
+                        }
+                    } */
+            if (cnt > 0)
+                os << "Count, average, min, max of tuple size " << this->pam.name << ": " << cnt << ", " << (double)sizesum/(double)cnt << ", " << min << ", " << max << "\n";
+            else
+                os << "Count, average, min, max of tuple size " << this->pam.name << ": 0, undef, undef, undef\n";
+
+            // recode this to do coordinate-wise avg, min, max
+
+
+            return true;
+        }
+        void osverbosity( std::ostream& os )
+        {
+            workitems::osverbosity(os);
+            os << "\t\t" << VERBOSE_SETVERBOSE << ": List tuples in detail\n";
+            os << "\t\t" << VERBOSE_SETDEPTH << "n: List tuples to depth n\n";
+        }
+
+    };
+
+
+    template<typename Tc>
+    class checkstringitem : public chkmeasaitem<Tc> {
+    public:
+        checkstringitem(TypedAbstractMeas<Tc>& pamin ) : chkmeasaitem<Tc>(pamin) {
+            this->classname = "APPLYSTRINGCRITERION";
+            this->verbositylevel = VERBOSE_APPLYSTRING;
+        }
+        void freemem() override {
+
+            // graph items are already freed by graphitem freemem
+
+            /*        for (int n = 0; n < fpslist.size(); ++n) {
+                        if (fpslist[n]->nscnt > 0) {
+                            freefps(fpslist[n]->ns,fpslist[n]->nscnt);
+                            free(fpslist[n]->ns);
+                        }
+                    }*/ // no: the format has changed to a vector of pointers
+
+        }
+        bool ositem( std::ostream& os, std::string verbositylevel ) override {
+            workitems::ositem(os,verbositylevel);
+            std::vector<std::pair<Tc,int>> count = {};
+            count.clear();
+            count.resize(0);
+            //if (!verbositycmdlineincludes(verbositylevel,VERBOSE_MINIMAL))
+            os << "String "<< this->pam.getname() << " results of graphs:\n";
+            for (int n = 0; n < this->res.size(); ++n) {
+                if (!this->parentbool[n])
+                    continue;
+                if (!verbositycmdlineincludes(verbositylevel,VERBOSE_MINIMAL)) {
+                    os << this->gnames[n]<<", number " << n+1 << " out of " << this->parentboolcnt;
+                    os << ": " << this->res[n] << "\n";
+                }
+                bool found = false;
+                for (VERTEX_t i = 0; !found && (i < count.size()); ++i)
+                {
+                    if (count[i].first == this->res[n]) {
+                        count[i].second += 1;
+                        found = true;
+                    }
+                }
+                if (!found)
+                    count.push_back({this->res[n],1});
             }
-            bool found = false;
-            for (int i = 0; !found && (i < count.size()); ++i)
+
+            for (VERTEX_t i = 0; i < count.size(); ++i)
+                os << "result == " << count[i].first << ": " << count[i].second << " out of " << this->parentboolcnt << ", " << (double)count[i].second / (double)this->parentboolcnt << "\n";
+
+
+            return true;
+        }
+        void osverbosity( std::ostream& os )
+        {
+            workitems::osverbosity(os);
+            os << "\t\t" << VERBOSE_APPLYSTRING << ": List strings\n";
+        }
+
+    };
+
+    template<typename Tc>
+    class checkgraphitem : public chkmeasaitem<Tc> {
+    public:
+        checkgraphitem(TypedAbstractMeas<Tc>& pamin ) : chkmeasaitem<Tc>(pamin) {
+            this->classname = "APPLYGRAPHCRITERION";
+            this->verbositylevel = VERBOSE_APPLYGRAPH;
+        }
+        void freemem() override {
+
+            // graph items are already freed by graphitem freemem
+
+            /*        for (int n = 0; n < fpslist.size(); ++n) {
+                        if (fpslist[n]->nscnt > 0) {
+                            freefps(fpslist[n]->ns,fpslist[n]->nscnt);
+                            free(fpslist[n]->ns);
+                        }
+                    }*/ // no: the format has changed to a vector of pointers
+
+        }
+        bool ositem( std::ostream& os, std::string verbositylevel ) override {
+            workitems::ositem(os,verbositylevel);
+            for (int n = 0; n < this->res.size(); ++n)
             {
-                if (count[i].first == this->res[n]) {
-                    count[i].second += 1;
-                    found = true;
-                }
+                osamedgesneighbors(os,this->res[n]->g,this->res[n]);
+                // osadjacencymatrix(os, this->res[n]->g);
+                // os << "\n";
             }
-            if (!found)
-                count.push_back({this->res[n],1});
+            return true;
         }
-
-        for (int i = 0; i < count.size(); ++i)
-            os << "result == " << count[i].first << ": " << count[i].second << " out of " << this->parentboolcnt << ", " << (double)count[i].second / (double)this->parentboolcnt << "\n";
-
-
-        return true;
-    }
-    void osverbosity( std::ostream& os )
-    {
-        workitems::osverbosity(os);
-        os << "\t\t" << VERBOSE_APPLYSTRING << ": List strings\n";
-    }
-
-};
-
-template<typename Tc>
-class checkgraphitem : public chkmeasaitem<Tc> {
-public:
-    checkgraphitem(TypedAbstractMeas<Tc>& pamin ) : chkmeasaitem<Tc>(pamin) {
-        this->classname = "APPLYGRAPHCRITERION";
-        this->verbositylevel = VERBOSE_APPLYGRAPH;
-    }
-    void freemem() override {
-
-        // graph items are already freed by graphitem freemem
-
-        /*        for (int n = 0; n < fpslist.size(); ++n) {
-                    if (fpslist[n]->nscnt > 0) {
-                        freefps(fpslist[n]->ns,fpslist[n]->nscnt);
-                        free(fpslist[n]->ns);
-                    }
-                }*/ // no: the format has changed to a vector of pointers
-
-    }
-    bool ositem( std::ostream& os, std::string verbositylevel ) override {
-        workitems::ositem(os,verbositylevel);
-        for (int n = 0; n < this->res.size(); ++n)
+        void osverbosity( std::ostream& os )
         {
-            osamedgesneighbors(os,this->res[n]->g,this->res[n]);
-            // osadjacencymatrix(os, this->res[n]->g);
-            // os << "\n";
+            workitems::osverbosity(os);
+            os << "\t\t" << VERBOSE_APPLYGRAPH << ": List graph variables in detail\n";
         }
-        return true;
-    }
-    void osverbosity( std::ostream& os )
+
+    };
+
+
+
+
+
+
+    class timedrunitem : public workitems {
+    public:
+        long duration;
+
+        timedrunitem() : workitems() {
+            classname = "TIMEDRUN";
+            verbositylevel = VERBOSE_RUNTIMES;
+        }
+        bool ositem( std::ostream& os, std::string verbositylevel ) override {
+            workitems::ositem( os, verbositylevel );
+            os << ((double)duration)/1000000<< "\n";
+            return true;
+        }
+
+    };
+
+    class mantelstheoremitem : public workitems {
+    public:
+        double max;
+        int limitdim;
+        int outof;
+
+        mantelstheoremitem() : workitems() {
+            classname = "MANTELSTHM";
+            verbositylevel = VERBOSE_MANTELSTHEOREM;
+        }
+        bool ositem( std::ostream& os, std::string verbositylevel ) override {
+            workitems::ositem( os, verbositylevel );
+            os << "Asymptotic approximation at limitdim == " << limitdim << ", outof == " << outof << ": " << max << "\n";
+            os << "(n^2/4) == " << limitdim * limitdim / 4.0 << "\n";
+            return true;
+        }
+
+    };
+
+
+    class legacysamplerandommatchinggraphsitem : public workitems {
+    public:
+        double percent = -1;
+        int cnt = 0;
+        int outof = 0;
+        int dim = 0;
+        std::string rgname {};
+        legacysamplerandommatchinggraphsitem() : workitems() {
+            classname = "LEGACYSAMPLEGRAPHS";
+            verbositylevel = VERBOSE_SAMPLERANDOMMATCHING;
+        }
+
+        bool ositem( std::ostream& os, std::string verbositylevel ) override {
+            workitems::ositem( os, verbositylevel );
+            percent = double(cnt)/double(outof);
+            os << "Probability amongst \""<< rgname << "\", dimension "<<dim<<"\n";
+            os << "of fingerprints matching is " << cnt << " out of " << outof << " == " << percent << "\n";
+            return true;
+        }
+
+
+    };
+
+    class samplematchinggraphsitem : public workitems {
+    public:
+        double percent = -1;
+        WORKSPACEINDEX_t cnt = 0;
+        WORKSPACEINDEX_t outof = 0;
+        //abstractsubobjectitem* asoi {};
+        samplematchinggraphsitem() : workitems() {
+            classname = "SAMPLEGRAPHS";
+            verbositylevel = VERBOSE_SAMPLERANDOMMATCHING;
+        }
+
+        bool ositem( std::ostream& os, std::string verbositylevel ) override {
+            workitems::ositem( os, verbositylevel );
+            percent = double(cnt)/double(outof);
+            os << "Probability ";
+            os << "of fingerprints matching is " << cnt << " out of " << outof << " == " << percent << "\n";
+            return true;
+        }
+
+
+    };
+
+
+    class comparegraphsitem : public workitems
     {
-        workitems::osverbosity(os);
-        os << "\t\t" << VERBOSE_APPLYGRAPH << ": List graph variables in detail\n";
-    }
+    public:
+        std::vector<std::pair<int,int>> matchinggraphs {};
+        std::vector<std::string> gnames;
 
-};
-
-
-
-
-
-
-class timedrunitem : public workitems {
-public:
-    long duration;
-
-    timedrunitem() : workitems() {
-        classname = "TIMEDRUN";
-        verbositylevel = VERBOSE_RUNTIMES;
-    }
-    bool ositem( std::ostream& os, std::string verbositylevel ) override {
-        workitems::ositem( os, verbositylevel );
-        os << ((double)duration)/1000000<< "\n";
-        return true;
-    }
-
-};
-
-class mantelstheoremitem : public workitems {
-public:
-    double max;
-    int limitdim;
-    int outof;
-
-    mantelstheoremitem() : workitems() {
-        classname = "MANTELSTHM";
-        verbositylevel = VERBOSE_MANTELSTHEOREM;
-    }
-    bool ositem( std::ostream& os, std::string verbositylevel ) override {
-        workitems::ositem( os, verbositylevel );
-        os << "Asymptotic approximation at limitdim == " << limitdim << ", outof == " << outof << ": " << max << "\n";
-        os << "(n^2/4) == " << limitdim * limitdim / 4.0 << "\n";
-        return true;
-    }
-
-};
-
-
-class legacysamplerandommatchinggraphsitem : public workitems {
-public:
-    double percent = -1;
-    int cnt = 0;
-    int outof = 0;
-    int dim = 0;
-    std::string rgname {};
-    legacysamplerandommatchinggraphsitem() : workitems() {
-        classname = "LEGACYSAMPLEGRAPHS";
-        verbositylevel = VERBOSE_SAMPLERANDOMMATCHING;
-    }
-
-    bool ositem( std::ostream& os, std::string verbositylevel ) override {
-        workitems::ositem( os, verbositylevel );
-        percent = double(cnt)/double(outof);
-        os << "Probability amongst \""<< rgname << "\", dimension "<<dim<<"\n";
-        os << "of fingerprints matching is " << cnt << " out of " << outof << " == " << percent << "\n";
-        return true;
-    }
-
-
-};
-
-class samplematchinggraphsitem : public workitems {
-public:
-    double percent = -1;
-    int cnt = 0;
-    int outof = 0;
-    //abstractsubobjectitem* asoi {};
-    samplematchinggraphsitem() : workitems() {
-        classname = "SAMPLEGRAPHS";
-        verbositylevel = VERBOSE_SAMPLERANDOMMATCHING;
-    }
-
-    bool ositem( std::ostream& os, std::string verbositylevel ) override {
-        workitems::ositem( os, verbositylevel );
-        percent = double(cnt)/double(outof);
-        os << "Probability ";
-        os << "of fingerprints matching is " << cnt << " out of " << outof << " == " << percent << "\n";
-        return true;
-    }
-
-
-};
-
-
-class comparegraphsitem : public workitems {
-public:
-    std::vector<std::pair<int,int>> matchinggraphs {};
-    std::vector<std::string> gnames;
-
-    comparegraphsitem() : workitems() {
-        classname = "COMPAREGRAPHS";
-        verbositylevel = VERBOSE_COMPAREMATCHING;
-    }
-
-    bool ositem( std::ostream& os, std::string verbositylevel ) override {
-        workitems::ositem( os, verbositylevel );
-        os << "Matching graphs:\n";
-        for (int i = 0; i < this->matchinggraphs.size(); ++i)
-        {
-            os << gnames[matchinggraphs[i].first] << " ~ " << gnames[matchinggraphs[i].second] << "\n";
+        comparegraphsitem() : workitems() {
+            classname = "COMPAREGRAPHS";
+            verbositylevel = VERBOSE_COMPAREMATCHING;
         }
-        return true;
-    }
 
-};
+        bool ositem( std::ostream& os, std::string verbositylevel ) override {
+            workitems::ositem( os, verbositylevel );
+            os << "Matching graphs:\n";
+            for (VERTEX_t i = 0; i < this->matchinggraphs.size(); ++i)
+            {
+                os << gnames[matchinggraphs[i].first] << " ~ " << gnames[matchinggraphs[i].second] << "\n";
+            }
+            return true;
+        }
+    };
 
 
 

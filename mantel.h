@@ -13,7 +13,7 @@ public:
         int max = 0;
         int sampled = 0;
         int n = 1;
-        std::vector<bool*> samplegraphs;
+        std::vector<ADJMATRIX_t*> samplegraphs;
         auto rg = new legacyrandomgraph<legacyrandomconnectedgraphfixededgecnt>();
         auto g = new graphtype(dim);
 #ifdef THREADED3
@@ -26,7 +26,7 @@ public:
         for (int n = 0; n < thread_count; ++n)
         {
             gv[n].dim = dim;
-            gv[n].adjacencymatrix = (bool*)malloc(gv[n].dim * gv[n].dim * sizeof(bool));
+            gv[n].am = (bool*)malloc(gv[n].dim * gv[n].dim * sizeof(bool));
         }
         std::vector<bool*> samplegraph {};
         samplegraph.resize(thread_count);
@@ -84,10 +84,10 @@ public:
                     //double tmp = ms->takemeasure(g,ns);
                     //max = (tmp > max ? tmp : max);
                     max = n;
-                    bool* tmpadjacencymatrix = (bool*)malloc(g->dim * g->dim * sizeof(bool));
-                    for (int i = 0; i < dim; ++i) {
-                        for (int j = 0; j < dim; ++j) {
-                            tmpadjacencymatrix[g->dim*i + j] = g->adjacencymatrix[g->dim*i+j];
+                    auto tmpadjacencymatrix = new ADJMATRIX_t(dim);
+                    for (VERTEX_t i = 0; i < dim; ++i) {
+                        for (VERTEX_t j = i+1; j < dim; ++j) {
+                            tmpadjacencymatrix->view.write_edge(i,j,g->am->view.get_edge(i,j));
                         }
                     }
                     samplegraphs.push_back(tmpadjacencymatrix);
@@ -102,19 +102,19 @@ public:
 
         //free(g.adjacencymatrix);
 
-/*        for (int i = 0; i < samplegraphs.size()-1; ++i) {
+/*        for (VERTEX_t i = 0; i < samplegraphs.size()-1; ++i) {
             //std::cout << "Size n == " << i << ":\n";
             //osadjacencymatrix(os, tmpg);
         }*/
 
         graphitem* gi = new graphitem();
         gi->g = g;
-        gi->g->adjacencymatrix = samplegraphs[samplegraphs.size()-1];
+        gi->g->am = samplegraphs[samplegraphs.size()-1];
         gi->name = ws->getuniquename(gi->classname);
         gi->ns = new neighbors(g);
         //gi->ns->computeneighborslist();
         ws->items.push_back(gi);
-        for (int i = 0; i < (samplegraphs.size()-1); ++i) {
+        for (VERTEX_t i = 0; i < (samplegraphs.size()-1); ++i) {
             free(samplegraphs[i]);
         }
         delete rg;
