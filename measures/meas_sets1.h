@@ -11,7 +11,7 @@ class Permset : public set
 {
 public:
 
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
     {
         // if (res)
             // for (auto v : res->totality)
@@ -32,7 +32,7 @@ public:
             }
             // delete itr;
             if (v.size() == 0)
-                return std::make_unique<setitr>();
+                return make_setitr<setitr>();
             std::vector<std::vector<VERTEX_t>> ps;
             if (v.size() == 0)
                 ps.clear();
@@ -48,7 +48,7 @@ public:
                         tot.push_back(v[i]);
                     valms v2;
                     v2.t = mttuple;
-                    v2.seti = std::make_unique<setitr>(tot);
+                    v2.seti = make_setitr<setitr>(tot);
                     totalitylocal.push_back(v2);
                 }
             else
@@ -60,19 +60,19 @@ public:
                         tot.push_back(v[i].v.iv);
                     valms v2;
                     v2.t = mttuple;
-                    v2.seti = std::make_unique<setitrtuple<EDGE_t>>(tot);
+                    v2.seti = make_setitr<setitrtuple<EDGE_t>>(tot);
                     totalitylocal.push_back(v2);
                 }
             }
 
-            auto res = std::make_unique<setitr>(totalitylocal);
+            auto res = make_setitr<setitr>(totalitylocal);
             return res;
         }
         std::cerr << "Error in Permset::takemeas\n";
         exit(1);
         return nullptr;;
     }
-    std::unique_ptr<setitr> takemeas(neighborstype* ns, const params& ps ) override
+    SETITR_ptr takemeas(neighborstype* ns, const params& ps ) override
     {
         return this->takemeas(EMPTY_WORKSPACEINDEX,ps);
     }
@@ -97,7 +97,7 @@ class Seqset : public set
 {
 public:
 
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
     {
         if (ps.size() == 2)
         {
@@ -110,13 +110,13 @@ public:
             {
                 valms scopy;
                 scopy.t = mtset;
-                scopy.seti = std::make_unique<setitr>(s.seti->totality);
+                scopy.seti = make_setitr<setitr>(s.seti->totality);
                 v.push_back(scopy);
             }
 
             // delete itr;
-            auto sitr = std::make_unique<setitr>(std::move(v));
-            auto res = std::make_unique<setitrchoicefunctions>(*sitr);
+            auto sitr = make_setitr<setitr>(std::move(v));
+            auto res = make_setitr<setitrchoicefunctions>(*sitr);
             return res;
         }
         std::cout << "Error in Seqset::takemeas\n";
@@ -147,7 +147,7 @@ class nWalksvset : public set
 {
 public:
 
-    std::unique_ptr<setitr> takemeas(neighborstype* ns, const params& ps ) override
+    SETITR_ptr takemeas(neighborstype* ns, const params& ps ) override
     {
         if (ps.size() == 3)
         {
@@ -167,17 +167,17 @@ public:
                 }
                 valms walkv;
                 walkv.t = mttuple;
-                walkv.seti = std::make_unique<setitr>(res1);
+                walkv.seti = make_setitr<setitr>(res1);
                 walksv.push_back(walkv);
             }
-            return std::make_unique<setitr>(walksv);
+            return make_setitr<setitr>(walksv);
         }
         std::cout << "Error in nWalksvset::takemeas\n";
         exit(1);
         return nullptr;
     }
 
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
     {
         auto ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -206,7 +206,7 @@ class Permintset : public set
 {
     setitr* res {};
 public:
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
     {
         // if (res)
         // for (auto v : res->totality)
@@ -259,7 +259,7 @@ class Automset : public set
 {
 public:
 
-    std::unique_ptr<setitr> takemeas(neighborstype* ns, const params& ps ) override
+    SETITR_ptr takemeas(neighborstype* ns, const params& ps ) override
     {
         auto morphisms = enumisomorphisms(ns,ns);
         std::vector<valms> totalitylocal {};
@@ -270,15 +270,15 @@ public:
                 tot[i.first] = i.second;
             valms v;
             v.t = mttuple;
-            v.seti = std::make_unique<setitrtuple<EDGE_t>>(tot);
+            v.seti = make_setitr<setitrtuple<EDGE_t>>(tot);
             totalitylocal.push_back(v);
         }
-        auto res = std::make_unique<setitr>(totalitylocal);
+        auto res = make_setitr<setitr>(totalitylocal);
         res->generative = true;
         return res;
     }
 
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
         auto ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -297,9 +297,9 @@ public:
 class Stuple : public set
 {
 public:
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
-        auto initialsegmentmaker = getsubsegmentmaker(ps[0].seti.get());
+        auto initialsegmentmaker = getsubsegmentmaker(raw_ptr(ps[0].seti));
         auto res = initialsegmentmaker->makesubsegment(0,ps[1].v.iv);
         delete initialsegmentmaker;
         // claimsetitr(res);
@@ -320,9 +320,9 @@ public:
 class Subtuple : public set
 {
 public:
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
-        auto s = ps[0].seti.get();
+        auto s = raw_ptr(ps[0].seti);
         auto start = ps[1].v.iv;
         auto stop = ps[2].v.iv;
         auto subsegmentmaker = getsubsegmentmaker(s);
@@ -347,9 +347,9 @@ public:
 class Reversetuple : public set
 {
 public:
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
-        auto s = ps[0].seti.get();
+        auto s = raw_ptr(ps[0].seti);
         auto reversemaker = getreversemaker(s);
         auto res = reversemaker->makereverse();
         delete reversemaker;
@@ -368,7 +368,7 @@ public:
 class Tallytuple : public set
 {
     public:
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
         auto p = ps[0].seti->getitrpos(false);
         auto s = ps[1].v.iv;
@@ -399,7 +399,7 @@ class Tallytuple : public set
             totality[next].v.iv++;
         }
         // delete p;
-        auto out = std::make_unique<setitrset>(totality);
+        auto out = make_setitr<setitrset>(totality);
         return out;
     }
     Tallytuple( mrecords* recin ) : set(recin,"Tallyp", "counts index's number of occurrences in the input setd or tuple")
@@ -417,7 +417,7 @@ class Tallytuple : public set
 class Flattentuple : public set
 {
 public:
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
         auto p = ps[0].seti->getitrpos(false);
         auto copies = ps[1].v.bv;
@@ -440,7 +440,7 @@ public:
             ++i;
         }
         // delete p;
-        auto out = std::make_unique<setitrset>(totality);
+        auto out = make_setitr<setitrset>(totality);
         return out;
     }
     Flattentuple( mrecords* recin ) : set(recin,"Flattenp", "fills pos n with copies of the nth non-zero value in the input tuple")
@@ -461,7 +461,7 @@ class nEset : public set
 public:
     // graphtype* ginv;
 
-    std::unique_ptr<setitr> takemeas(neighborstype* ns, const params& ps ) override
+    SETITR_ptr takemeas(neighborstype* ns, const params& ps ) override
     {
         auto g = ns->g;
         auto ginv = new graphtype(g->dim);
@@ -475,12 +475,12 @@ public:
         }
         // ginv->adjacencymatrix[(g->dim-1)*g->dim + g->dim-1] = false;
         // auto itr = new setitredges(ginv);
-        auto itr = std::make_unique<setitr2dwrapper>( ginv->am );
+        auto itr = make_setitr<setitr2dwrapper>( ginv->am );
         delete ginv;
         return itr;
     }
 
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
     {
         auto ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -498,17 +498,17 @@ public:
 class Sizedsubset : public set
 {
 public:
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
     {
         if (ps.size() == 2)
         {
             VERTEX_t size = ps[1].v.iv;
-            auto setA = ps[0].seti.get();
+            auto setA = raw_ptr(ps[0].seti);
             // f[idx] = new setitrsizedsubset(setA,size );
             // if (setA == f)
                 // std::cout << "Circular reference in Sizedsubset\n";
             // return f[idx];
-            auto f = std::make_unique<setitrsizedsubset>(*setA,size);
+            auto f = make_setitr<setitrsizedsubset>(*setA,size);
             return f;
         }
         std::cout << "Error in Sizedsubset::takemeas\n";
@@ -534,12 +534,12 @@ public:
 class Setpartitionset : public set
 {
 public:
-    std::unique_ptr<setitr> takemeas(neighborstype* ns, const params& ps ) override
+    SETITR_ptr takemeas(neighborstype* ns, const params& ps ) override
     {
-        return std::make_unique<setitrsetpartitions>(ps[0].seti.get());
+        return make_setitr<setitrsetpartitions>(raw_ptr(ps[0].seti));
     }
 
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
     {
         auto ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -559,17 +559,17 @@ public:
 class Setnpartitionset : public set
 {
 public:
-    std::unique_ptr<setitr> takemeas(neighborstype* ns, const params& ps ) override
+    SETITR_ptr takemeas(neighborstype* ns, const params& ps ) override
     {
         if (ps.size() == 2)
         {
-            return std::make_unique<setitrsetnpartitions>(ps[0].seti.get(),ps[1].v.iv);
+            return make_setitr<setitrsetnpartitions>(raw_ptr(ps[0].seti),ps[1].v.iv);
         }
         std::cerr << "Error in Setnpartitionset::takemeas\n";
         return nullptr;
     }
 
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
     {
         auto ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -594,7 +594,7 @@ class NNset : public set
 {
 public:
     // std::vector<std::shared_ptr<setitrint>> f {};
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
     {
 //        delete f;
         if (ps.size() == 1)
@@ -604,11 +604,11 @@ public:
             int size = ps[0].v.iv;
             // f[idx] = new setitrint(size-1);
             // return f[idx];
-            std::unique_ptr<setitr> f;
+            SETITR_ptr f;
             if (size > 0)
-                f = std::make_unique<setitrint>(size);
+                f = make_setitr<setitrint>(size);
             else
-                f = std::make_unique<setitrint>(0);
+                f = make_setitr<setitrint>(0);
             return f;
         }
         std::cout << "Error in NNset::takemeas\n";
@@ -627,14 +627,14 @@ public:
 class Nullset : public set
 {
     public:
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx) override
     {
-        return std::make_unique<setitrint>(0);
+        return make_setitr<setitrint>(0);
     }
 
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
-        return std::make_unique<setitrint>(0);
+        return make_setitr<setitrint>(0);
     }
 
     Nullset( mrecords* recin ) : set(recin,"Nulls", "Null (empty) set") {}
@@ -644,12 +644,12 @@ class Nullset : public set
 };
 
 class SubgraphsonUset : public set {
-    std::unique_ptr<setitr> takemeas(neighborstype* ns, const params& ps ) override
+    SETITR_ptr takemeas(neighborstype* ns, const params& ps ) override
     {
         // to do (not yet incorporated into factory
-        return std::make_unique<setitrint>(0);
+        return make_setitr<setitrint>(0);
     }
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
     {
         return takemeas(nullptr,ps);
     }
@@ -664,12 +664,12 @@ class SubgraphsonUset : public set {
 };
 
 class SubgraphsonDset : public set {
-    std::unique_ptr<setitr> takemeas(neighborstype* ns, const params& ps ) override
+    SETITR_ptr takemeas(neighborstype* ns, const params& ps ) override
     {
         // to do
-        return std::make_unique<setitrint>(0);
+        return make_setitr<setitrint>(0);
     }
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
     {
         return takemeas(nullptr,ps);
     }
@@ -691,12 +691,12 @@ class Subgraphsset: public set
 class InducedSubgraphsset: public set
 { // Diestel p. 4
 public:
-    std::unique_ptr<setitr> takemeas(neighborstype* ns, const params& ps ) override
+    SETITR_ptr takemeas(neighborstype* ns, const params& ps ) override
     {
         // un-implemented
-        return std::make_unique<setitrint>(0);
+        return make_setitr<setitrint>(0);
     }
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
     {
         return takemeas(nullptr,ps);
     }
@@ -761,19 +761,19 @@ class Componentsset : public set
 // Diestel p 12
 {
 public:
-    std::unique_ptr<setitr> takemeas( neighborstype* ns, const params& ps ) override
+    SETITR_ptr takemeas( neighborstype* ns, const params& ps ) override
     {
         auto g = ns->g;
         std::vector<valms> tot {};
-        if (g->dim == 0) return std::make_unique<setitr>(tot);
-        auto verticesset = std::make_unique<setitrint>(g->dim);
+        if (g->dim == 0) return make_setitr<setitr>(tot);
+        auto verticesset = make_setitr<setitrint>(g->dim);
         const VERTEX_t dim = g->dim;
         bool* vertices = static_cast<bool*>(malloc(dim * sizeof(bool)));
         memset(vertices,0,sizeof(bool)*dim);
         for (VERTEX_t i = 0; i < dim; )
         {
             auto itr = verticesset->getitrpos(true);
-            auto component = std::make_unique<setitrsubset>(itr);
+            auto component = make_setitr<setitrsubset>(itr);
             std::fill_n(component->itrint->data(), component->itrint->num_words, uint64_t{0});
             component->itrint->set(i);
             extendverticestocomponent_bitpacked(g,ns,*component->itrint);
@@ -781,6 +781,7 @@ public:
             for (VERTEX_t j = 0; j < dim; ++j)
                 vertices[j] = vertices[j] || component->itrint->test(j);
             valms v;
+            component->itrint->invalidate();
             v.t = mtset;
             component->reset();
             v.seti = std::move(component);
@@ -791,9 +792,9 @@ public:
             // // delete itr; since it seg faults
         }
         free(vertices);
-        return std::make_unique<setitr>(tot);
+        return make_setitr<setitr>(tot);
     }
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
     {
         auto ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -930,7 +931,7 @@ inline void subgraphedges( const graphtype& g, const std::vector<VERTEX_t>& vmap
 
 class Edgesset : public set {
 public:
-    std::unique_ptr<setitr> takemeas(neighborstype* ns, const params& ps ) override {
+    SETITR_ptr takemeas(neighborstype* ns, const params& ps ) override {
         VERTEX_t dim = ns->g->dim;
         auto gtemp = new graphtype(dim);
         copygraph(ns->g,gtemp);
@@ -952,11 +953,11 @@ public:
             }
         }
         // delete itr;
-        auto out = std::make_unique<setitr2dwrapper>( gtemp->am );
+        auto out = make_setitr<setitr2dwrapper>( gtemp->am );
         // auto out = new setitredges(gtemp);
         return out;
     }
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override {
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override {
         auto ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
     }
@@ -973,7 +974,7 @@ public:
 class Gpathsset : public set
 {
 public:
-    std::unique_ptr<setitr> takemeas(neighborstype* ns, const params& ps ) override
+    SETITR_ptr takemeas(neighborstype* ns, const params& ps ) override
     {
         auto g = ns->g;
         std::vector<std::vector<VERTEX_t>> out;
@@ -1001,9 +1002,9 @@ public:
             u.v.nsv = pathns;
             temp.push_back(u);
         }
-        return std::make_unique<setitr>(temp);
+        return make_setitr<setitr>(temp);
     }
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
     {
         auto ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -1026,9 +1027,9 @@ class TupletoSet : public set
 {
     setitr* itr {};
     public:
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
-        if (auto s = dynamic_cast<setitrtuple<LONGINT>*>(ps[0].seti.get()))
+        if (auto s = dynamic_cast<setitrtuple<LONGINT>*>(raw_ptr(ps[0].seti)))
         {
             if (!s->computed)
                 s->compute();
@@ -1036,13 +1037,14 @@ class TupletoSet : public set
             for (EDGE_t i = 0; i < s->length; ++i)
                 maxelt = (maxelt == INT_MAX || maxelt < s->elts[i]) ? s->elts[i] : maxelt;
 
-            auto res = std::make_unique<setitrint>(maxelt+1);
+            auto res = make_setitr<setitrint>(maxelt+1);
             for (auto i = 0; i < s->length; ++i)
                 res->set(s->elts[i]);
+            res->invalidate();
             res->reset();
             return res;
         } else // ... add support for boolean and continuous tuples
-            if (auto* sraw = dynamic_cast<setitrtuple<double>*>(ps[0].seti.get()))
+            if (auto* sraw = dynamic_cast<setitrtuple<double>*>(raw_ptr(ps[0].seti)))
             {
                 if (!s->computed)
                     s->compute();
@@ -1052,7 +1054,7 @@ class TupletoSet : public set
                 {
                     totality.push_back(r.getnext());
                 }
-                auto res = std::make_unique<setitr>(totality);
+                auto res = make_setitr<setitr>(totality);
                 // delete r;
                 return res;
             }
@@ -1079,15 +1081,15 @@ class Pathsset : public set
 {
 public:
 
-    std::unique_ptr<setitr> takemeas(neighborstype* ns, const params& ps) override
+    SETITR_ptr takemeas(neighborstype* ns, const params& ps) override
     {
         auto g = ns->g;
-        auto res = std::make_unique<setitrpaths>(g,ns,ps[0].v.iv,ps[1].v.iv);
+        auto res = make_setitr<setitrpaths>(g,ns,ps[0].v.iv,ps[1].v.iv);
         return res;
     }
 
 
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -1108,7 +1110,7 @@ class Pathtuple : public set
 {
 public:
 
-    std::unique_ptr<setitr> takemeas(neighborstype* ns, const params& ps) override
+    SETITR_ptr takemeas(neighborstype* ns, const params& ps) override
     {
         auto g = ns->g;
         std::vector<vertextype> path {};
@@ -1117,7 +1119,7 @@ public:
     }
 
 
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -1138,16 +1140,16 @@ class Pathtuple : public set
 {
 public:
 
-    std::unique_ptr<setitr> takemeas(neighborstype* ns, const params& ps) override
+    SETITR_ptr takemeas(neighborstype* ns, const params& ps) override
     {
         auto g = ns->g;
         std::vector<VERTEX_t> path {};
         shortpathbetweentuple(g,ns,ps[0].v.iv,ps[1].v.iv,path);
-        return std::make_unique<setitrtuple<VERTEX_t>>(path);
+        return make_setitr<setitrtuple<VERTEX_t>>(path);
     }
 
 
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -1168,7 +1170,7 @@ class Pathsusingvsetset : public set
 {
 public:
 
-    std::unique_ptr<setitr> takemeas(neighborstype* ns, const params& ps) override
+    SETITR_ptr takemeas(neighborstype* ns, const params& ps) override
     {
         itrpos vsitr = ps[2].seti->getitrpos(false);
         std::vector<VERTEX_t> vs {};
@@ -1179,12 +1181,12 @@ public:
         auto subns = new neighborstype(findedgesgivenvertexset(ns->g,vs));
 
         // delete vsitr;
-        auto res = std::make_unique<setitrpaths>(subns->g,subns,ps[0].v.iv,ps[1].v.iv);
+        auto res = make_setitr<setitrpaths>(subns->g,subns,ps[0].v.iv,ps[1].v.iv);
         return res;
     }
 
 
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -1206,7 +1208,7 @@ class Pathsusingesetset : public set
 {
 public:
 
-    std::unique_ptr<setitr> takemeas(neighborstype* ns, const params& ps) override
+    SETITR_ptr takemeas(neighborstype* ns, const params& ps) override
     {
         itrpos esitr = ps[2].seti->getitrpos(false);
         std::vector<std::pair<VERTEX_t,VERTEX_t>> es {};
@@ -1219,12 +1221,12 @@ public:
         auto subns = new neighborstype(findedgesgivenedgeset(ns->g,es));
 
         // delete esitr;
-        auto res = std::make_unique<setitrpaths>(subns->g,subns,ps[0].v.iv,ps[1].v.iv);
+        auto res = make_setitr<setitrpaths>(subns->g,subns,ps[0].v.iv,ps[1].v.iv);
         return res;
     }
 
 
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -1247,7 +1249,7 @@ class Epathsset : public set
 {
 public:
 
-    std::unique_ptr<setitr> takemeas(neighborstype* ns, const params& ps) override
+    SETITR_ptr takemeas(neighborstype* ns, const params& ps) override
     {
         auto g = ns->g;
         std::vector<std::vector<VERTEX_t>> vpath {};
@@ -1261,22 +1263,22 @@ public:
                 valms v;
                 v.t = mtset;
                 if (path[i] <path[i+1])
-                    v.seti = std::make_unique<setitrintpair>( path[i], path[i+1]);
+                    v.seti = make_setitr<setitrintpair>( path[i], path[i+1]);
                 else
-                    v.seti = std::make_unique<setitrintpair>( path[i+1], path[i]);
+                    v.seti = make_setitr<setitrintpair>( path[i+1], path[i]);
                 epath.push_back(v);
             }
             valms u;
             u.t = mtset;
-            u.seti = std::make_unique<setitr>(epath);
+            u.seti = make_setitr<setitr>(epath);
             res.push_back(u);
         }
 
-        return std::make_unique<setitr>(res);
+        return make_setitr<setitr>(res);
     }
 
 
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -1296,12 +1298,12 @@ public:
 class Cyclesvset : public set
 {
 public:
-    std::unique_ptr<setitr> takemeas(neighborstype* ns, const params& ps) override
+    SETITR_ptr takemeas(neighborstype* ns, const params& ps) override
     {
-        auto res = std::make_unique<setitrcyclesv>(ns->g,ns,ps[0].v.iv);
+        auto res = make_setitr<setitrcyclesv>(ns->g,ns,ps[0].v.iv);
         return res;
     }
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -1320,13 +1322,13 @@ class Cyclesset : public set
 {
 public:
 
-    std::unique_ptr<setitr> takemeas(neighborstype* ns, const params& ps) override
+    SETITR_ptr takemeas(neighborstype* ns, const params& ps) override
     {
-        auto res = std::make_unique<setitrcycles>(ns->g,ns);
+        auto res = make_setitr<setitrcycles>(ns->g,ns);
         return res;
     }
 
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -1341,11 +1343,11 @@ class nCyclesset : public set
 { // not yet included, as it is not done
 public:
 
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
         auto g = (*rec->gptrs)[idx];
         neighborstype* ns = (*rec->nsptrs)[idx];
-        auto res = std::make_unique<setitrcycles>(g,ns);
+        auto res = make_setitr<setitrcycles>(g,ns);
         return res;
     }
 
@@ -1363,20 +1365,21 @@ public:
         nps.emplace_back(std::pair{"v",p1});
         bindnamedparams();
     }
-    std::unique_ptr<setitr> takemeas(neighborstype* ns, const params& ps) override
+    SETITR_ptr takemeas(neighborstype* ns, const params& ps) override
     {
         graphtype* g = ns->g;
         VERTEX_t v;
         v = ps[0].v.iv;
-        auto row = std::make_unique<setitrint>(g->dim);
+        auto row = make_setitr<setitrint>(g->dim);
         std::fill_n(row->data(), row->num_words, uint64_t{0});
         for (VERTEX_t i = 0; i < g->dim; ++i)
             if (g->am->view.get_edge(v,i))
                 row->set(i);
+        row->invalidate();
         row->reset();
         return row;
     }
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -1394,7 +1397,7 @@ public:
         nps.emplace_back(std::pair{"v",p1});
         bindnamedparams();
     }
-    std::unique_ptr<setitr> takemeas(neighborstype* ns, const params& ps) override
+    SETITR_ptr takemeas(neighborstype* ns, const params& ps) override
     {
         graphtype* g = ns->g;
         VERTEX_t v;
@@ -1406,7 +1409,7 @@ public:
             {
                 valms r;
                 r.t = mtset;
-                r.seti = std::make_unique<setitrintpair>( i, v);
+                r.seti = make_setitr<setitrintpair>( i, v);
                 res.push_back(r);
             }
         for (VERTEX_t i = v+1; i < g->dim; i++)
@@ -1414,13 +1417,13 @@ public:
             {
                 valms r;
                 r.t = mtset;
-                r.seti = std::make_unique<setitrintpair>( v, i);
+                r.seti = make_setitr<setitrintpair>( v, i);
                 res.push_back(r);
             }
 
-        return std::make_unique<setitr>(res);
+        return make_setitr<setitr>(res);
     }
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -1436,7 +1439,7 @@ public:
         nps.push_back(std::pair{"e",p1});
         bindnamedparams();
     }
-    std::unique_ptr<setitr> takemeas(neighborstype* ns, const params& ps) override
+    SETITR_ptr takemeas(neighborstype* ns, const params& ps) override
     {
         graphtype* g = ns->g;
         auto e = ps[0].seti->getitrpos(false);
@@ -1470,7 +1473,7 @@ public:
                 {
                     valms r;
                     r.t = mtset;
-                    r.seti = std::make_unique<setitrintpair>( i, v);
+                    r.seti = make_setitr<setitrintpair>( i, v);
                     res.push_back(r);
                 }
             }
@@ -1482,15 +1485,15 @@ public:
                 {
                     valms r;
                     r.t = mtset;
-                    r.seti = std::make_unique<setitrintpair>( v, i);
+                    r.seti = make_setitr<setitrintpair>( v, i);
                     res.push_back(r);
                 }
             }
         }
 
-        return std::make_unique<setitr>(res);
+        return make_setitr<setitr>(res);
     }
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -1512,7 +1515,7 @@ public:
         nps.emplace_back(std::pair{"set",p1});
         bindnamedparams();
     }
-    std::unique_ptr<setitr> takemeas(neighborstype* ns, const params& ps) override
+    SETITR_ptr takemeas(neighborstype* ns, const params& ps) override
     {
         graphtype* g = ns->g;
 //        if (ps.size() == 1) {
@@ -1549,13 +1552,13 @@ public:
             free(S);
             // delete s;
             valms res;
-            return std::make_unique<setitr>(nbrs);
+            return make_setitr<setitr>(nbrs);
             // }
 //        }
 //        std::cout << "Wrong number of parameters or parameter types passed to Nset\n";
 //        return 0;
     }
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns, ps);
@@ -1566,7 +1569,7 @@ class Chituple : public set
 {
 public:
     Chituple( mrecords* recin ) : set( recin, "Chip", "Coloring of a graph using back-tracking algorithm") {}
-    std::unique_ptr<setitr> takemeas( neighborstype* ns, const params& ps) override
+    SETITR_ptr takemeas( neighborstype* ns, const params& ps) override
     {
         //        if (ps.size() != 0)
         //        {
@@ -1588,10 +1591,10 @@ public:
             //            v.v.iv = c;
             tot[i++] = c;
         }
-        auto res = std::make_unique<setitrtuple<VERTEX_t>>(tot);
+        auto res = make_setitr<setitrtuple<VERTEX_t>>(tot);
         return res;
     }
-    std::unique_ptr<setitr> takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
+    SETITR_ptr takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -1602,7 +1605,7 @@ class Chigreedytuple : public set
 {
 public:
     Chigreedytuple( mrecords* recin ) : set( recin, "Chigreedyp", "Coloring of a graph using greedy algorithm") {}
-    std::unique_ptr<setitr> takemeas( neighborstype* ns, const params& ps) override
+    SETITR_ptr takemeas( neighborstype* ns, const params& ps) override
     {
         //        if (ps.size() != 0)
         //        {
@@ -1620,10 +1623,10 @@ public:
             // v.v.iv = c;
             tot[i++] = c;
         }
-        auto res = std::make_unique<setitrtuple<VERTEX_t>>(tot);
+        auto res = make_setitr<setitrtuple<VERTEX_t>>(tot);
         return res;
     }
-    std::unique_ptr<setitr> takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
+    SETITR_ptr takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -1641,7 +1644,7 @@ public:
         nps.push_back(std::pair{"walk length",v});
         bindnamedparams();
     };
-    std::unique_ptr<setitr> takemeas( neighborstype* ns, const params& ps) override
+    SETITR_ptr takemeas( neighborstype* ns, const params& ps) override
     {
         VERTEX_t dim = ns->g->dim;
         // int in1[dim*dim];
@@ -1675,14 +1678,14 @@ public:
             // tuples[i] = new setitrtuple<VERTEX_t>(dim,&out[i*dim]);
         }
         blockOwner.reset();
-        auto res = std::make_unique<setitrtuple2d<VERTEX_t>>(tuples);
+        auto res = make_setitr<setitrtuple2d<VERTEX_t>>(tuples);
         free(in1);
         free(in2);
         free(out);
 
         return res;
     }
-    std::unique_ptr<setitr> takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
+    SETITR_ptr takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -1701,7 +1704,7 @@ public:
         nps.push_back(std::pair{"walk length",v});
         bindnamedparams();
     };
-    std::unique_ptr<setitr> takemeas( neighborstype* ns, const params& ps) override
+    SETITR_ptr takemeas( neighborstype* ns, const params& ps) override
     {
         VERTEX_t dim = ns->g->dim;
         // int in1[dim*dim];
@@ -1726,9 +1729,9 @@ public:
         }
         std::free (in1);
         std::free (in2);
-        return std::make_unique<setitrtuple<VERTEX_t>>(dim*dim,out); // setitrtuple will free out
+        return make_setitr<setitrtuple<VERTEX_t>>(dim*dim,out); // setitrtuple will free out
     }
-    std::unique_ptr<setitr> takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
+    SETITR_ptr takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -1740,7 +1743,7 @@ class Connvtuple : public set
 {
 public:
     Connvtuple( mrecords* recin ) : set( recin, "Connv", "Matrix of connectedness") {}
-    std::unique_ptr<setitr> takemeas( neighborstype* ns, const params& ps) override
+    SETITR_ptr takemeas( neighborstype* ns, const params& ps) override
     {
         graphtype* g = ns->g;
         const VERTEX_t dim = g->dim;
@@ -1750,10 +1753,10 @@ public:
         tuples.resize(dim);
         for (VERTEX_t i = 0; i < dim; ++i)
             tuples[i] = std::make_shared<setitrtuple<bool>>(dim,&out[i*dim]);
-        auto res = std::make_unique<setitrtuple2d<bool>>(tuples);
+        auto res = make_setitr<setitrtuple2d<bool>>(tuples);
         return res;
     }
-    std::unique_ptr<setitr> takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
+    SETITR_ptr takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -1766,7 +1769,7 @@ class Connmatrix : public set
 public:
     Connmatrix( mrecords* recin ) :
         set( recin, "Connmatrix", "Matrix of vertex connectedness") {};
-    std::unique_ptr<setitr> takemeas( neighborstype* ns, const params& ps) override
+    SETITR_ptr takemeas( neighborstype* ns, const params& ps) override
     {
         graphtype* g = ns->g;
         const VERTEX_t dim = g->dim;
@@ -1789,13 +1792,13 @@ public:
         tuples.resize(dim);
         for (VERTEX_t i = 0; i < dim; ++i)
             tuples[i] = std::make_shared<setitrtuple<bool>>(dim,matrix[i]);
-        auto res = std::make_unique<setitrtuple2d<bool>>(tuples);
+        auto res = make_setitr<setitrtuple2d<bool>>(tuples);
         for (VERTEX_t i = 0; i < outv.size(); ++i)
             free(outv[i]);
 
         return res;
     }
-    std::unique_ptr<setitr> takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
+    SETITR_ptr takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -1812,12 +1815,12 @@ public:
         nps.emplace_back(std::pair{"tuple of tuples",v});
         bindnamedparams();
     }
-    std::unique_ptr<setitr> takemeas( neighborstype* ns, const params& ps) override
+    SETITR_ptr takemeas( neighborstype* ns, const params& ps) override
     {
-        auto itr = std::make_unique<setitrchoicefunctions>(ps[0].seti.get());
+        auto itr = make_setitr<setitrchoicefunctions>(raw_ptr(ps[0].seti));
         return itr;
     }
-    std::unique_ptr<setitr> takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
+    SETITR_ptr takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -1835,12 +1838,12 @@ public:
         nps.emplace_back(std::pair{"tuple of tuples",v});
         bindnamedparams();
     }
-    std::unique_ptr<setitr> takemeas( neighborstype* ns, const params& ps) override
+    SETITR_ptr takemeas( neighborstype* ns, const params& ps) override
     {
-        auto itr = std::make_unique<setitrchoicefunctions2>(*ps[0].seti);
+        auto itr = make_setitr<setitrchoicefunctions2>(*ps[0].seti);
         return itr;
     }
-    std::unique_ptr<setitr> takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
+    SETITR_ptr takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -1860,12 +1863,12 @@ public:
         nps.emplace_back(std::pair{"To set size",v2});
         bindnamedparams();
     }
-    std::unique_ptr<setitr> takemeas( neighborstype* ns, const params& ps) override
+    SETITR_ptr takemeas( neighborstype* ns, const params& ps) override
     {
-        auto itr = std::make_unique<setitrmaps>(ps[0].v.iv, ps[1].v.iv);
+        auto itr = make_setitr<setitrmaps>(ps[0].v.iv, ps[1].v.iv);
         return itr;
     }
-    std::unique_ptr<setitr> takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
+    SETITR_ptr takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);

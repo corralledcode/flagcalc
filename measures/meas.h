@@ -175,12 +175,12 @@ public:
         : TypedAbstractMeas<LONGINT>(recin,  shortnamein, name) {}
 };
 
-class set : public TypedAbstractMeas<std::unique_ptr<setitr>>
+class set : public TypedAbstractMeas<SETITR_ptr>
 {
 public:
     set( mrecords* recin , const std::string shortnamein, const std::string namein)
-        : TypedAbstractMeas<std::unique_ptr<setitr>>( recin, shortnamein, namein ) {}
-    set() : TypedAbstractMeas<std::unique_ptr<setitr>>( nullptr, "_abst", "_abstract (error)" ) {};
+        : TypedAbstractMeas<SETITR_ptr>( recin, shortnamein, namein ) {}
+    set() : TypedAbstractMeas<SETITR_ptr>( nullptr, "_abst", "_abstract (error)" ) {};
 };
 
 class strmeas : public TypedAbstractMeas<std::string*>

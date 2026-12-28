@@ -93,7 +93,7 @@ PLUGIN_EXPORT void register_plugin(const FactoryMap& factories) {
         fac->registerClass<roundtally>();
         fac->registerClass<maxcliquetally>();
         fac->registerClass<maxindtally>();
-    
+
     
     
     }

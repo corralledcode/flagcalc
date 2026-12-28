@@ -338,7 +338,7 @@ inline valms evalmformula::evalbin(params& ps)
         v.v.nsv = b;
         t.push_back(v);
     }
-    auto s = std::make_unique<setitr>(t);
+    auto s = make_setitr<setitr>(t);
     valms res;
     res.t = mtset;
     res.seti = std::move(s);
@@ -1132,7 +1132,7 @@ public:
                     std::cerr << "Error: meas[" << i << "] is null while parentbool[" << i << "] is true\n";
                     continue;
                 }
-                AUTCOUNT_t size = itr->getsize();
+                size_t size = itr->getsize();
                 sizesum += size;
                 min = (min == -1 ? size : (size < min ? size : min));
                 max = size > max ? size : max;
@@ -1227,7 +1227,7 @@ public:
             for (VERTEX_t i = 0; i < this->res.size(); ++i) {
                 if (this->parentbool[i])
                 {
-                    const auto& itr = this->meas[i]; // or: auto* itr = this->meas[i].get();
+                    const auto& itr = this->meas[i]; // or: auto* itr = raw_ptr(this->meas[i]);
                     auto pos = itr->getitrpos(false);
                     std::string pre = "";
                     osset(os, pos, pre, mttuple, DEPTHnumber);
@@ -1237,7 +1237,7 @@ public:
 
             for (VERTEX_t i = 0; i < this->res.size(); ++i) {
                 if (this->parentbool[i]) {
-                    const auto& itr = this->meas[i]; // or: auto* itr = this->meas[i].get();
+                    const auto& itr = this->meas[i]; // or: auto* itr = raw_ptr(this->meas[i]);
                     int size = itr->getsize();
                     sizesum += size;
                     min = (min == -1 ? size : (size < min ? size : min));

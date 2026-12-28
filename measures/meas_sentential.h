@@ -8,7 +8,8 @@
 #include "meas.h"
 #include "../evaluate/eval_records.h"
 
-class setitrformulae : public setitr
+class
+setitrformulae : public setitr
 {
 protected:
     WORKSPACEINDEX_t idx;
@@ -24,11 +25,21 @@ public:
 
     virtual size_t getsize() const override {return formulae.size();}
 
+    void compute() const override
+    {
+        if (computed)
+            return;
+        totality.clear();
+        while (pos < 0 || pos < formulae.size())
+            getnext();
+        reset();
+        computed = true;
+    }
     bool ended() const override {return pos+1 >= static_cast<LONGINT>(getsize());}
     valms getnext() const override
     {
         ++pos;
-        if (pos >= getsize())
+        if (pos >= 0 && pos >= getsize())
         {
             valms v;
             v.t = mtdiscrete;
@@ -51,6 +62,7 @@ public:
     {
         t = mtset;
         ef->setthreadcountforeval(threadcount);
+        compute();
         reset();
         // to do... search the fcin for unbound variables, and compute now if any are found
         // int n = 0;
@@ -80,8 +92,8 @@ public:
         // pos = -1;
         // reset(); // Start fresh at pos = -1 (totality is already copied by setitr(other))
     }
-    std::unique_ptr<setitr> clone() const override {
-        return std::make_unique<setitrformulae>(*this);
+    SETITR_ptr clone() const override {
+        return make_setitr<setitrformulae>(*this);
     }
 
 
@@ -239,7 +251,7 @@ class formset : public set
 {
 public:
     std::unique_ptr<formulaclass> fc;
-    std::unique_ptr<setitr> takemeas( neighborstype* ns, const params& ps ) override {
+    SETITR_ptr takemeas( neighborstype* ns, const params& ps ) override {
         auto ef = new evalmformula(rec,ns);
         namedparams context {};
         int i = 0;
@@ -251,7 +263,7 @@ public:
         return mtconverttoset_own(std::move(r));
     }
 
-    std::unique_ptr<setitr> takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
+    SETITR_ptr takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
         auto ef = new evalmformula(rec,idx);
         namedparams context {};
         int i = 0;
@@ -283,7 +295,7 @@ public:
     std::unique_ptr<formulaclass> fc;
 
 
-    std::unique_ptr<setitr> takemeas( neighborstype* ns, const params& ps ) override {
+    SETITR_ptr takemeas( neighborstype* ns, const params& ps ) override {
         auto ef = new evalmformula(rec,ns);
         namedparams context {};
         int i = 0;
@@ -292,12 +304,12 @@ public:
 
         const valms r = ef->eval(*fc, context);
         delete ef;
-        std::unique_ptr<setitr> out;
+        SETITR_ptr out;
         mtconverttotuple(r,out);
         return out;
     }
 
-    std::unique_ptr<setitr> takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
+    SETITR_ptr takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
         auto ef = new evalmformula(rec,idx);
         namedparams context {};
         int i = 0;
@@ -306,7 +318,7 @@ public:
 
         const valms r = ef->eval(*fc, context);
         delete ef;
-        std::unique_ptr<setitr> out;
+        SETITR_ptr out;
         mtconverttotuple(r,out);
         return out;
     }

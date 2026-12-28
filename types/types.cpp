@@ -89,9 +89,9 @@ void mtconvertboolto( const bool vin, valms& vout )
             break;
         case mtcontinuous: vout.v.dv = vin ? 1 : 0;
             break;
-    case mtset: vout.seti = std::make_unique<setitrint>(vin ? 1 : 0);
+    case mtset: vout.seti = make_setitr<setitrint>(vin ? 1 : 0);
             break;
-    case mttuple: vout.seti = std::make_unique<setitrint>(vin ? 1 : 0);
+    case mttuple: vout.seti = make_setitr<setitrint>(vin ? 1 : 0);
             break;
         case mtstring: vout.v.rv = new std::string(vin ? "true" : "false");
             break;
@@ -121,9 +121,9 @@ void mtconvertdiscreteto( const LONGINT vin, valms& vout )
         break;
     case mtcontinuous: vout.v.dv = vin != 0 ? 1 : 0;
         break;
-    case mtset: vout.seti = std::make_unique<setitrint>(vin);
+    case mtset: vout.seti = make_setitr<setitrint>(vin);
         break;
-    case mttuple: vout.seti = std::make_unique<setitrint>(vin);
+    case mttuple: vout.seti = make_setitr<setitrint>(vin);
         break;
     case mtstring: vout.v.rv = new std::string(std::to_string(vin));
         break;
@@ -153,9 +153,9 @@ void mtconvertcontinuousto( const double vin, valms& vout )
         break;
     case mtcontinuous: vout.v.dv = vin;
         break;
-    case mtset: vout.seti = std::make_unique<setitrint>((int)vin );
+    case mtset: vout.seti = make_setitr<setitrint>((int)vin );
         break;
-    case mttuple: vout.seti = std::make_unique<setitrint>((int)vin );
+    case mttuple: vout.seti = make_setitr<setitrint>((int)vin );
         break;
     case mtstring: vout.v.rv = new std::string(std::to_string(vin));
         break;
@@ -175,7 +175,7 @@ void mtconvertcontinuousto( const double vin, valms& vout )
     }
     }
 }
-void mtconvertsetto( const std::unique_ptr<setitr>& vin, valms& vout )
+void mtconvertsetto( const SETITR_ptr& vin, valms& vout )
 {
     switch (vout.t) {
     case mtbool: vout.v.bv = vin->getsize() > 0 ? true : false;
@@ -269,7 +269,7 @@ void mtconvertsetto( const std::unique_ptr<setitr>& vin, valms& vout )
         }
     }
 }
-void mtconverttupleto( const std::unique_ptr<setitr>& vin, valms& vout )
+void mtconverttupleto( const SETITR_ptr& vin, valms& vout )
 {
     switch (vout.t)
     {
@@ -321,7 +321,7 @@ void mtconvertstringto( std::string* vin, valms& vout )
             v.v.rv = new std::string((*p2)[1].str()); // Constructs directly from the submatch string
             out2.push_back(std::move(v));
         }
-        vout.seti = std::make_unique<setitr>(std::move(out2));
+        vout.seti = make_setitr<setitr>(std::move(out2));
         break;
     }
     case mtstring:
@@ -370,7 +370,7 @@ void mtconvertgraphto( neighborstype* vin, valms& vout )
                     v.v.rv = new std::string(std::to_string(i));
                     out2.push_back(v);
                 }
-            vout.seti = std::make_unique<setitr>(out2);
+            vout.seti = make_setitr<setitr>(out2);
             break;
         }
     case mtstring: {
@@ -440,14 +440,14 @@ void mtroundtodiscrete( const valms& vin, LONGINT& vout )
     }
 }
 
-void mtconverttoset( valms& vin, std::unique_ptr<setitr>& vout )
+void mtconverttoset( valms& vin, SETITR_ptr& vout )
 {
     switch (vin.t) {
-        case mtbool: {vout = std::make_unique<setitrint>(vin.v.bv ? 1 : 0); break;}
+        case mtbool: {vout = make_setitr<setitrint>(vin.v.bv ? 1 : 0); break;}
         case mtdiscrete: {
-            vout = std::make_unique<setitrint>(vin.v.iv); break; // verify works with any negative not just -1
+            vout = make_setitr<setitrint>(vin.v.iv); break; // verify works with any negative not just -1
         }
-        case mtcontinuous: {vout = std::make_unique<setitrint>((int)vin.v.dv); break;}
+        case mtcontinuous: {vout = make_setitr<setitrint>((int)vin.v.dv); break;}
         case mtset:
         case mttuple: vout = vin.seti ? vin.seti->clone() : nullptr;
             // vin.seti = nullptr;
@@ -464,12 +464,12 @@ void mtconverttoset( valms& vin, std::unique_ptr<setitr>& vout )
                 v.v.rv = new std::string((*p2)[1]);
                 out2.push_back(v);
             }
-            vout = std::make_unique<setitr>(out2);
+            vout = make_setitr<setitr>(out2);
             break;
         }
         case mtgraph:
         {
-            vout = std::make_unique<setitrint>(vin.v.nsv->g->dim); break;
+            vout = make_setitr<setitrint>(vin.v.nsv->g->dim); break;
             break;
         }
         case mtuncast:
@@ -482,17 +482,17 @@ void mtconverttoset( valms& vin, std::unique_ptr<setitr>& vout )
 
 
 
-setitr* mtconverttoset_view( valms& vin, std::unique_ptr<setitr>& scratch )
+setitr* mtconverttoset_view( valms& vin, SETITR_ptr& scratch )
 {
     switch (vin.t) {
-    case mtbool: {scratch = std::make_unique<setitrint>(vin.v.bv ? 1 : 0); return scratch.get();}
+    case mtbool: {scratch = make_setitr<setitrint>(vin.v.bv ? 1 : 0); return raw_ptr(scratch);}
     case mtdiscrete: {
-        scratch = std::make_unique<setitrint>(vin.v.iv); break; // verify works with any negative not just -1
-        return scratch.get();
+        scratch = make_setitr<setitrint>(vin.v.iv); break; // verify works with any negative not just -1
+        return raw_ptr(scratch);
     }
-    case mtcontinuous: {scratch = std::make_unique<setitrint>((int)vin.v.dv); return scratch.get();}
+    case mtcontinuous: {scratch = make_setitr<setitrint>((int)vin.v.dv); return raw_ptr(scratch);}
     case mtset:
-    case mttuple: return vin.seti.get();
+    case mttuple: return raw_ptr(vin.seti);
         // vin.seti = nullptr;
         break;
     }
@@ -500,12 +500,12 @@ setitr* mtconverttoset_view( valms& vin, std::unique_ptr<setitr>& scratch )
 }
 
 
-std::unique_ptr<setitr> mtconverttoset_own(valms&& vin)
+SETITR_ptr mtconverttoset_own(valms&& vin)
 {
     switch (vin.t) {
-    case mtbool:       return std::make_unique<setitrint>(vin.v.bv ? 1 : 0);
-    case mtdiscrete:   return std::make_unique<setitrint>(vin.v.iv);
-    case mtcontinuous: return std::make_unique<setitrint>(static_cast<int>(vin.v.dv));
+    case mtbool:       return make_setitr<setitrint>(vin.v.bv ? 1 : 0);
+    case mtdiscrete:   return make_setitr<setitrint>(vin.v.iv);
+    case mtcontinuous: return make_setitr<setitrint>(static_cast<int>(vin.v.dv));
     case mtset:
     case mttuple:      return std::move(vin.seti); // ZERO-COPY ownership transfer!
     // case mtstring:     // ...
@@ -515,13 +515,13 @@ std::unique_ptr<setitr> mtconverttoset_own(valms&& vin)
 
 
 
-void mtconverttotuple( const valms& vin, std::unique_ptr<setitr>& vout )
+void mtconverttotuple( const valms& vin, SETITR_ptr& vout )
 {
     switch (vin.t)
     {
-    case mtbool: {vout = std::make_unique<setitrint>(vin.v.bv ? 1:0); break;}
-    case mtdiscrete: {vout = std::make_unique<setitrint>(vin.v.iv); break;}
-    case mtcontinuous: {vout = std::make_unique<setitrint>(vin.v.dv); break;}
+    case mtbool: {vout = make_setitr<setitrint>(vin.v.bv ? 1:0); break;}
+    case mtdiscrete: {vout = make_setitr<setitrint>(vin.v.iv); break;}
+    case mtcontinuous: {vout = make_setitr<setitrint>(vin.v.dv); break;}
     case mtset:
     case mttuple: {vout = vin.seti ? vin.seti->clone() : nullptr; break;}
     case mtstring:
@@ -535,12 +535,12 @@ void mtconverttotuple( const valms& vin, std::unique_ptr<setitr>& vout )
                 v.v.rv = new std::string((*p2)[1]);
                 out2.push_back(v);
             }
-            vout = std::make_unique<setitr>(out2);
+            vout = make_setitr<setitr>(out2);
             break;
         }
     case mtgraph:
         {
-            vout = std::make_unique<setitrint>(vin.v.nsv->g->dim); break;
+            vout = make_setitr<setitrint>(vin.v.nsv->g->dim); break;
         }
     case mtuncast:
         {
@@ -768,12 +768,12 @@ bool mtareequal( const valms& v, const valms& w ) { // initially overloaded the 
         case mtcontinuous:
             return abs(v.v.dv - w.v.dv) < ABSCUTOFF;
         case mtset: {
-            auto abstractsetops = getsetops( v.seti.get(), w.seti.get() );
+            auto abstractsetops = getsetops( raw_ptr(v.seti), raw_ptr(w.seti) );
             bool res = abstractsetops->boolsetops( formulaoperator::foe );
             // delete abstractsetops;
             return res; }
         case mttuple: {
-            auto abstracttupleops = gettupleops( v.seti.get(), w.seti.get() );
+            auto abstracttupleops = gettupleops( raw_ptr(v.seti), raw_ptr(w.seti) );
             bool res = abstracttupleops->boolsetops( formulaoperator::foe );
             // delete abstracttupleops;
             return res; }
@@ -831,19 +831,19 @@ bool mtareequalgenerous( const valms& v, valms& w ) { // initially overloaded th
             return false;
         }
     case mtset: {
-            std::unique_ptr<setitr> scratch{};
+            SETITR_ptr scratch{};
             // mtconverttoset(w,scratch);
             const setitr* w_ptr = mtconverttoset_view(w, scratch);
             // mtconverttoset(w, scratch);
-            // auto abstractsetops = getsetops( v.seti.get(), w.seti.get() );
-            auto abstractsetops = getsetops( v.seti.get(), w_ptr );
+            // auto abstractsetops = getsetops( raw_ptr(v.seti), raw_ptr(w.seti) );
+            auto abstractsetops = getsetops( raw_ptr(v.seti), w_ptr );
             bool res = abstractsetops->boolsetops( formulaoperator::foe );
             // delete abstractsetops;
             return res; }
     case mttuple: {
-            std::unique_ptr<setitr> temp;
+            SETITR_ptr temp;
             mtconverttotuple(w,temp);
-            auto abstracttupleops = gettupleops( v.seti.get(), temp.get() );
+            auto abstracttupleops = gettupleops( raw_ptr(v.seti), raw_ptr(temp) );
             bool res = abstracttupleops->boolsetops( formulaoperator::foe );
             // delete abstracttupleops;
             return res; }

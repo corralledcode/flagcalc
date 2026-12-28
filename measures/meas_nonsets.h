@@ -9,6 +9,7 @@
 #include "../types/graphs.h"
 #include "meas.h"
 #include "sdp.h"
+#include "utility"
 
 
 class legacyembedscrit : public crit {
@@ -2065,8 +2066,8 @@ public:
         setitrint* left = nullptr;
         setitrint* right = nullptr;
         bool all = true;
-        if (auto slparent = dynamic_cast<setitrint*>(ps[0].seti.get()))
-            if (auto srparent = dynamic_cast<setitrint*>(ps[1].seti.get()))
+        if (auto slparent = dynamic_cast<setitrint*>(raw_ptr(ps[0].seti)))
+            if (auto srparent = dynamic_cast<setitrint*>(raw_ptr(ps[1].seti)))
             {
                 left = slparent;
                 right = srparent;
@@ -2099,13 +2100,13 @@ public:
                     }
                     */  // the above code commented out per Diestel's definition (p 17)
 
-        if (left->sz <= 0 || right->sz <= 0)
+        if (left->sz_parentset <= 0 || right->sz_parentset <= 0)
             return false;
-        for (VERTEX_t i = 0; all && (i < left->sz); ++i)
-            for (VERTEX_t j = i+1; all && (j < left->sz); ++j)
+        for (VERTEX_t i = 0; all && (i < left->sz_parentset); ++i)
+            for (VERTEX_t j = i+1; all && (j < left->sz_parentset); ++j)
                 all = !left->test(i) || !left->test(j) || !(g->am->view.get_edge(i,j));
-        for (VERTEX_t i = 0; all && (i < right->sz); ++i)
-            for (VERTEX_t j = i+1; all && (j < right->sz); ++j)
+        for (VERTEX_t i = 0; all && (i < right->sz_parentset); ++i)
+            for (VERTEX_t j = i+1; all && (j < right->sz_parentset); ++j)
                 all = !right->test(i) || !right->test(j) || !(g->am->view.get_edge(i,j));
         return all;
 
@@ -2350,6 +2351,146 @@ inline std::vector<VERTEX_t> graphColoringtuple(const std::vector<std::vector<VE
     return color;
 }
 
+
+
+#include <algorithm>
+#include <bit>
+#include <cstddef>
+#include <cstdint>
+#include <numeric>
+#include <vector>
+
+using VERTEX_t = uint32_t;
+
+class BitGraphColoring {
+    VERTEX_t dim;
+    size_t words_per_row;
+    const uint64_t* adj; // dim * words_per_row bit-packed adjacency matrix
+
+    std::vector<VERTEX_t> order;          // Vertices ordered by descending degree
+    std::vector<uint64_t> color_sets;     // max_colors * words_per_row bitmasks
+    VERTEX_t best_colors;
+
+    // Checks in O(words_per_row) if vertex v has ANY neighbor in color class c
+    bool has_neighbor_in_color(VERTEX_t v, VERTEX_t c) const noexcept {
+        const uint64_t* row = adj + static_cast<size_t>(v) * words_per_row;
+        const uint64_t* cset = color_sets.data() + static_cast<size_t>(c) * words_per_row;
+
+        for (size_t w = 0; w < words_per_row; ++w) {
+            if ((row[w] & cset[w]) != 0) {
+                return true; // Conflict found in this 64-vertex word
+            }
+        }
+        return false;
+    }
+
+    // Greedy coloring to get an immediate upper bound on chi(G)
+    VERTEX_t greedy_upper_bound() {
+        std::fill(color_sets.begin(), color_sets.end(), 0ULL);
+        VERTEX_t num_colors = 0;
+
+        for (VERTEX_t idx = 0; idx < dim; ++idx) {
+            VERTEX_t v = order[idx];
+            const size_t w_idx = v >> 6;
+            const uint64_t mask = 1ULL << (v & 63);
+
+            VERTEX_t chosen = num_colors;
+            for (VERTEX_t c = 0; c < num_colors; ++c) {
+                if (!has_neighbor_in_color(v, c)) {
+                    chosen = c;
+                    break;
+                }
+            }
+            if (chosen == num_colors) {
+                ++num_colors;
+            }
+            color_sets[static_cast<size_t>(chosen) * words_per_row + w_idx] |= mask;
+        }
+        return num_colors;
+    }
+
+    // Branch-and-bound backtracking
+    void backtrack(VERTEX_t idx, VERTEX_t colors_used) {
+        // Prune: cannot beat best_colors
+        if (colors_used >= best_colors) {
+            return;
+        }
+        // All vertices colored
+        if (idx == dim) {
+            best_colors = colors_used;
+            return;
+        }
+
+        VERTEX_t v = order[idx];
+        const size_t w_idx = v >> 6;
+        const uint64_t mask = 1ULL << (v & 63);
+
+        // 1. Try existing colors 0 .. colors_used - 1
+        for (VERTEX_t c = 0; c < colors_used; ++c) {
+            if (!has_neighbor_in_color(v, c)) {
+                size_t offset = static_cast<size_t>(c) * words_per_row + w_idx;
+                color_sets[offset] |= mask;          // Add v to color c
+                backtrack(idx + 1, colors_used);
+                color_sets[offset] &= ~mask;         // Remove v from color c
+            }
+        }
+
+        // 2. Try opening a single new color (colors_used), only if it can beat best_colors
+        // Symmetry breaking: never skip an empty color index
+        if (colors_used + 1 < best_colors) {
+            size_t offset = static_cast<size_t>(colors_used) * words_per_row + w_idx;
+            color_sets[offset] |= mask;
+            backtrack(idx + 1, colors_used + 1);
+            color_sets[offset] &= ~mask;
+        }
+    }
+
+public:
+    BitGraphColoring(const uint64_t* adj_bits, VERTEX_t n)
+        : dim(n),
+          words_per_row((static_cast<size_t>(n) + 63) / 64),
+          adj(adj_bits),
+          order(n),
+          color_sets(static_cast<size_t>(n) * words_per_row, 0ULL),
+          best_colors(n) {}
+
+    VERTEX_t chromatic_number() {
+        if (dim == 0) return 0;
+
+        // Compute degrees via hardware popcount and sort vertices largest-degree first
+        std::vector<VERTEX_t> deg(dim, 0);
+        for (VERTEX_t u = 0; u < dim; ++u) {
+            const uint64_t* row = adj + static_cast<size_t>(u) * words_per_row;
+            VERTEX_t d = 0;
+            for (size_t w = 0; w < words_per_row; ++w) {
+                d += static_cast<VERTEX_t>(std::popcount(row[w]));
+            }
+            deg[u] = d;
+        }
+
+        std::iota(order.begin(), order.end(), 0);
+        std::sort(order.begin(), order.end(), [&](VERTEX_t a, VERTEX_t b) {
+            return deg[a] > deg[b];
+        });
+
+        // Start with greedy upper bound, then clear color_sets for exact search
+        best_colors = greedy_upper_bound();
+        std::fill(color_sets.begin(), color_sets.end(), 0ULL);
+
+        // Pin the highest-degree vertex to color 0 to break initial symmetry
+        VERTEX_t first = order[0];
+        color_sets[first >> 6] |= (1ULL << (first & 63));
+        backtrack(1, 1);
+
+        return best_colors;
+    }
+};
+
+
+
+
+
+
 inline std::vector<std::vector<VERTEX_t>> convertadjacencymatrix( neighborstype* ns )
 {
     std::vector<std::vector<VERTEX_t>> out;
@@ -2375,7 +2516,120 @@ inline std::vector<std::vector<VERTEX_t>> convertadjacencymatrix( neighborstype*
 }
 
 
+using VERTEX_t = uint32_t;
 
+struct GreedyColorResult {
+    VERTEX_t num_colors;
+    std::vector<VERTEX_t> colors; // colors[v] is the 0-based color assigned to vertex v
+};
+
+// Returns both the number of colors used and the 0-based vertex coloring.
+// Set welsh_powell = true to order vertices by descending degree (usually uses fewer colors);
+// set false to color in natural vertex order 0 .. dim - 1.
+inline GreedyColorResult greedy_bit_coloring(const uint64_t* adj_bits,
+                                             VERTEX_t dim,
+                                             bool welsh_powell = true) {
+    if (dim == 0) {
+        return {0, {}};
+    }
+
+    const size_t words_per_row = (static_cast<size_t>(dim) + 63) / 64;
+
+    // 1. Determine vertex processing order
+    std::vector<VERTEX_t> order(dim);
+    std::iota(order.begin(), order.end(), 0);
+
+    if (welsh_powell) {
+        std::vector<VERTEX_t> deg(dim, 0);
+        for (VERTEX_t u = 0; u < dim; ++u) {
+            const uint64_t* row = adj_bits + static_cast<size_t>(u) * words_per_row;
+            VERTEX_t d = 0;
+            for (size_t w = 0; w < words_per_row; ++w) {
+                d += static_cast<VERTEX_t>(std::popcount(row[w]));
+            }
+            deg[u] = d;
+        }
+        std::sort(order.begin(), order.end(), [&](VERTEX_t a, VERTEX_t b) {
+            return deg[a] > deg[b];
+        });
+    }
+
+    // 2. Greedy assignment using bit-packed color classes
+    std::vector<VERTEX_t> colors(dim, 0);
+    std::vector<uint64_t> color_sets; // Grows by words_per_row each time a new color is added
+    VERTEX_t num_colors = 0;
+
+    auto has_neighbor_in_color = [&](const uint64_t* row, VERTEX_t c) noexcept -> bool {
+        const uint64_t* cset = color_sets.data() + static_cast<size_t>(c) * words_per_row;
+        for (size_t w = 0; w < words_per_row; ++w) {
+            if ((row[w] & cset[w]) != 0) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    for (VERTEX_t idx = 0; idx < dim; ++idx) {
+        VERTEX_t v = order[idx];
+        const uint64_t* row = adj_bits + static_cast<size_t>(v) * words_per_row;
+
+        VERTEX_t chosen = num_colors;
+        for (VERTEX_t c = 0; c < num_colors; ++c) {
+            if (!has_neighbor_in_color(row, c)) {
+                chosen = c;
+                break;
+            }
+        }
+
+        // Open a new color class if all existing colors conflict
+        if (chosen == num_colors) {
+            color_sets.resize(static_cast<size_t>(num_colors + 1) * words_per_row, 0ULL);
+            ++num_colors;
+        }
+
+        // Record vertex v in color class `chosen` and save its color
+        color_sets[static_cast<size_t>(chosen) * words_per_row + (v >> 6)] |= (1ULL << (v & 63));
+        colors[v] = chosen;
+    }
+
+    return {num_colors, std::move(colors)};
+}
+
+
+
+#ifdef BITPACKED
+
+
+class Chitally : public tally
+{
+public:
+    Chitally( mrecords* recin ) : tally( recin, "Chit", "Chromatic number of graph using back-tracking algorithm") {}
+    LONGINT takemeas( neighborstype* ns, const params& ps) override
+    {
+        //        if (ps.size() != 0)
+        //        {
+        //            std::cout << "Wrong number of parameters to Chit\n";
+        //        }
+        graphtype* g = ns->g;
+        auto tmp = new BitGraphColoring(g->am->view.data, g->dim);
+        auto res = tmp->chromatic_number();
+        delete tmp;
+        return res;
+    }
+    LONGINT takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
+    {
+        neighborstype* ns = (*rec->nsptrs)[idx];
+        return takemeas(ns,ps);
+    }
+};
+
+
+
+
+
+
+
+#else
 
 class Chitally : public tally
 {
@@ -2401,6 +2655,9 @@ public:
         return takemeas(ns,ps);
     }
 };
+
+#endif
+
 
 
 // Function to find the chromatic number using the greedy
@@ -2508,16 +2765,39 @@ inline std::vector<VERTEX_t> greedyColoringtuple(const std::vector<std::vector<V
 }
 
 
+#ifdef BITPACKED
+
 class Chigreedytally : public tally
 {
 public:
     Chigreedytally( mrecords* recin ) : tally( recin, "Chigreedyt", "Chromatic number of graph using greedy algorithm") {}
     LONGINT takemeas(neighborstype* ns, const params& ps) override
     {
-//        if (ps.size() != 0)
-//        {
-//            std::cout << "Wrong number of parameters to Chigreedyt\n";
-//        }
+        graphtype* g = ns->g;
+        auto [num_colors, vertex_colors] = greedy_bit_coloring(g->am->view.data, g->dim);
+        // vertex_colors[v] holds the 0-based color in [0, num_colors - 1]
+        return num_colors;
+    }
+    LONGINT takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
+    {
+        neighborstype* ns = (*rec->nsptrs)[idx];
+        return takemeas(ns,ps);
+    }
+};
+
+#else
+
+
+class Chigreedytally : public tally
+{
+public:
+    Chigreedytally( mrecords* recin ) : tally( recin, "Chigreedyt", "Chromatic number of graph using greedy algorithm") {}
+    LONGINT takemeas(neighborstype* ns, const params& ps) override
+    {
+        //        if (ps.size() != 0)
+        //        {
+        //            std::cout << "Wrong number of parameters to Chigreedyt\n";
+        //        }
         graphtype* g = ns->g;
         auto res = greedyColoring(convertadjacencymatrix(ns));
         return res;
@@ -2528,6 +2808,8 @@ public:
         return takemeas(ns,ps);
     }
 };
+
+#endif
 
 
 class Chiprimetally : public tally
@@ -2888,7 +3170,7 @@ class Connc : public set
 public:
     Connc( mrecords* recin ) :
         set( recin, "Connc", "Set of connected components") {};
-    std::unique_ptr<setitr> takemeas( neighborstype* ns, const params& ps) override
+    SETITR_ptr takemeas( neighborstype* ns, const params& ps) override
     {
         graphtype* g = ns->g;
         const VERTEX_t dim = g->dim;
@@ -2902,17 +3184,18 @@ public:
         {
             valms v;
             v.t = mtset;
-            auto s = std::make_unique<setitrint>(g->dim);
+            auto s = make_setitr<setitrint>(g->dim);
             for (auto i = 0; i < g->dim; i++)
                 if (elt[i])
                     s->set(i);
+            s->invalidate();
             s->reset();
             v.seti = std::move(s);
             res.push_back(v);
         }
-        return std::make_unique<setitr>(res);
+        return make_setitr<setitr>(res);
     }
-    std::unique_ptr<setitr> takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
+    SETITR_ptr takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -3008,7 +3291,7 @@ public:
             std::vector<const setitr*> subset {};
             subset.resize(n);
             for (auto i = 0; i < n; i++)
-                subset[i] = itr.parent->totality[subsets[j*n + i]].seti.get();
+                subset[i] = raw_ptr(itr.parent->totality[subsets[j*n + i]].seti);
             auto abstractsetops = getsetops( subset );
             if (fo == formulaoperator::fomeet)
                 if (max > 0)

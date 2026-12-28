@@ -126,7 +126,7 @@ public:
         }
     }
 
-    virtual const T& fetch( const WORKSPACEINDEX_t idx, const int iidx )
+    virtual  T& fetch( const WORKSPACEINDEX_t idx, const int iidx )
     {
         if (idx >= sz)
             throw std::out_of_range("Error in records: out of range");
@@ -169,6 +169,8 @@ public:
 //        int* i; // params i
         std::unique_ptr<bool[]> b; // computed
         std::unique_ptr<T[]> r; // data
+        // bool* b;
+        // T* r;
     };
 
     std::vector<EDGE_t> maxplookup;
@@ -255,31 +257,31 @@ public:
     }
 
     void cleanup() {
-        /*
         if (allocated) {
-            allocated = false;
-            for (VERTEX_t i = 0; i < s; ++i) {
-                for (VERTEX_t j = 0; j < this->sz; ++j) {
-                    delete[] plookup[i*this->sz+j];
-                }
-                /* obviated by switch to std::unique_ptr
-                if (pmsv[i]->npssz > 0) { // could need same treatment as s above
-                    for (int k = 0; k < blocksize; ++k) {
-                        delete[] pres[i*blocksize+k].b;
-                        delete[] pres[i*blocksize+k].r;
-                    }
-                } else {
-                    delete[] pres[i*blocksize].b;
-                    delete[] pres[i*blocksize].r;
-                }
+             allocated = false;
+             for (VERTEX_t i = 0; i < s; ++i) {
+                 // for (VERTEX_t j = 0; j < this->sz; ++j) {
+                     // delete[] plookup[i*this->sz+j];
+                 // }
+                 // using smart pointers below
+                 // if (pmsv[i]->npssz > 0) { // could need same treatment as s above
+                     // for (int k = 0; k < blocksize; ++k) {
+                         // delete[] pres[i*blocksize+k].b;
+                         // delete[] pres[i*blocksize+k].r;
+                     // }
+                 // } else {
+                     // delete[] pres[i*blocksize].b;
+                     // delete[] pres[i*blocksize].r;
+                 // }
 
-            }
-            // std::free(plookup);
-            // plookup = nullptr;
-            pres.clear();
-            // std::free(pres);
-            maxplookup.clear();
-        }*/
+             }
+             // std::free(plookup);
+             // plookup = nullptr;
+                plookup.clear();
+             pres.clear();
+             // std::free(pres);
+             maxplookup.clear();
+         }
     }
 
 
@@ -290,13 +292,13 @@ public:
 
     }
 
-    const T& fetch(const WORKSPACEINDEX_t idx, const int iidx ) override
+    T& fetch(const WORKSPACEINDEX_t idx, const int iidx ) override
     {
         params ps;
         ps.clear();
         return this->fetch(idx,iidx,ps);
     }
-    const T& fetch( const WORKSPACEINDEX_t idx, const int iidx, const params& ps)
+    T& fetch( const WORKSPACEINDEX_t idx, const int iidx, const params& ps)
     {
 
         EDGE_t i = 0;
@@ -325,7 +327,7 @@ public:
                 }
                 // plookup[iidx*szin + idx]->resize(i+1);
                 // plookup[iidx*szin + idx][i] = ps;
-                auto typedMeas = static_cast<TypedAbstractMeas<T>*>(this->pmsv[iidx].get());
+                auto typedMeas = static_cast<TypedAbstractMeas<T>*>(raw_ptr(this->pmsv[iidx]));
                 pres[iidx*blocksize + i].r[idx] = typedMeas->takemeas(idx,ps);
                 pres[iidx*blocksize + i].b[idx] = true;
             }
@@ -333,7 +335,7 @@ public:
             {
                 if (!pres[iidx*blocksize + i].b[idx])
                 {
-                    auto typedMeas = static_cast<TypedAbstractMeas<T>*>(this->pmsv[iidx].get());
+                    auto typedMeas = static_cast<TypedAbstractMeas<T>*>(raw_ptr(this->pmsv[iidx]));
                     pres[iidx*blocksize + i].r[idx] = typedMeas->takemeas(idx,ps);
                     pres[iidx*blocksize + i].b[idx] = true;
                 }
@@ -345,7 +347,7 @@ public:
         {
             if (!pres[iidx*blocksize].b[idx])
             {
-                auto typedMeas = static_cast<TypedAbstractMeas<T>*>(this->pmsv[iidx].get());
+                auto typedMeas = static_cast<TypedAbstractMeas<T>*>(raw_ptr(this->pmsv[iidx]));
                 pres[iidx*blocksize+0].r[idx] = typedMeas->takemeas(idx,ps);
                 pres[iidx*blocksize+0].b[idx] = true;
             }
@@ -476,21 +478,21 @@ public:
     thrrecords<bool> boolrecs;
     thrrecords<LONGINT> intrecs;
     thrrecords<double> doublerecs;
-    thrrecords<SETITR_t> setrecs;
-    thrrecords<SETITR_t> tuplerecs;
+    thrrecords<SETITR_ptr> setrecs;
+    thrrecords<SETITR_ptr> tuplerecs;
     thrrecords<std::string*> stringrecs;
     thrrecords<neighborstype*> graphrecs;
     thrrecords<valms> uncastrecs;
     std::map<int,std::pair<measuretype,int>> m;
     std::vector<evalmformula*> efv {};
     std::vector<std::vector<valms>> literals {};
-    std::vector<std::unique_ptr<setitr>> duplicatedSmartPtr {};
+    std::vector<SETITR_ptr> duplicatedSmartPtr {};
 
     // Helper to allocate a setitr and return a non-owning raw pointer
     template <typename T, typename... Args>
     T* makeSetitr(Args&&... args) {
         auto ptr = std::make_unique<T>(std::forward<Args>(args)...);
-        T* raw = ptr.get();
+        T* raw = raw_ptr(ptr);
         setrecs.res.push_back(std::move(ptr));
         return raw;
     }
@@ -530,7 +532,7 @@ public:
         literals[iidx][idx].t = mtcontinuous;
         literals[iidx][idx].v.dv = v;
     }
-    void addliteralvalues( const int iidx, const WORKSPACEINDEX_t idx, std::unique_ptr<setitr> v )
+    void addliteralvalues( const int iidx, const WORKSPACEINDEX_t idx, SETITR_ptr v )
     {
         if (iidx >= msz)
             setmsize(iidx + 1);
@@ -546,7 +548,7 @@ public:
         literals[iidx][idx].seti = w;
         // delete i; */
     }
-    void addliteralvaluet( const int iidx, const WORKSPACEINDEX_t idx, std::unique_ptr<setitr> v )
+    void addliteralvaluet( const int iidx, const WORKSPACEINDEX_t idx, SETITR_ptr v )
     {
         if (iidx >= msz)
             setmsize(iidx + 1);
@@ -614,37 +616,8 @@ public:
     {
         ams res;
         res.t = m[i].first;
-        res.a = (*pmsvMap.at(res.t))[m[i].second].get();
+        res.a = raw_ptr((*pmsvMap.at(res.t))[m[i].second]);
         return res;
-
-        // the relic code below before understanding how to combine types
-        // switch (res.t)
-        // {
-        // case measuretype::mtbool:
-            // res.a = (*boolrecs.pmsv)[m[i].second];
-            // return res;
-        // case measuretype::mtcontinuous:
-            // res.a = std::shared_ptr<AbstractMeas>((*doublerecs.pmsv)[m[i].second], [](AbstractMeas*) {});
-            // return res;
-        // case measuretype::mtdiscrete:
-            // res.a = std::shared_ptr<AbstractMeas>((*intrecs.pmsv)[m[i].second], [](AbstractMeas*) {});
-            // return res;
-        // case measuretype::mtset:
-            // res.a = std::shared_ptr<AbstractMeas>((*setrecs.pmsv)[m[i].second], [](AbstractMeas*) {});
-            // return res;
-        // case measuretype::mttuple:
-            // res.a = std::shared_ptr<AbstractMeas>((*tuplerecs.pmsv)[m[i].second], [](AbstractMeas*) {});
-            // return res;
-        // case measuretype::mtstring:
-            // res.a = std::shared_ptr<AbstractMeas>((*stringrecs.pmsv)[m[i].second], [](AbstractMeas*) {});
-            // return res;
-        // case measuretype::mtgraph:
-            // res.a = std::shared_ptr<AbstractMeas>((*graphrecs.pmsv)[m[i].second], [](AbstractMeas*) {});
-            // return res;
-        // case measuretype::mtuncast:
-            // res.a = std::shared_ptr<AbstractMeas>((*uncastrecs.pmsv)[m[i].second], [](AbstractMeas*) {});
-            // return res;
-        // }
     }
 
     int intlookup(const int i)
@@ -687,21 +660,28 @@ public:
     }
 
     virtual void clear() {
-        // for (VERTEX_t i = 0; i < sz; ++i)
-            // delete
-        // efv[i];
+        for (VERTEX_t i = 0; i < sz; ++i)
+            delete
+        efv[i];
 
 
-        // efv.clear();
-        // for (VERTEX_t i = 0; i < msz; ++i)
-            // delete literals[i];
+        efv.clear();
+        for (VERTEX_t i = 0; i < msz; ++i)
+        {
+            for (int j = 0; j < literals[i].size(); ++j)
+            {
+                if (literals[i][j].seti)
+                    destroy_setitr(literals[i][j].seti);
+            }
+            literals[i].clear();
+        }
         literals.clear();
-        // for (VERTEX_t i = 0; i < setrecs.res.size(); ++i)
-            // delete setrecs.res[i];
-        // setrecs.res.clear();
-        // for (VERTEX_t i = 0; i < tuplerecs.res.size(); ++i)
-            // delete tuplerecs.res[i];
-        // tuplerecs.res.clear();
+        for (VERTEX_t i = 0; i < setrecs.res.size(); ++i)
+            destroy_setitr(*setrecs.res[i]);
+        setrecs.res.clear();
+        for (VERTEX_t i = 0; i < tuplerecs.res.size(); ++i)
+            destroy_setitr(*tuplerecs.res[i]);
+        tuplerecs.res.clear();
         // ...
         setsize(0);
         setmsize(0);
@@ -956,7 +936,7 @@ inline mtflatvarianttype translatemttopython( const valms& v ) {
     return out;
 }
 
-inline py::list translatesetitrtopython( std::unique_ptr<setitr> s ) {
+inline py::list translatesetitrtopython( SETITR_ptr s ) {
     py::list out {};
     auto pos = s->getitrpos(false);
     while (!pos.ended()) {
@@ -1083,14 +1063,14 @@ inline py::object callpythonmethod( neighborstype* ns, const params& ps, const p
 
 
 inline valms pyrestovalms(py::handle a);
-inline std::unique_ptr<setitr> pyarraytosetitr(py::array r) {
+inline SETITR_ptr pyarraytosetitr(py::array r) {
     std::vector<valms> res {};
     for (auto a : r) {
         valms v;
         v = pyrestovalms(a);
         res.push_back(v);
     }
-    return std::make_unique<setitr>(res);
+    return make_setitr<setitr>(res);
 
 }
 inline valms pyrestovalms(py::handle a) {

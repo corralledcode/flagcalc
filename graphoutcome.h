@@ -18,8 +18,8 @@ public:
     std::vector<graphoutcome<LONGINT>*> intitems {};
     std::vector<graphoutcome<bool>*> boolitems {};
     std::vector<graphoutcome<double>*> doubleitems {};
-    std::vector<graphoutcome<std::unique_ptr<setitr>>*> setitems {};
-    std::vector<graphoutcome<std::unique_ptr<setitr>>*> tupleitems {};
+    std::vector<graphoutcome<SETITR_ptr>*> setitems {};
+    std::vector<graphoutcome<SETITR_ptr>*> tupleitems {};
     std::vector<graphoutcome<std::string*>*> stringitems {};
     std::vector<graphoutcome<neighborstype*>*> graphitems {};
     std::vector<graphoutcome<uncastmeas*>*> uncastitems {};
@@ -78,7 +78,7 @@ public:
 
 
     virtual void osdata(std::ostream& os) {
-        if constexpr (std::is_same_v<T, std::unique_ptr<setitr>>) {
+        if constexpr (std::is_same_v<T, SETITR_ptr>) {
             os << "#" << name() << "=";
             if (value) {
                 // Format elements via value->getitrpos(false), or delegate to a helper
@@ -166,7 +166,7 @@ class setoutcome : public graphoutcome<Tm> {
     std::string _shortname;
     std::string _name;
 public:
-    setoutcome(TypedAbstractMeas<Tm>* pamin, graphitem* giin, std::unique_ptr<setitr> newvaluein )
+    setoutcome(TypedAbstractMeas<Tm>* pamin, graphitem* giin, SETITR_ptr newvaluein )
         : graphoutcome<Tm>(giin, std::move(newvaluein)),_shortname{pamin->shortname}, _name{pamin->name} {}
     std::string name() override {return _shortname;}
     std::string longname() override {return _name;}
@@ -177,7 +177,7 @@ class tupleoutcome : public graphoutcome<Tm> {
     std::string _shortname;
     std::string _name;
 public:
-    tupleoutcome(TypedAbstractMeas<Tm>* pamin, graphitem* giin, std::unique_ptr<setitr> newvaluein )
+    tupleoutcome(TypedAbstractMeas<Tm>* pamin, graphitem* giin, SETITR_ptr newvaluein )
         : graphoutcome<Tm>(giin, std::move(newvaluein)),_shortname{pamin->shortname}, _name{pamin->name} {}
     std::string name() override {return _shortname;}
     std::string longname() override {return _name;}

@@ -1278,12 +1278,11 @@ public:
     // clear supersetpos.clear(); before owned_supersets.clear(); so no itrpos
     // outlives its setitr parent during re-initialization.
 
-    std::vector<SETITR_t> owned_supersets {};
+    std::vector<SETITR_ptr> owned_supersets {};
     std::vector<itrpos> supersetpos {};
     VERTEX_t k = 0;
     namedparams& context;
     std::vector<VERTEX_t> i {};
-    std::vector<std::shared_ptr<setitrint>> ss {};
     std::vector<valms> vv {};
     size_t originalcontextsize;
     formulaclass* criterion;
@@ -1295,6 +1294,8 @@ public:
     size_t contextidxA = INT_MAX;
     size_t contextidxB = INT_MAX;
     THREADINDEX_t threadnumber = 0;
+    bool extractedfromaset = false; // e.g. SETD (u IN V, phi(u), u) <-- where the components are just the set elements
+    uint64_t* extractedbitmask = nullptr;
 
     void prepwork()
     {
@@ -1307,6 +1308,13 @@ public:
             computedcntforquota = to_mtdiscrete(emf->evalinternal(*cntforquota,context,threadnumber)).v.iv;
         else
             computedcntforquota = 1;
+        if (fc.fcright->boundvariables.size() == 1)
+        {
+            if (fc.fcright->fo == formulaoperator::fovariable && fc.fcright->boundvariables[0]->name == fc.boundvariables[0]->name)
+            {
+                extractedfromaset = true;
+            }
+        }
         for (VERTEX_t j = 0; j < fc.fcright->boundvariables.size(); ++j) {
             if (fc.fcright->boundvariables[j]->superset) {
                 valms v = emf->evalinternal(*fc.fcright->boundvariables[j]->superset, context,threadnumber);
@@ -1315,9 +1323,9 @@ public:
                     if (v.t == mtcontinuous)
                         v.v.iv = (int)v.v.dv;
                     if (v.v.iv >= 0)
-                        v.seti = std::make_unique<setitrint>(v.v.iv, true);
+                        v.seti = make_setitr<setitrint>(v.v.iv, true);
                     else
-                        v.seti = std::make_unique<setitrint>(0);
+                        v.seti = make_setitr<setitrint>(0);
                     v.t = mtset;
                     needtodeletevseti[j] = true;
                 } else {
@@ -1327,8 +1335,7 @@ public:
                 }
                 supersetpos.push_back(v.seti->getitrpos(false));
                 // v.seti->// incusecount();
-                owned_supersets.push_back(std::move(v.seti));
-                ss.push_back(nullptr);
+                owned_supersets.push_back(v.seti);
                 context.push_back({fc.fcright->boundvariables[j]->name,fc.fcright->boundvariables[j]->qs});
                 // std::cout << "inc'ed " << v.seti->usecount << " for " << context.back().first << " (" << j << ")" << std::endl;
                 // std::cout << context.back().first << " (name)" << std::endl;
@@ -1436,43 +1443,8 @@ public:
 
     void cleanup()
     {
-        // if (ended() && supersetpos.size() > 0) {
-            // auto m = context[i[k-1]].second;
-            // if (m.t == mtset || m.t == mttuple) {
-                // m.seti->// decusecount();
-            // }
-        // }
-        // for (VERTEX_t j = 0; j < supersetpos.size(); ++j) {
-            // delete supersetpos[j];
-        // }
         supersetpos.clear();
         owned_supersets.clear();
-        for (size_t m = 0; m < ss.size(); ++m) {
-            // delete ss[m];
-            // std::cout << context[i[m]].first << " " << vv[m].seti->usecount << std::endl;
-
-            // if (needtodeletevseti[m])
-                // delete vv[m].seti;
-            // else if (vv[m].seti->generative && (vv[m].seti->isusecountzero() )) {
-                // vv[m].seti->cleanup();
-
-                // delete vv[m].seti;
-            // }
-
-            // else if (vv[k].seti->safetodelete())
-                // delete vv[k].seti;
-            // else
-                // std::cout << "not deleted " << vv[k].seti->getsize() << "\n";
-            // if (omit != nullptr && vv[k].seti != omit) {
-                // delete vv[k].seti;
-            // }
-        }
-        ss.clear();
-        // for (auto j = originalcontextsize; j < context.size(); ++j) {
-        // std::cout << context[j].first << " (name)\n ";
-        // if (context[j].second.t == mtset || context[j].second.t == mttuple)
-        // delete context[j].second.seti;
-        // }
 
         context.resize(originalcontextsize);
     }
@@ -1784,7 +1756,7 @@ void evalmformula::threadrelationaltransitiveclosure(bool* outmatrix, bool* comp
 
 void idealizeset( std::vector<valms>& tot, valms& res)
 {
-    EDGE_t i = 0;
+    size_t i = 0;
     int sz = 0;
     // int maxint = -1;
     while (i < tot.size() && tot[i].t == mtdiscrete && tot[i].v.iv >= 0)
@@ -1795,17 +1767,18 @@ void idealizeset( std::vector<valms>& tot, valms& res)
     }
     if (i == tot.size())
     {
-        // auto s = std::make_unique<setitrint>(maxint);
-        auto s = std::make_unique<setitrint>(sz);
+        // auto s = make_setitr<setitrint>(maxint);
+        auto s = make_setitr<setitrint>(sz);
         std::fill_n(s->data(), s->num_words, uint64_t{0});
         for (VERTEX_t i = 0; i < tot.size(); i++)
             s->set(tot[i].v.iv);
-        res.seti = std::move(s);
+        s->invalidate();
+        res.seti = s;
         res.t = mtset;
         return;
     }
     res.t = mtset;
-    res.seti = std::make_unique<setitr>(tot);
+    res.seti = make_setitr<setitr>(tot);
 }
 
 void idealizetuple( std::vector<valms>& tot, valms& res)
@@ -1818,12 +1791,12 @@ void idealizetuple( std::vector<valms>& tot, valms& res)
         tot2[i++] = tot[i].v.iv;
     if (i == tot.size())
     {
-        res.seti = std::make_unique<setitrtuple<LONGINT>>(tot2);
+        res.seti = make_setitr<setitrtuple<LONGINT>>(tot2);
         res.t = mttuple;
         return;
     }
 
-    res.seti = std::make_unique<setitr>(tot);
+    res.seti = make_setitr<setitr>(tot);
 }
 
 valms evalformula::eval( formulaclass& fc, namedparams& context, const THREADINDEX_t threadnumber ) {return {};}
@@ -1919,8 +1892,8 @@ valms evalmformula::evalinternal( formulaclass& fc, namedparams& context, const 
                 return res;
             case mtset:
             case mttuple:
-                res.seti = std::make_unique<setitrformulae>(rec, idx, fc.v.ss.elts, context,threadcountforeval,threadnumber ); // doesn't compute in time, that is, misses variables in a quantifier
-                return res;
+                res.seti = make_setitr<setitrformulae>(rec, idx, fc.v.ss.elts, context,threadcountforeval,threadnumber ); // doesn't compute in time, that is, misses variables in a quantifier
+                return std::move(res);
             case mtstring:
                 res.v.rv = fc.v.v.v.rv;
                 return res;
@@ -2029,7 +2002,7 @@ valms evalmformula::evalinternal( formulaclass& fc, namedparams& context, const 
             if (set.t == mtset || set.t == mttuple)
             {
                 //                res.v.bv = set.seti->iselt(itm);
-                auto abstractsetops = getsetop(set.seti.get());
+                auto abstractsetops = getsetop(raw_ptr(set.seti));
                 res.t = mtbool;
                 res.v.bv = abstractsetops->iselt( itm );
                 // delete abstractsetops;
@@ -2072,25 +2045,25 @@ valms evalmformula::evalinternal( formulaclass& fc, namedparams& context, const 
     case formulaoperator::fosetminus:
     case formulaoperator::fosetxor:
         {
-            valms set1 = evalinternal(*fc.fcleft, context, threadnumber );
-            valms set2 = evalinternal( *fc.fcright, context, threadnumber );
+            valms set1 = std::move(evalinternal(*fc.fcleft, context, threadnumber ));
+            valms set2 = std::move(evalinternal( *fc.fcright, context, threadnumber ));
             if (set2.t == mtset || set2.t == mttuple)
                 switch (set1.t) {
-            case mtset: {
-                    auto abstractsetops = getsetops(set1.seti.get(), set2.seti.get());
-                    res.seti = abstractsetops->setops(fc.fo);
+                case mtset: {
+                    auto abstractsetops = getsetops(raw_ptr(set1.seti), raw_ptr(set2.seti));
+                    res.seti = std::move(abstractsetops->setops(fc.fo));
                     res.t = measuretype::mtset;
                     // delete abstractsetops;
                     break;}
-            case mttuple: {
-                    auto abstracttupleops = gettupleops(set1.seti.get(), set2.seti.get());
+                case mttuple: {
+                    auto abstracttupleops = gettupleops(raw_ptr(set1.seti), raw_ptr(set2.seti));
                     res.seti = abstracttupleops->setops(fc.fo);
                     res.t = measuretype::mttuple;
                     // delete abstracttupleops;
                     break;}
-            default:
+                default:
                     std::cerr << "Non-matching types in call to CUP, CAP, CUPD, CROSS, SETMINUS, or SETXOR\n";
-                        exit(1);
+                    exit(1);
                     res.seti = nullptr;
                     break;
                 }
@@ -2125,9 +2098,9 @@ valms evalmformula::evalinternal( formulaclass& fc, namedparams& context, const 
                             }*/
 
             // if (res.t == mtset || res.t == mttuple)
-                // res.seti->// incusecount();
+            // res.seti->// incusecount();
 
-            return res;
+            return std::move(res);
         }
     case formulaoperator::fotrue:
         {
@@ -2589,6 +2562,25 @@ valms evalmformula::evalinternal( formulaclass& fc, namedparams& context, const 
                     {
                         res.t = mtset;
                         std::vector<valms> tot {};
+
+                        if (qm.extractedfromaset)
+                        {
+                            auto subset = make_setitr<setitrsubset>(*qm.supersetpos[0].parent);
+                            size_t i = 0;
+                            while (!qm.ended())
+                            {
+                                valms c = evalinternal(*qm.criterion, context,threadnumber);
+                                if (c.v.bv)
+                                {
+                                    subset->set(i);
+                                }
+                                qm.multipleadvance();
+                                i++;
+                            }
+                            subset->invalidate();
+                            res.seti = subset;
+                            break;
+                        } else
                         while (!qm.ended())
                         {
                             valms c = evalinternal(*qm.criterion, context,threadnumber);
@@ -2670,7 +2662,7 @@ valms evalmformula::evalinternal( formulaclass& fc, namedparams& context, const 
                                 mtconverttoset(tempv,outv.seti);
                                 outv.t = res.t;
                                 // claimset(outv);
-                                composite.push_back(outv.seti.get());
+                                composite.push_back(raw_ptr(outv.seti));
                             }
                             qm.multipleadvance();
                         }
@@ -2681,7 +2673,7 @@ valms evalmformula::evalinternal( formulaclass& fc, namedparams& context, const 
                             abstractops = gettupleops(composite);
                         res.seti = abstractops->setops(fc.fo);
                         if (!res.seti)
-                            res.seti = std::make_unique<setitrint>(0);
+                            res.seti = make_setitr<setitrint>(0);
                         // tocleanup.push_back(res.seti);
                         break;
                     }
@@ -2711,7 +2703,7 @@ valms evalmformula::evalinternal( formulaclass& fc, namedparams& context, const 
                             }
                             qm.multipleadvance();
                         }
-                        res.seti = std::make_unique<setitr>(tot);
+                        res.seti = make_setitr<setitr>(tot);
                         // tocleanup.push_back(res.seti);
                         break;
                     }
@@ -2983,6 +2975,16 @@ valms evalmformula::evalinternal( formulaclass& fc, namedparams& context, const 
                     {
                         res.t = mtset;
                         std::vector<valms> tot {};
+                        if (qm.extractedfromaset)
+                        {
+                            auto sz = qm.supersetpos[0].getsize();
+                            auto total_words = words_for_size(sz);
+                            uint64_t* raw = static_cast<uint64_t*>(std::calloc(total_words, sizeof(uint64_t)));
+
+
+
+
+                        }
                         while (!qm.ended())
                         {
                             auto v = evalinternal(*fc.fcright, context,threadnumber);
@@ -2991,7 +2993,7 @@ valms evalmformula::evalinternal( formulaclass& fc, namedparams& context, const 
                                 match = match || mtareequal(tot[i], v);
                             if (!match) {
                                 // claimset(v);
-                                tot.push_back(v);
+                                tot.push_back(std::move(v));
                             }
                             qm.multipleadvance();
                         }
@@ -3022,7 +3024,7 @@ valms evalmformula::evalinternal( formulaclass& fc, namedparams& context, const 
                             mtconverttoset(tempv,outv.seti);
                             outv.t = res.t;
                             // claimset(outv);
-                            composite.push_back(outv.seti.get());
+                            composite.push_back(raw_ptr(outv.seti));
                             qm.multipleadvance();
                         }
                         std::unique_ptr<abstractops> abstractops;
@@ -3032,7 +3034,7 @@ valms evalmformula::evalinternal( formulaclass& fc, namedparams& context, const 
                             abstractops = gettupleops(composite);
                         res.seti = abstractops->setops(fc.fo);
                         if (!res.seti)
-                            res.seti = std::make_unique<setitrint>(0);
+                            res.seti = make_setitr<setitrint>(0);
                         // tocleanup.push_back(res.seti);
                         break;
                     }
@@ -3058,7 +3060,7 @@ valms evalmformula::evalinternal( formulaclass& fc, namedparams& context, const 
                             found++;
                             qm.multipleadvance();
                         }
-                        res.seti = std::make_unique<setitr>(tot);
+                        res.seti = make_setitr<setitr>(tot);
                         // tocleanup.push_back(res.seti);
                         break;
                     }
@@ -3436,17 +3438,17 @@ valms evalmformula::evalinternal( formulaclass& fc, namedparams& context, const 
                             for (int m = 0; m < pos ; ++m)
                                 if (c[m])
                                 {
-                                    std::unique_ptr<setitr> out;
+                                    SETITR_ptr out;
                                     mtconverttoset(ress[m],out);
                                     // claimsetitr(out);
-                                    composite.push_back(out.get());
+                                    composite.push_back(raw_ptr(out));
                                 }
                         }
                         auto abstractops = getsetops(composite);
                         res.seti = abstractops->setops(fc.fo);
 
                         if (!res.seti)
-                            res.seti = std::make_unique<setitrint>(0);
+                            res.seti = make_setitr<setitrint>(0);
 
                         // tocleanup.push_back(res.seti);
                         break;
@@ -3741,17 +3743,17 @@ valms evalmformula::evalinternal( formulaclass& fc, namedparams& context, const 
                             qm.threadsafeadvance(pos,ress,tc);
                             for (int m = 0; m < pos ; ++m)
                             {
-                                std::unique_ptr<setitr> out;
+                                SETITR_ptr out;
                                 mtconverttoset(ress[m],out);
                                 // claimsetitr(out);
-                                composite.push_back(out.get());
+                                composite.push_back(raw_ptr(out));
                             }
                         }
                         auto abstractops = getsetops(composite);
                         res.seti = abstractops->setops(fc.fo);
 
                         if (!res.seti)
-                            res.seti = std::make_unique<setitrint>(0);
+                            res.seti = make_setitr<setitrint>(0);
 
                         // tocleanup.push_back(res.seti);
                         break;
@@ -3854,7 +3856,7 @@ valms evalmformula::evalinternal( formulaclass& fc, namedparams& context, const 
                             // auto b = new setitr(a );
                             c.push_back(r);
                         }
-                        res.seti = std::make_unique<setitr>(c);
+                        res.seti = make_setitr<setitr>(c);
                         qm.cleanup();
                         // tocleanup.push_back(res.seti);
                         break;
@@ -3960,7 +3962,7 @@ valms evalmformula::evalinternal( formulaclass& fc, namedparams& context, const 
                             // auto b = new setitr(a );
                             c.push_back(r);
                         }
-                        res.seti = std::make_unique<setitr>(c);
+                        res.seti = make_setitr<setitr>(c);
                         qm.cleanup();
                         // tocleanup.push_back(res.seti);
                         break;
@@ -4159,7 +4161,7 @@ valms evalmformula::evalinternal( formulaclass& fc, namedparams& context, const 
                                 }
                             valms u;
                             u.t = mtset;
-                            u.seti = std::make_unique<setitr>(v);
+                            u.seti = make_setitr<setitr>(v);
                             // tocleanup.push_back(res.seti);
                             r.push_back(u);
                         }
@@ -4169,7 +4171,7 @@ valms evalmformula::evalinternal( formulaclass& fc, namedparams& context, const 
                         delete outmatrix;
                         delete computedrows;
 
-                        res.seti = std::make_unique<setitr>(r);
+                        res.seti = make_setitr<setitr>(r);
                         // tocleanup.push_back(res.seti);
 
 
@@ -4419,7 +4421,7 @@ valms evalmformula::evalinternal( formulaclass& fc, namedparams& context, const 
                                 }
                             valms u;
                             u.t = mtset;
-                            u.seti = std::make_unique<setitr>(v);
+                            u.seti = make_setitr<setitr>(v);
                             // tocleanup.push_back(res.seti);
                             r.push_back(u);
                         }
@@ -4429,7 +4431,7 @@ valms evalmformula::evalinternal( formulaclass& fc, namedparams& context, const 
                         delete outmatrix;
                         delete computedrows;
 
-                        res.seti = std::make_unique<setitr>(r);
+                        res.seti = make_setitr<setitr>(r);
                         // tocleanup.push_back(res.seti);
 
 
@@ -4731,7 +4733,7 @@ valms evalmformula::evalinternal( formulaclass& fc, namedparams& context, const 
         case mtset:
             if (resright.t == mtset || resright.t == mttuple)
             {
-                res.v.bv = eval2aryseteq(resleft.seti.get(),resright.seti.get(),fc.fo);
+                res.v.bv = eval2aryseteq(raw_ptr(resleft.seti),raw_ptr(resright.seti),fc.fo);
             } else
             {
                 std::cerr << "Error in evalformula::eval comparing set type to non-set type\n";
@@ -4740,11 +4742,11 @@ valms evalmformula::evalinternal( formulaclass& fc, namedparams& context, const 
         case mttuple:
             if (resright.t == mttuple)
             {
-                res.v.bv = eval2arytupleeq(resleft.seti.get(),resright.seti.get(),fc.fo);
+                res.v.bv = eval2arytupleeq(raw_ptr(resleft.seti),raw_ptr(resright.seti),fc.fo);
             } else
                 if (resright.t == mtset)
                 {
-                    res.v.bv = eval2aryseteq(resleft.seti.get(),resright.seti.get(),fc.fo);
+                    res.v.bv = eval2aryseteq(raw_ptr(resleft.seti),raw_ptr(resright.seti),fc.fo);
                 }
                 else
                 {
@@ -4850,7 +4852,7 @@ valms evalmformula::eval( formulaclass& fc, namedparams& context, const THREADIN
     preprocessbindvariablenames(&fc,context);
 
     auto res = evalinternal( fc, context, threadnumber );
-    return res;
+    return std::move(res);
 }
 
 

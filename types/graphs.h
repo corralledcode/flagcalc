@@ -23,6 +23,7 @@
 
 #define GRAPH_PRECOMPUTECYCLESCNT 15
 #define SIMPLEGRAPHS
+#define BITPACKED
 
 using vltype = std::string();
 
@@ -181,7 +182,12 @@ struct BoolAdjMatrix {
 
 ///////////////////////////////////////////////////////////////////////////////////////////////
 
+
+#ifdef BITPACKED
 using ADJMATRIX_t = HostBitAdjMatrix;
+#else
+using ADJMATRIX_t = BoolAdjMatrix;
+#endif
 
 class graph {
 public:
@@ -210,7 +216,8 @@ using graphtype = labelledgraph<std::string>;
 
 void osadjacencymatrix( std::ostream &os, const graphtype* g );
 
-#define COMPUTENEIGHBORSCUTOFF 4096
+#define COMPUTENEIGHBORSCUTOFF EMPTY_EDGE
+
 class neighbors {
 public:
     graphtype* g;

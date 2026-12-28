@@ -989,10 +989,10 @@ public:
         verbositylevels.push_back(new checkbooleanitem<bool>(*pab));
         auto pai = new TypedAbstractMeas<LONGINT>(nullptr,"","");
         verbositylevels.push_back(new checkdiscreteitem<LONGINT>(*pai));
-        auto pas = new TypedAbstractMeas<std::unique_ptr<setitr>>(nullptr,"","");
-        verbositylevels.push_back(new checksetitem<std::unique_ptr<setitr>>(*pas));
-        auto pat = new TypedAbstractMeas<std::unique_ptr<setitr>>(nullptr,"","");
-        verbositylevels.push_back(new checktupleitem<std::unique_ptr<setitr>>(*pat));
+        auto pas = new TypedAbstractMeas<SETITR_ptr>(nullptr,"","");
+        verbositylevels.push_back(new checksetitem<SETITR_ptr>(*pas));
+        auto pat = new TypedAbstractMeas<SETITR_ptr>(nullptr,"","");
+        verbositylevels.push_back(new checktupleitem<SETITR_ptr>(*pat));
         auto par = new TypedAbstractMeas<std::string*>(nullptr,"","");
         verbositylevels.push_back(new checkstringitem<std::string*>(*par));
         auto pag = new TypedAbstractMeas<neighborstype*>(nullptr,"","");
@@ -2919,9 +2919,9 @@ void populatewi(workspace* _ws, chkmeasaitem<T>* wi, std::vector<T>& threaddata,
         wi->parentboolcnt += (todo[m] ? 1 : 0);
         if (todo[m])
         {
-            if constexpr (std::is_same_v<T, std::unique_ptr<setitr>>) {
-                wi->res[m]  = threaddata[m] ? threaddata[m]->clone() : nullptr;
-                wi->meas[m] = threaddata[m] ? threaddata[m]->clone() : nullptr;
+            if constexpr (std::is_same_v<T, SETITR_ptr>) {
+                wi->res[m]  = threaddata[m] ? threaddata[m] : nullptr;
+                wi->meas[m] = threaddata[m] ? threaddata[m] : nullptr;
             } else
             {
                 wi->res[m]  = threaddata[m];
@@ -4387,8 +4387,8 @@ public:
         std::vector<bool> threadbool {};
         std::vector<LONGINT> threadint {};
         std::vector<double> threaddouble {};
-        std::vector<std::unique_ptr<setitr>> threadset {};
-        std::vector<std::unique_ptr<setitr>> threadtuple {};
+        std::vector<SETITR_ptr> threadset {};
+        std::vector<SETITR_ptr> threadtuple {};
         std::vector<std::string*> threadstring {};
         std::vector<neighborstype*> threadgraph {};
         std::vector<valms> threaduncast {};
@@ -4434,10 +4434,10 @@ public:
                     runthreads<double>(ilookup,ps,rec.doublerecs);
                     break;
                     case mtset:
-                    runthreads<SETITR_t>(ilookup,ps,rec.setrecs);
+                    runthreads<SETITR_ptr>(ilookup,ps,rec.setrecs);
                     break;
                     case mttuple:
-                    runthreads<SETITR_t>(ilookup,ps,rec.tuplerecs);
+                    runthreads<SETITR_ptr>(ilookup,ps,rec.tuplerecs);
                     break;
                     case mtstring:
                     runthreads<std::string*>(ilookup,ps,rec.stringrecs);
@@ -4462,10 +4462,10 @@ public:
                     runthreadspartial<double>(ilookup,ps,rec.doublerecs, &todo);
                     break;
                     case mtset:
-                    runthreadspartial<SETITR_t>(ilookup,ps,rec.setrecs, &todo);
+                    runthreadspartial<SETITR_ptr>(ilookup,ps,rec.setrecs, &todo);
                     break;
                 case mttuple:
-                    runthreadspartial<SETITR_t>(ilookup,ps,rec.tuplerecs, &todo);
+                    runthreadspartial<SETITR_ptr>(ilookup,ps,rec.tuplerecs, &todo);
                     break;
                     case mtstring:
                     runthreadspartial<std::string*>(ilookup,ps,rec.stringrecs, &todo);
@@ -4512,13 +4512,14 @@ public:
                 for (int m = 0; m < eqclass.size(); ++m)
                 {
                     if (alltodo || todo[m]) {
-                        const auto& fetched = rec.setrecs.fetch(m, ilookup, ps);
-                        threadset[m] = fetched ? fetched->clone() : nullptr;
+                        auto fetched = std::move(rec.setrecs.fetch(m, ilookup, ps));
+                        threadset[m] = std::move(fetched);
                     }
                 }
                 for (int m = 0; m < eqclass.size(); ++m)
                     if (alltodo || todo[m])
-                        rec.addliteralvalues(iter[k]->iidx, m, threadset[m] ? threadset[m]->clone() : nullptr);
+                        rec.addliteralvalues(iter[k]->iidx, m, threadset[m] ? std::move(threadset[m]) : nullptr);
+
                         // rec.addliteralvalues(iter[k]->iidx, m, std::move(threadset[m]));
                 break;
 
@@ -4547,7 +4548,7 @@ public:
                 {
                     if (alltodo || todo[m]) {
                         const auto& fetched = rec.tuplerecs.fetch(m, ilookup, ps);
-                        threadtuple[m] = fetched ? fetched->clone() : nullptr;
+                        threadtuple[m] = fetched ? fetched : nullptr;
                     }
                 }
                 for (int m = 0; m < eqclass.size(); ++m)
@@ -4705,8 +4706,8 @@ public:
                 {
                     if (alookup.a) {
                         auto* alookupa = static_cast<set*>(alookup.a);
-                        auto wi = new checksetitem<std::unique_ptr<setitr>>(*alookupa);
-                        populatewi<std::unique_ptr<setitr>>(_ws, wi, threadset,  items, eqclass,
+                        auto wi = new checksetitem<SETITR_ptr>(*alookupa);
+                        populatewi<SETITR_ptr>(_ws, wi, threadset,  items, eqclass,
                             glist, nslist, todo );
                         for (int m = 0; m < eqclass.size(); ++m)
                         {
@@ -4715,7 +4716,7 @@ public:
                                 if (auto* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[m]]]))
                                 {
 
-                                    gi->setitems.push_back(new setoutcome<std::unique_ptr<setitr>>(alookupa,gi,std::move(threadset[m])));
+                                    gi->setitems.push_back(new setoutcome<SETITR_ptr>(alookupa,gi,threadset[m]));
                                     wi->gnames[m] = gi->name;
                                 }
                                 else
@@ -4769,7 +4770,7 @@ public:
                 if (alookup.a)
                 {
                     auto* alookupa = static_cast<set*>(alookup.a);
-                    auto wi = new checktupleitem<std::unique_ptr<setitr>>(*alookupa);
+                    auto wi = new checktupleitem<SETITR_ptr>(*alookupa);
                     populatewi(_ws, wi, threadtuple,  items, eqclass,
                         glist, nslist, todo );
                     for (int m = 0; m < eqclass.size(); ++m)
@@ -4779,7 +4780,7 @@ public:
                             // auto gi = (graphitem*)_ws->items[items[eqclass[m]]];
                             if (auto* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[m]]]))
                             {
-                                gi->tupleitems.push_back(new tupleoutcome<std::unique_ptr<setitr>>(alookupa,gi,std::move(threadtuple[m])));
+                                gi->tupleitems.push_back(new tupleoutcome<SETITR_ptr>(alookupa,gi,std::move(threadtuple[m])));
                                 wi->gnames[m] = gi->name;
                             }
                             else

@@ -12,15 +12,15 @@
 class Vset : public set
 {
 public:
-    std::unique_ptr<setitr> takemeas(neighborstype* ns, const params& ps ) override
+    SETITR_ptr takemeas(neighborstype* ns, const params& ps ) override
     {
         auto g = ns->g;
-        auto itr = std::make_unique<setitrint>(g->dim,true);
+        auto itr = make_setitr<setitrint>(g->dim,true);
         // memset(itr->elts,true,(itr->maxint+1)*sizeof(bool));
         return itr;
     }
 
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
         auto ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -69,11 +69,11 @@ inline void clear_lower_triangle(uint64_t* __restrict data, VERTEX_t dim, size_t
 class Eset : public set
 {
 public:
-    std::unique_ptr<setitr> takemeas(neighborstype* ns, const params& ps ) override
+    SETITR_ptr takemeas(neighborstype* ns, const params& ps ) override
     {
         const VERTEX_t dim = ns->g->dim;
         const size_t nw = ns->g->am->view.words_per_row * dim;
-        auto wrapper = std::make_unique<setitr2dwrapper>(dim);
+        auto wrapper = make_setitr<setitr2dwrapper>(dim);
         // auto buffer = std::make_unique<uint64_t[]>(nw);
         if (nw > 0) {
             std::memcpy(wrapper->data(), ns->g->am->view.data, nw * sizeof(uint64_t));
@@ -83,7 +83,7 @@ public:
         return wrapper;
     }
 
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
     {
         auto ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -99,13 +99,13 @@ class Pset : public set
     // std::vector<std::shared_ptr<setitr>> todelete {};
 public:
 
-    std::unique_ptr<setitr> takemeas(neighborstype* ns, const params& ps ) override
+    SETITR_ptr takemeas(neighborstype* ns, const params& ps ) override
     {
-        auto itr = std::make_unique<setitrpowerset>(*ps[0].seti);
+        auto itr = make_setitr<setitrpowerset>(*ps[0].seti);
         return itr;
     }
 
-    std::unique_ptr<setitr> takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
     {
         auto ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -137,7 +137,7 @@ public:
         nps.emplace_back(std::pair{"idx",p2});
         bindnamedparams();
     }
-    std::unique_ptr<setitr> takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
+    SETITR_ptr takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
     {
         auto itr = ps[0].seti->getitrpos(false);
         if (itr.ended())
@@ -146,13 +146,13 @@ public:
             return nullptr;
         }
 
-        const setitr* res = itr.getnext().seti.get();
+        setitr* res = raw_ptr(itr.getnext().seti);
         for (VERTEX_t i = 0; i < ps[1].v.iv && !itr.ended(); ++i)
         {
-            res = itr.getnext().seti.get();
+            res = raw_ptr(itr.getnext().seti);
         }
 
-        return res ? res->clone() : nullptr;
+        return res;
     }
 };
 
