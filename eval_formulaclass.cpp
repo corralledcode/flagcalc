@@ -968,7 +968,7 @@ bool tupleeq( itrpos& in1, itrpos& in2)
     return res;
 }
 
-bool eval2aryseteq( const setitr* in1, const setitr* in2, const formulaoperator fo )
+bool eval2aryseteq( SETITR_ptr in1, SETITR_ptr in2, const formulaoperator fo )
 {
     auto abstractsetops = getsetops(in1, in2);
     bool res = abstractsetops->boolsetops( fo );
@@ -1015,7 +1015,7 @@ bool eval2aryseteq( const setitr* in1, const setitr* in2, const formulaoperator 
 }
 
 
-bool eval2arytupleeq( const setitr* in1, const setitr* in2, const formulaoperator fo )
+bool eval2arytupleeq( SETITR_ptr in1, SETITR_ptr in2, const formulaoperator fo )
 {
 
     auto abstracttupleops = gettupleops(in1, in2);
@@ -1354,7 +1354,7 @@ public:
                     // if (c.t == mtset || c.t == mttuple)
                         // c.seti->// incusecount();
                 }
-                vv.push_back(v);
+                vv.emplace_back(std::move(v)); // push_back(v);
             } else
                 needtodeletevseti[j] = false;
         }
@@ -1523,6 +1523,9 @@ public:
     ~quantifiermanager()
     {
         // cleanup();
+        for (auto s : owned_supersets)
+            destroy_setitr(s);
+        owned_supersets.clear();
     }
 
 #ifdef FLAGCALC_CUDA
@@ -2053,6 +2056,7 @@ valms evalmformula::evalinternal( formulaclass& fc, namedparams& context, const 
                     auto abstractsetops = getsetops(raw_ptr(set1.seti), raw_ptr(set2.seti));
                     res.seti = std::move(abstractsetops->setops(fc.fo));
                     res.t = measuretype::mtset;
+                    // res.seti->compute();
                     // delete abstractsetops;
                     break;}
                 case mttuple: {
@@ -2578,6 +2582,7 @@ valms evalmformula::evalinternal( formulaclass& fc, namedparams& context, const 
                                 i++;
                             }
                             subset->invalidate();
+                            // subset->compute();
                             res.seti = subset;
                             break;
                         } else
@@ -2642,7 +2647,7 @@ valms evalmformula::evalinternal( formulaclass& fc, namedparams& context, const 
                 case formulaoperator::foqdupeunion:
                     {
                         res.t = mtset;
-                        std::vector<const setitr*> composite {};
+                        std::vector<SETITR_ptr> composite {};
                         // std::vector<std::shared_ptr<setitr>> composite {};
                         bool first = true;
                         while (!qm.ended())
@@ -2975,16 +2980,7 @@ valms evalmformula::evalinternal( formulaclass& fc, namedparams& context, const 
                     {
                         res.t = mtset;
                         std::vector<valms> tot {};
-                        if (qm.extractedfromaset)
-                        {
-                            auto sz = qm.supersetpos[0].getsize();
-                            auto total_words = words_for_size(sz);
-                            uint64_t* raw = static_cast<uint64_t*>(std::calloc(total_words, sizeof(uint64_t)));
 
-
-
-
-                        }
                         while (!qm.ended())
                         {
                             auto v = evalinternal(*fc.fcright, context,threadnumber);
@@ -3008,7 +3004,7 @@ valms evalmformula::evalinternal( formulaclass& fc, namedparams& context, const 
 
 
                         res.t = mtset;
-                        std::vector<const setitr*> composite {};
+                        std::vector<SETITR_ptr> composite {};
                         bool first = true;
                         while (!qm.ended())
                         {
@@ -3428,7 +3424,7 @@ valms evalmformula::evalinternal( formulaclass& fc, namedparams& context, const 
 
                         res.t = mtset;
                         res.seti = nullptr;
-                        std::vector<const setitr*> composite {};
+                        std::vector<SETITR_ptr> composite {};
                         while (!qm.ended())
                         {
                             WORKSPACEINDEX_t pos = 0;
@@ -3735,7 +3731,7 @@ valms evalmformula::evalinternal( formulaclass& fc, namedparams& context, const 
                     {
                         res.t = mtset;
                         res.seti = nullptr;
-                        std::vector<const setitr*> composite {};
+                        std::vector<SETITR_ptr> composite {};
                         while (!qm.ended())
                         {
                             WORKSPACEINDEX_t pos = 0;

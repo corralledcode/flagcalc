@@ -101,7 +101,7 @@ public:
 
     SETITR_ptr takemeas(neighborstype* ns, const params& ps ) override
     {
-        auto itr = make_setitr<setitrpowerset>(*ps[0].seti);
+        auto itr = make_setitr<setitrpowerset>(ps[0].seti);
         return itr;
     }
 

@@ -27,10 +27,9 @@ public:
 protected:
     std::shared_ptr<uint64_t[]> data_{};
     uint64_t* words_ = nullptr; // Always points to the active 64-bit word array
-    mutable bool sizecomputed = false;
 public:
     mutable size_t set_bits = 0;
-    const size_t sz;
+    const size_t sz_parentset;
     const size_t num_words;
 
     bool ended() const override
@@ -42,11 +41,11 @@ public:
         return pos >= set_bits;
     }
 
-    valms getnext() const override
+    const valms& getnext() const override
     {
         if (!computed)
             compute();
-        return totality[++pos];
+        return *totality[++pos];
     }
     void reset() const override
     {
@@ -56,20 +55,21 @@ public:
     size_t getsize() const override
     {
         if (!sizecomputed) {
-            set_bits = count_set_bits(data_.get(), num_words);
+            set_bits = count_set_bits(raw_ptr(data_), num_words);
             sizecomputed = true;
         }
+        sz = set_bits;
         return set_bits;
     }
 
     // 1. Construct from an owned std::vector<uint64_t> or shared_ptr slice
     setitrint(const uint64_t* slice, const size_t szin)
-        : num_words(words_for_size(szin-1)), sz(szin)
+        : num_words(words_for_size(szin)), sz_parentset(szin)
     {
         t = mtdiscrete;
         if (num_words > 0) {
             data_ = std::make_unique<uint64_t[]>(num_words); // or std::shared_ptr<uint64_t[]>
-            words_ = data_.get();
+            words_ = raw_ptr(data_);
             if (slice) {
                 std::copy_n(slice, num_words, words_);
             } else {
@@ -83,14 +83,26 @@ public:
 
     setitrint(std::unique_ptr<uint64_t[]>&& owned_words, const size_t szin)
     : data_(std::move(owned_words)),
-      words_(data_.get()),
-      sz(szin),
+      words_(raw_ptr(data_)),
+      sz_parentset(szin),
       num_words(words_for_size(szin-1))
     {
         t = mtdiscrete;
         reset();
     }
 
+
+    void clear() noexcept {
+        if (data_ && num_words > 0) {
+            std::fill_n(data_.get(), num_words, uint64_t{0});
+        }
+        sz = 0;
+        sizecomputed = true;   // Known to be 0 immediately without recounting
+        computed = false;
+        totality.clear();
+        owned_totality.clear();
+        pos = -1;
+    }
     void invalidate() override
     {
         setitr::invalidate();
@@ -98,23 +110,25 @@ public:
     }
 
     // 2. Construct and allocate packed words (zero-initialized by default, or all 1s if fill_all == true)
-    explicit setitrint(const int sz_in, bool fill_all = false)
-        : sz(sz_in > 0 ? static_cast<size_t>(sz_in) : 0),
-          num_words(words_for_size(sz_in-1))
+    explicit setitrint(const size_t sz_in, bool fill_all = false)
+        : sz_parentset(sz_in),
+          num_words(words_for_size(sz_in))
     {
         if (num_words > 0) {
             if (fill_all) {
                 // Allocate uninitialized and write 1s once (avoids double-writing memory)
                 data_ = std::shared_ptr<uint64_t[]>(new uint64_t[num_words]);
-                words_ = data_.get();
-                set_all_bits(words_, sz, num_words);
+                words_ = raw_ptr(data_);
+                set_all_bits(words_, sz_parentset, num_words);
+                invalidate();
             } else {
                 // Zero-initialized 64-bit array
                 data_ = std::shared_ptr<uint64_t[]>(new uint64_t[num_words]());
-                words_ = data_.get();
+                words_ = raw_ptr(data_);
             }
         }
-        set_bits = fill_all ? sz : 0;
+        set_bits = fill_all ? sz_parentset : 0;
+        sz = set_bits;
         sizecomputed = true;
         t = mtdiscrete;
         reset();
@@ -123,15 +137,16 @@ public:
 
     setitrint(const setitrint& other)
        : setitr(other), // Copies base class state (t, pos, totality, etc.)
-         sz(other.sz),
+         sz_parentset(other.sz_parentset),
          num_words(other.num_words),
-         data_(other.num_words > 0 ? std::make_shared<uint64_t[]>(other.num_words) : nullptr)
+         data_(other.num_words > 0 ? std::make_shared<uint64_t[]>(other.num_words) : nullptr),
+        set_bits(other.set_bits)
     {
         if (data_ && other.data_)
         {
-            std::copy_n(other.data_.get(), num_words, data_.get());
+            std::copy_n(raw_ptr(other.data_), num_words, raw_ptr(data_));
         }
-        words_ = data_.get();
+        words_ = raw_ptr(data_);
     }
 
     // Element accessors
@@ -149,38 +164,34 @@ public:
 
     bool iselt(valms v) const override {
         const int idx = v.v.iv;
-        if (idx < 0 || idx >= sz) return false;
+        if (idx < 0 || idx >= sz_parentset) return false;
         return test(static_cast<size_t>(idx));
     }
 
     // Fast compute(): skips 64 zeros at a time and jumps directly to set bits
     void compute() const override {
         totality.clear();
+        owned_totality.clear();
         if (num_words == 0) {
             computed = true;
             return;
         }
 
-        // Optional: reserve exact count in O(num_words) using hardware POPCNT
-        size_t total_bits = 0;
-        for (size_t w = 0; w < num_words; ++w) {
-            total_bits += std::popcount(words_[w]);
-        }
-        totality.reserve(total_bits);
+        const size_t n = getsize();
+        owned_totality.reserve(n);
+        totality.reserve(n);
 
         const uint64_t* __restrict p = words_;
         for (size_t w = 0; w < num_words; ++w) {
             uint64_t word = p[w];
             const size_t base = static_cast<size_t>(w * BITS_PER_WORD);
             while (word != 0) {
-                // Find index of lowest set bit (compiles to TZCNT / BSF)
                 unsigned bit = std::countr_zero(word);
-                valms item;
-                item.t = measuretype::mtdiscrete;
-                item.v.iv = base + static_cast<LONGINT>(bit);
-                totality.push_back(item);
+                valms& slot = owned_totality.emplace_back();
+                slot.t = measuretype::mtdiscrete;
+                slot.v.iv = base + static_cast<LONGINT>(bit);
+                totality.push_back(&slot);
 
-                // Clear lowest set bit (compiles to BLSR)
                 word &= (word - 1);
             }
         }
@@ -240,9 +251,9 @@ public:
     setitrint& operator=(setitrint&&) noexcept = default;
 
 
-    std::unique_ptr<setitr> clone() const override
+    SETITR_ptr clone() const override
     {
-        return std::make_unique<setitrint>(*this);
+        return make_setitr<setitrint>(*this);
     }
 
 };
@@ -264,6 +275,10 @@ public:
         std::cerr << "Abstract ancestor assignvalms called\n";
         valms v; v.t = mtbool; v.v.bv = false; return v;
     }
+    size_t getsize() const override
+    {
+        return length;
+    }
 
     void compute() const override
     {
@@ -274,7 +289,12 @@ public:
             computed = true;
             totality.resize(length);
             for (VERTEX_t i = 0; i < length; ++i) {
-                totality[i] = assignvalms(data_[i]);
+
+
+                // TO DO
+
+
+                // totality[i] = assignvalms(data_[i]);
                 // maxelt = (i == 0 || elts[i] > maxelt) ? elts[i] : maxelt;
             }
             reset();
@@ -312,7 +332,7 @@ public:
         reset();
     }
     setitrtuple(const size_t lengthin, std::shared_ptr<T[]> slice)
-        : elts(slice.get()), data_(std::move(slice)), length(lengthin)
+        : elts(raw_ptr(slice)), data_(std::move(slice)), length(lengthin)
     {
         reset();
     }
@@ -327,11 +347,11 @@ public:
         }
     }
 
-    std::unique_ptr<setitr> clone() const override {
+    SETITR_ptr clone() const override {
         T* newelts = new T[length];
         for (VERTEX_t i = 0; i < length; ++i)
             newelts[i] = elts[i];
-        return std::make_unique<setitrtuple<T>>(length,newelts);
+        return make_setitr<setitrtuple<T>>(length,newelts);
     }
 
 };
@@ -385,25 +405,46 @@ class setitrintpair : public setitr
 protected:
     const VERTEX_t inta;
     const VERTEX_t intb;
+
 public:
     void compute() const override
     {
+        owned_totality.resize(2);
+        owned_totality[0].t = mtdiscrete;
+        owned_totality[0].v.iv = inta;
+        owned_totality[1].t = mtdiscrete;
+        owned_totality[1].v.iv = intb;
+
         totality.resize(2);
-        totality[0].t = mtdiscrete;
-        totality[1].t = mtdiscrete;
-        totality[0].v.iv = inta;
-        totality[1].v.iv = intb;
+        totality[0] = &owned_totality[0];
+        totality[1] = &owned_totality[1];
+
+        sz = 2;
+        sizecomputed = true;
         pos = -1;
         computed = true;
     }
-public:
-    setitrintpair(VERTEX_t intain, VERTEX_t intbin) : inta{intain}, intb{intbin} {compute();reset();}
 
-    std::unique_ptr<setitr> clone() const override
+    size_t getsize() const override
     {
-        return std::make_unique<setitrintpair>(inta, intb);
+        return 2;
+    }
+
+    setitrintpair(VERTEX_t intain, VERTEX_t intbin)
+        : inta{intain}, intb{intbin}
+    {
+        compute();
+        reset();
+    }
+
+    SETITR_ptr clone() const override
+    {
+        auto res = make_setitr<setitrintpair>(inta, intb);
+        res->t = t;
+        return res;
     }
 };
+
 /*
 class setitrintpair : public setitrint
 {
@@ -428,7 +469,7 @@ public:
     setitrintpair(int intain, int intbin) : inta{intain}, intb{intbin}, setitrint(intain > intbin ? intain : intbin) {}
 };*/
 
-
+/*
 class setitrint2dsymmetric : public setitrint
 {
 public:
@@ -436,9 +477,9 @@ public:
     setitrint2dsymmetric( uint64_t* slice, VERTEX_t dimin ) : setitrint(slice,dimin*dimin) {}
     setitrint2dsymmetric(setitrint&& base, VERTEX_t dim_in)
         : setitrint(std::move(base)), dim(dim_in) {}
-    std::unique_ptr<setitr> clone() const override
+    SETITR_ptr clone() const override
     {
-        return std::make_unique<setitrint2dsymmetric>(*this);
+        return make_setitr<setitrint2dsymmetric>(*this);
     }
     void compute() const override {
         std::vector<valms> subset_values;
@@ -449,7 +490,7 @@ public:
                 if (test(first_vertex*dim + second_vertex)) {
                     valms value;
                     value.t = mtset;
-                    value.seti = std::make_unique<setitrintpair>(first_vertex,second_vertex);
+                    value.seti = make_setitr<setitrintpair>(first_vertex,second_vertex);
                     subset_values[subset_value_count++] = value;
                 }
             }
@@ -467,11 +508,11 @@ public:
 
 
 
-};
+};*/
 /*
 class setitrint2d : public setitr {
 public:
-    std::unique_ptr<setitrint> itrint;
+    setitr_ptr_t<setitrint> itrint;
     VERTEX_t dim1;
     VERTEX_t dim2;
     void compute() override {
@@ -500,8 +541,8 @@ public:
         computed = true;
         reset();
     }
-    setitrint2d( VERTEX_t dim1in, VERTEX_t dim2in) : dim1{dim1in}, dim2{dim2in}, itrint{std::make_unique<setitrint>(dim1in*dim2in > 0 ? dim1in*dim2in - 1 : INT_MAX)} {}
-    setitrint2d( VERTEX_t dim1in, VERTEX_t dim2in, std::unique_ptr<setitrint> itrintin ) : dim1{dim1in}, dim2{dim2in}, itrint{std::move(itrintin)} {}
+    setitrint2d( VERTEX_t dim1in, VERTEX_t dim2in) : dim1{dim1in}, dim2{dim2in}, itrint{make_setitr<setitrint>(dim1in*dim2in > 0 ? dim1in*dim2in - 1 : INT_MAX)} {}
+    setitrint2d( VERTEX_t dim1in, VERTEX_t dim2in, setitr_ptr_t<setitrint> itrintin ) : dim1{dim1in}, dim2{dim2in}, itrint{std::move(itrintin)} {}
     ~setitrint2d()
     {
         // delete itrint;
@@ -512,32 +553,15 @@ inline void demirrorelts( const int dim1, bool* elts) {
         for (VERTEX_t j = 0; j < i; ++j)
             elts[i*dim1 + j] = false;
 }*/
+
 class setitr2dwrapper : public setitrint
 {
 protected:
     mutable size_t words_per_row;
-    // constexpr EDGE_t set_total_bits(const VERTEX_t dim_in) const
-    // {
-        // words_per_row = (static_cast<size_t>(dim_in) + 63) / 64;
-        // size_t total_words = static_cast<size_t>(dim_in) * words_per_row;
-        // return total_words * 64;
-    // };
-public:
-    const VERTEX_t dim;
-    explicit setitr2dwrapper(const VERTEX_t dim_in)
-        : setitrint(dim_in*words_for_size(dim_in)*64), dim{dim_in},
-            words_per_row(words_for_size((dim_in))) {}
 
-    // 1. Construct from an owned std::vector<uint64_t> or shared_ptr slice
-    setitr2dwrapper(const uint64_t* slice, const VERTEX_t dim_in)
-    : setitrint(slice,dim_in*words_for_size(dim_in)*64), dim{dim_in},
-        words_per_row(words_for_size((dim_in))) {}
-
-    setitr2dwrapper(std::unique_ptr<uint64_t[]>&& owned_words, const VERTEX_t dim_in)
-    : setitrint(std::move(owned_words), dim_in*words_for_size(dim_in)*64), dim{dim_in},
-        words_per_row(words_for_size((dim_in))) {}
-    void compute() const override {
-        totality.clear();
+    // Fast upper-triangle edge count using hardware POPCNT (no heap allocations)
+    size_t count_upper_triangle() const noexcept {
+        size_t count = 0;
         for (VERTEX_t u = 0; u + 1 < dim; ++u) {
             const uint64_t* row = words_ + static_cast<size_t>(u) * words_per_row;
             const size_t start_col  = static_cast<size_t>(u) + 1;
@@ -546,38 +570,104 @@ public:
 
             for (size_t w = start_word; w < words_per_row; ++w) {
                 uint64_t word = row[w];
-                // On the first word of row u, mask out columns v <= u
+                if (w == start_word && start_bit != 0) {
+                    word &= (~uint64_t{0} << start_bit);
+                }
+                count += static_cast<size_t>(std::popcount(word));
+            }
+        }
+        return count;
+    }
+
+public:
+    const VERTEX_t dim;
+
+    explicit setitr2dwrapper(const VERTEX_t dim_in)
+        : setitrint(static_cast<size_t>(dim_in) * words_for_size(dim_in) * 64),
+          words_per_row(words_for_size(dim_in)),
+          dim{dim_in} {}
+
+    setitr2dwrapper(const uint64_t* slice, const VERTEX_t dim_in)
+        : setitrint(slice, static_cast<size_t>(dim_in) * words_for_size(dim_in) * 64),
+          words_per_row(words_for_size(dim_in)),
+          dim{dim_in} {}
+
+    setitr2dwrapper(std::unique_ptr<uint64_t[]>&& owned_words, const VERTEX_t dim_in)
+        : setitrint(std::move(owned_words), static_cast<size_t>(dim_in) * words_for_size(dim_in) * 64),
+          words_per_row(words_for_size(dim_in)),
+          dim{dim_in} {}
+
+    setitr2dwrapper(const setitr2dwrapper& other)
+        : setitrint(other),
+          words_per_row(other.words_per_row),
+          dim{other.dim}
+    {
+        totality.clear();
+        owned_totality.clear();
+        computed = false;
+        sizecomputed = false;
+    }
+
+    size_t getsize() const override
+    {
+        if (!sizecomputed) {
+            sz = count_upper_triangle();
+            sizecomputed = true;
+        }
+        return sz;
+    }
+
+    void compute() const override
+    {
+        totality.clear();
+        owned_totality.clear();
+
+        // Exact edge count upfront prevents any reallocation of owned_totality
+        const size_t exact_edges = getsize();
+        owned_totality.reserve(exact_edges);
+        totality.reserve(exact_edges);
+
+        for (VERTEX_t u = 0; u + 1 < dim; ++u) {
+            const uint64_t* row = words_ + static_cast<size_t>(u) * words_per_row;
+            const size_t start_col  = static_cast<size_t>(u) + 1;
+            const size_t start_word = start_col >> 6;
+            const size_t start_bit  = start_col & 63;
+
+            for (size_t w = start_word; w < words_per_row; ++w) {
+                uint64_t word = row[w];
                 if (w == start_word && start_bit != 0) {
                     word &= (~uint64_t{0} << start_bit);
                 }
                 while (word != 0) {
                     const VERTEX_t v = static_cast<VERTEX_t>((w << 6) + std::countr_zero(word));
-                    valms pair;
+                    valms& pair = owned_totality.emplace_back();
                     pair.t = mtset;
-                    pair.seti = std::make_unique<setitrintpair>(u, v);
-                    totality.push_back(std::move(pair));
+                    pair.seti = make_setitr<setitrintpair>(u, v);
+                    totality.push_back(&pair); // Safe: capacity is guaranteed >= exact_edges
                     word &= (word - 1);
                 }
             }
         }
-        set_bits = totality.size();
-        sizecomputed = true;
+
         computed = true;
         pos = -1;
     }
 
-
     bool test(VERTEX_t u, VERTEX_t v) const noexcept {
-        const size_t bit_idx = (static_cast<size_t>(u) * words_per_row * 64) + v;
+        const size_t bit_idx = (static_cast<size_t>(u) * words_per_row + (v >> 6)) * 64 + (v & 63);
         return setitrint::test(bit_idx);
     }
 
-    ~setitr2dwrapper() {}
-    std::unique_ptr<setitr> clone() const override {
-        return std::make_unique<setitr2dwrapper>(*this);
-    }
+    ~setitr2dwrapper() override = default;
 
+    SETITR_ptr clone() const override {
+        auto res = make_setitr<setitr2dwrapper>(*this);
+        res->t = t;
+        return res;
+    }
 };
+
+
 
 
 
@@ -587,12 +677,12 @@ class setitrsubset : public setitrint {
 public:
     const setitr& superset;
 
-    valms getnext() const override
+    const valms& getnext() const override
     {
         auto idx = setitrint::getnext().v.iv;
         if (!superset.computed)
             superset.compute();
-        return superset.totality[idx];
+        return *superset.totality[idx];
     }
 
     void compute() const override
@@ -603,38 +693,38 @@ public:
             superset.compute();
         totality_internal.clear();
         for (auto v : totality)
-            totality_internal.push_back(v.v.iv);
+            totality_internal.push_back(v->v.iv);
         totality.clear();
         for (auto i : totality_internal)
         {
             totality.push_back(superset.totality[i]);
         }
+        sz = totality.size();
         computed = true;
     }
     size_t getsize() const override
     {
-        auto a = setitrint::getsize();
         return setitrint::getsize();
     }
 
     setitrsubset(const setitr& supersetin)
         : setitrint(supersetin.getsize()), superset{supersetin}
     {
-        t = mtset;
+        t = supersetin.t;
         pos = -1;
     };
 
     setitrsubset(const setitr& supersetin, const uint64_t* slice)
         : setitrint(slice, supersetin.getsize()), superset(supersetin)
     {
-        t = mtset;
+        t = supersetin.t;
         pos = -1;
     }
 
     setitrsubset(const setitr& supersetin, std::unique_ptr<uint64_t[]>&& owned_words)
     : setitrint(std::move(owned_words), supersetin.getsize()), superset(supersetin)
     {
-        t = mtset;
+        t = supersetin.t;
         pos = -1;
     }
 
@@ -644,16 +734,16 @@ public:
     {
         if (data_ && other.data_)
         {
-            std::copy_n(other.data_.get(), num_words, data_.get());
+            std::copy_n(raw_ptr(other.data_), num_words, raw_ptr(data_));
         }
-        words_ = data_.get();
+        words_ = raw_ptr(data_);
     }
 
 
     ~setitrsubset() {}
 
-    std::unique_ptr<setitr> clone() const override {
-        return std::make_unique<setitrsubset>(*this);
+    SETITR_ptr clone() const override {
+        return make_setitr<setitrsubset>(*this);
     }
 
 };
@@ -681,9 +771,9 @@ class setitrpowerset : public setitr
 {
 
 protected:
-    std::unique_ptr<setitr> owned_superset;
+    SETITR_ptr owned_superset;
     const size_t supersetsize;
-    std::unique_ptr<setitr> supersetitr;
+    const SETITR_ptr supersetitr;
     mutable itrpos supersetpos;
     abstractmakesubset* subsetmaker = nullptr;
 
@@ -691,11 +781,11 @@ protected:
     uint64_t last_word_mask;
     mutable bool done_ = false;
 public:
-    explicit setitrpowerset(const setitr& setin)
-        : supersetitr(setin.clone()),
+    explicit setitrpowerset(const SETITR_ptr setin)
+        : supersetitr(setin),                      // setin.clone()),
           supersetpos(supersetitr->getitrpos()),
-          subsetmaker(getsubsetmaker(supersetitr.get())),
-        setitr(), supersetsize(setin.getsize())
+          subsetmaker(getsubsetmaker(raw_ptr(supersetitr))),
+        setitr(), supersetsize(setin->getsize())
     {
         t = mtset;
         mask_ = std::make_unique<setitrint>(supersetsize);
@@ -717,10 +807,6 @@ public:
             return false;
         return done_;
     }
-    void reset() const override
-    {
-        pos = -1;
-    }
 
     static bool next_subset_all(uint64_t* __restrict curr, size_t num_words, uint64_t last_word_mask) {
         if (num_words == 0) return false;
@@ -738,31 +824,55 @@ public:
     }
 
 
-    valms getnext() const override  // override this and then invoke it alongside populating elts
+    void compute() const override
     {
-        if (++pos < totality.size())
-            return totality[pos];
-        if (done_)
-        {
-            valms empty;
-            empty.t = mtbool;
+        while (!ended()) {
+            getnext();
+        }
+        computed = true;
+        sz = totality.size();
+        sizecomputed = true;
+        reset();
+    }
+
+    const valms& getnext() const override
+    {
+        if (++pos < static_cast<long long>(totality.size())) {
+            return *totality[pos];
+        }
+        if (done_) {
+            static const valms empty = [] {
+                valms v;
+                v.t = mtbool;
+                return v;
+            }();
             return empty;
         }
-        valms r;
-        r.t = mtset;
-        // for (int i = 0; i < supersetsize; ++i)
-        // std::cout << mask_->test(i) << " ";
-        // std::cout << std::endl;
-        r.seti = subsetmaker->makesubset(mask_->data());
-        totality.push_back(r);
-        done_ = !next_subset_all(mask_->data(),mask_->num_words,last_word_mask);
-        return r;
+
+        // Reserve full powerset capacity on first step so owned_totality never reallocates
+        if (owned_totality.capacity() == 0) {
+            const size_t total = getsize();
+            owned_totality.reserve(total);
+            totality.reserve(total);
+        }
+
+        valms& slot = owned_totality.emplace_back();
+        slot.t = mtset;
+        slot.seti = subsetmaker->makesubset(mask_->data());
+        totality.push_back(&slot);
+
+        done_ = !next_subset_all(mask_->data(), mask_->num_words, last_word_mask);
+        return slot;
     }
+
     void invalidate() override
     {
         setitr::invalidate();
-        done_ = supersetsize == 0;
+        owned_totality.clear();
+        mask_->clear(); // Reset bitmask back to all zeros (empty subset)
+        done_ = false;  // Even when supersetsize == 0, P(empty) contains 1 element: the empty set
     }
+
 
     size_t getsize() const override
     {
@@ -777,9 +887,9 @@ private:
 
     setitrpowerset(const setitrpowerset& other)
     : setitr(other), // Copies t, computed, totality, pos
-      supersetitr(other.supersetitr ? other.supersetitr->clone() : nullptr),
+      supersetitr(other.supersetitr),
       supersetpos(supersetitr ? supersetitr->getitrpos() : itrpos()),
-      subsetmaker(supersetitr ? getsubsetmaker(supersetitr.get()) : nullptr),
+      subsetmaker(supersetitr ? getsubsetmaker(raw_ptr(supersetitr)) : nullptr),
       supersetsize(other.supersetsize),
       mask_(other.mask_ ? std::make_unique<setitrint>(*other.mask_) : nullptr),
       last_word_mask(other.last_word_mask),
@@ -788,9 +898,9 @@ private:
         t = mtset;
     }
 public:
-    std::unique_ptr<setitr> clone() const override
+    SETITR_ptr clone() const override
     {
-        return std::unique_ptr<setitrpowerset>(new setitrpowerset(*this));
+        return static_cast<SETITR_ptr_t<setitrpowerset>>(new setitrpowerset(*this));
     }
 
 };

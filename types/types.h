@@ -194,7 +194,7 @@ void mtconverttype1( const valms& vin, valms& vout );
 void mtconverttype2( const valms& vin, valms& vout );
 
 bool mtareequal( const valms& v1, const valms& v2 );
-bool mtareequalgenerous( const valms& v, valms& w );
+bool mtareequalgenerous( const valms& v, const valms& w );
 bool graphsequal( graphtype* g1, graphtype* g2 );
 
 

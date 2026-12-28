@@ -660,15 +660,15 @@ public:
     }
 
     virtual void clear() {
-        for (VERTEX_t i = 0; i < sz; ++i)
+        for (size_t i = 0; i < sz; ++i)
             delete
         efv[i];
 
 
         efv.clear();
-        for (VERTEX_t i = 0; i < msz; ++i)
+        for (size_t i = 0; i < msz; ++i)
         {
-            for (int j = 0; j < literals[i].size(); ++j)
+            for (size_t j = 0; j < literals[i].size(); ++j)
             {
                 if (literals[i][j].seti)
                     destroy_setitr(literals[i][j].seti);

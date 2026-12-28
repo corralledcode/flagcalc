@@ -88,36 +88,36 @@ void fast_set_minus(
     }
 }
 
-std::unique_ptr<setitrint> fast_set_symmetric_difference(const setitrint& a, const setitrint& b) {
-    const int sz_out = std::max(a.sz, b.sz);
-    auto out = std::make_unique<setitrint>(sz_out);
+SETITR_ptr_t<setitrint> fast_set_symmetric_difference(const setitrint& a, const setitrint& b) {
+    const int sz_out = std::max(a.sz_parentset, b.sz_parentset);
+    auto out = make_setitr<setitrint>(sz_out);
     if (out->num_words > 0) {
         fast_set_symmetric_difference(a, b, out->data());
     }
     return out;
 }
 
-std::unique_ptr<setitrint> fast_set_union(const setitrint& a, const setitrint& b) {
-    const int sz_out = std::max(a.sz, b.sz);
-    auto out = std::make_unique<setitrint>(sz_out);
+SETITR_ptr_t<setitrint> fast_set_union(const setitrint& a, const setitrint& b) {
+    const int sz_out = std::max(a.sz_parentset, b.sz_parentset);
+    auto out = make_setitr<setitrint>(sz_out);
     if (out->num_words > 0) {
         fast_set_union(a, b, out->data());
     }
     return out;
 }
 
-std::unique_ptr<setitrint> fast_set_intersection(const setitrint& a, const setitrint& b) {
-    const int sz_out = std::min(a.sz, b.sz);
-    auto out = std::make_unique<setitrint>(sz_out);
+SETITR_ptr_t<setitrint> fast_set_intersection(const setitrint& a, const setitrint& b) {
+    const int sz_out = std::min(a.sz_parentset, b.sz_parentset);
+    auto out = make_setitr<setitrint>(sz_out);
     if (out->num_words > 0) {
         fast_set_intersection(a, b, out->data(), out->num_words);
     }
     return out;
 }
 
-std::unique_ptr<setitrint> fast_set_minus(const setitrint& a, const setitrint& b) {
-    const int sz_out = a.sz;
-    auto out = std::make_unique<setitrint>(sz_out);
+SETITR_ptr_t<setitrint> fast_set_minus(const setitrint& a, const setitrint& b) {
+    const int sz_out = a.sz_parentset;
+    auto out = make_setitr<setitrint>(sz_out);
     if (out->num_words > 0) {
         fast_set_minus(a, b, out->data());
     }
@@ -429,7 +429,7 @@ public:
     std::vector<const setitrtuple<T>*> casts;
     // std::shared_ptr<setitr> superset;
 
-    std::unique_ptr<setitr> setops( const formulaoperator fo )  override {
+    SETITR_ptr setops( const formulaoperator fo )  override {
         LONGINT length;
         switch (fo) {
         case formulaoperator::foqdupeunion:
@@ -495,10 +495,10 @@ public: /*
         for (const setitrsubset* ptr : casts) {
             base_casts.push_back(ptr); // implicit upcast to const setitrint*
         }
-        auto po = std::make_unique<setitrfastpluralops>(base_casts);
+        auto po = make_setitr<setitrfastpluralops>(base_casts);
         auto res = po->setops(fo);
-        std::unique_ptr<setitrint> int_res(static_cast<setitrint*>(res.release()));
-        return std::make_unique<setitrsubset>(superset,);
+        setitr_ptr_t<setitrint> int_res(static_cast<setitrint*>(res.release()));
+        return make_setitr<setitrsubset>(superset,);
     }
 
     setitrfastpluralssops( const std::vector<const setitrsubset*>& casts, setitr* supersetin ) :
@@ -540,46 +540,46 @@ public:
         return true;
     }
 
-    std::unique_ptr<setitr> setops(const formulaoperator fo) override {
+    SETITR_ptr setops(const formulaoperator fo) override {
         if (casts.empty()) {
-            return std::make_unique<setitr>();
+            return make_setitr<setitr>();
         }
-        std::unique_ptr<setitr> out = nullptr;
+        SETITR_ptr out = nullptr;
         switch (fo)
         {
         case formulaoperator::foqdupeunion:
         case formulaoperator::fodupeunion: {
-            if (casts.size() == 2) out = std::make_unique<setitrdupeunion>( casts[0], casts[1]);
-            else out = std::make_unique<setitrpluraldupeunion>(casts);
+            if (casts.size() == 2) out = make_setitr<setitrdupeunion>( casts[0], casts[1]);
+            else out = make_setitr<setitrpluraldupeunion>(casts);
             break;
         }
         case formulaoperator::founion:
         case formulaoperator::foqunion: {
-            if (casts.size() == 2) out = std::make_unique<setitrunion>( casts[0], casts[1]);
-            else out = std::make_unique<setitrpluralunion>(casts);
+            if (casts.size() == 2) out = make_setitr<setitrunion>( casts[0], casts[1]);
+            else out = make_setitr<setitrpluralunion>(casts);
             break;
         }
 
         case formulaoperator::foqintersection:
         case formulaoperator::fointersection: {
-            if (casts.size() == 2) out = std::make_unique<setitrintersection>( casts[0], casts[1]);
-            else out = std::make_unique<setitrpluralintersection>(casts);
+            if (casts.size() == 2) out = make_setitr<setitrintersection>( casts[0], casts[1]);
+            else out = make_setitr<setitrpluralintersection>(casts);
             break;
         }
         case formulaoperator::fosetxor: { // Plural XOR (elements in an odd number of sets);
-            if (casts.size() == 2) out = std::make_unique<setitrsetxor>( casts[0], casts[1]);
+            if (casts.size() == 2) out = make_setitr<setitrsetxor>( casts[0], casts[1]);
             // no plural xor in slow mode for now
             break;
             }
         case formulaoperator::fosetminus:
             {
-                if (casts.size() == 2) out = std::make_unique<setitrsetminus>( casts[0], casts[1]);
+                if (casts.size() == 2) out = make_setitr<setitrsetminus>( casts[0], casts[1]);
                 break;
             }
 
-        default: out = std::make_unique<setitr>();
+        default: out = make_setitr<setitr>();
         }
-        return out;
+        return std::move(out);
     }
 
     bool boolsetops( const formulaoperator fo ) override
@@ -609,7 +609,7 @@ public:
                 b = !setsubseteq( tmpitrB, tmpitrA ) || !setsubseteq( tmpitrA, tmpitrB );
                 break;
             case formulaoperator::fomeet: {
-                auto tmp = new setitrintersection( casts[0], casts[1] );
+                auto tmp = new setitrintersection( casts[0], casts[1]);
                 b = tmp->getsize() > 0;
                 delete tmp;
                 break;}
@@ -642,7 +642,7 @@ public:
 
     }
 
-    slowsetops( const std::vector<const setitr*>& castsin ) : abstractops(castsin) {}
+    slowsetops( const std::vector<SETITR_ptr>& castsin ) : abstractops(castsin) {}
     // constructor goes here for slowsetops...
 };
 
@@ -651,7 +651,7 @@ public:
 
 class fastsetops : public abstractops {
 public:
-    const std::vector< const setitrint* > casts_int;
+    std::vector<setitrint* > casts_int;
 
     size_t setopcount(const formulaoperator fo, const size_t cutoff = INT_MAX)
     {
@@ -667,16 +667,16 @@ public:
         case formulaoperator::fosetxor:
             sz = 0;
             for (const setitrint* c : casts_int) {
-                if (c->sz > sz) sz = c->sz;
+                if (c->sz_parentset > sz) sz = c->sz_parentset;
                 if (sz >= cutoff) break;
             }
             break;
         case formulaoperator::fointersection:
         case formulaoperator::foqintersection:
         case formulaoperator::fomeet:
-            sz = (casts_int)[0]->sz;
+            sz = (casts_int)[0]->sz_parentset;
             for (const setitrint* c : casts_int) {
-                if (c->sz < sz) sz = c->sz;
+                if (c->sz_parentset < sz) sz = c->sz_parentset;
                 if (sz <= cutoff && cutoff != INT_MAX) break;
             }
             break;
@@ -745,19 +745,19 @@ public:
 
 
 
-    std::unique_ptr<setitr> setops(const formulaoperator fo) override {
+    SETITR_ptr setops(const formulaoperator fo) override {
         if (casts_int.empty()) {
-            return std::make_unique<setitr>();
+            return make_setitr<setitr>();
         }
         auto sz = setopcount(fo);
-        std::unique_ptr<setitrint> out = nullptr;
+        SETITR_ptr_t<setitrint> out = nullptr;
         switch (fo) {
         case formulaoperator::foqdupeunion:
         case formulaoperator::founion:
         case formulaoperator::foqunion:
         case formulaoperator::fodupeunion:{
             // Accumulate OR word-by-word (or copy first set, then OR the rest)
-            out = std::make_unique<setitrint>(sz);
+            out = make_setitr<setitrint>(sz);
             uint64_t* __restrict dst = out->data();
             const size_t out_words = out->num_words;
             if (out_words == 0) return out;
@@ -774,7 +774,7 @@ public:
         case formulaoperator::foqintersection:
         case formulaoperator::fointersection: {
             // Plural AND
-            out = std::make_unique<setitrint>(sz,true);
+            out = make_setitr<setitrint>(sz,true);
             uint64_t* __restrict dst = out->data();
             const size_t out_words = out->num_words;
             if (out_words == 0) return out;
@@ -789,7 +789,7 @@ public:
         }
             case formulaoperator::fosetxor: { // Plural XOR (elements in an odd number of sets);
 
-                auto out = std::make_unique<setitrint>(sz);
+                auto out = make_setitr<setitrint>(sz);
                 uint64_t* __restrict dst = out->data();
 
                 for (const setitrint* c : casts_int) {
@@ -803,7 +803,7 @@ public:
             }
         case formulaoperator::fosetminus:
             {
-                auto out = std::make_unique<setitrint>(sz);
+                auto out = make_setitr<setitrint>(sz);
                 uint64_t* __restrict dst = out->data();
 
                 if (casts_int.empty()) break;
@@ -821,7 +821,7 @@ public:
                 break;
             }
 
-        default: out = std::make_unique<setitrint>(0);
+        default: out = make_setitr<setitrint>(0);
         }
         out->invalidate();
         return out;
@@ -851,8 +851,8 @@ public:
         }
         return b;
     }
-    fastsetops( const std::vector<const setitrint*> castsin )
-    : abstractops(std::vector<const setitr*> (castsin.begin(),castsin.end())), casts_int(castsin) {}
+    fastsetops( const std::vector<setitrint*> castsin )
+    : abstractops(std::vector<SETITR_ptr> (castsin.begin(),castsin.end())), casts_int(castsin) {}
 };
 
 
@@ -862,39 +862,39 @@ public:
 class fastsetops_subset : public fastsetops
 {
 public:
-    const std::vector<const setitrsubset*> casts_subset;
-    std::unique_ptr<setitr> setops (const formulaoperator fo) override
+    const std::vector<setitrsubset*> casts_subset;
+    SETITR_ptr setops (const formulaoperator fo) override
     {
         auto out = fastsetops::setops(fo);
-        auto downcast = static_cast<setitrint*>(out.get());
-        auto subset = std::make_unique<setitrsubset>(casts_subset[0]->superset, downcast->data());
+        auto downcast = static_cast<setitrint*>(raw_ptr(out));
+        auto subset = make_setitr<setitrsubset>(casts_subset[0]->superset, downcast->data());
         return subset;
     }
     bool boolsetops(const formulaoperator fo ) override
     {
         return fastsetops::boolsetops(fo);
     }
-    fastsetops_subset( const std::vector<const setitrsubset*> castsin )
-        : fastsetops(std::vector<const setitrint*> (castsin.begin(),castsin.end())),
+    fastsetops_subset( const std::vector<setitrsubset*> castsin )
+        : fastsetops(std::vector<SETITR_ptr_t<setitrint>> (castsin.begin(),castsin.end())),
            casts_subset(castsin) {}
 };
 class fastsetops_2dwrapper : public fastsetops
 {
 public:
-    const std::vector<const setitr2dwrapper*> casts_2d;
-    std::unique_ptr<setitr> setops (const formulaoperator fo) override
+    const std::vector<setitr2dwrapper*> casts_2d;
+    SETITR_ptr setops (const formulaoperator fo) override
     {
         auto out = fastsetops::setops(fo);
-        auto downcast = static_cast<setitrint*>(out.get());
-        auto subset = std::make_unique<setitr2dwrapper>(downcast->data(), casts_2d[0]->dim);
+        auto downcast = static_cast<setitrint*>(raw_ptr(out));
+        auto subset = make_setitr<setitr2dwrapper>(downcast->data(), casts_2d[0]->dim);
         return subset;
     }
     bool boolsetops(const formulaoperator fo ) override
     {
         return fastsetops::boolsetops(fo);
     }
-    fastsetops_2dwrapper( const std::vector<const setitr2dwrapper*> castsin )
-        : fastsetops(std::vector<const setitrint*> (castsin.begin(),castsin.end())),
+    fastsetops_2dwrapper( const std::vector<setitr2dwrapper*> castsin )
+        : fastsetops(std::vector<setitrint*> (castsin.begin(),castsin.end())),
            casts_2d(castsin) {}
 };
 
@@ -905,10 +905,10 @@ public:
 class setitrtupleslowpluralops : public abstractops {
 public:
     std::vector<const setitr*> tuples;
-    std::unique_ptr<setitr> setops( const formulaoperator fo ) override {
+    SETITR_ptr setops( const formulaoperator fo ) override {
         if (tuples.empty())
-            return std::make_unique<setitr>();
-        std::unique_ptr<setitr> res = tuples.back()->clone();
+            return make_setitr<setitr>();
+        SETITR_ptr res = tuples.back()->clone();
         switch (fo) {
             case formulaoperator::foqunion:
             case formulaoperator::foqdupeunion:
@@ -920,7 +920,7 @@ public:
                         while (i >= 0)
                         {
                             auto setB = tuples[i--];
-                            res = std::make_unique<setitrtupleappend>(res.get(), setB);
+                            res = make_setitr<setitrtupleappend>(raw_ptr(res), setB);
                         }
                     }
                     return res;
@@ -977,9 +977,9 @@ public:
     const setitrtuple<T>* castA;
     const setitrtuple<T>* castB;
 
-    std::unique_ptr<setitr> setops( const formulaoperator fo )  override {
+    SETITR_ptr setops( const formulaoperator fo )  override {
         auto out = fasttupleops<T>( castA, castB, fo );
-        return std::unique_ptr<setitr>(out);
+        return SETITR_ptr(out);
     }
     bool boolsetops( const formulaoperator fo ) override {
         return fastbooltupleops<T>( castA, castB, fo );
@@ -1005,20 +1005,20 @@ public:
 
 class setitrtupleslowops : public abstractops {
 public:
-    const setitr& setA;
-    const setitr& setB;
-    std::unique_ptr<setitr> setops( const formulaoperator fo )  override {
+    setitr& setA;
+    setitr& setB;
+    SETITR_ptr setops( const formulaoperator fo )  override {
         switch (fo) {
             case formulaoperator::founion:
             case formulaoperator::fodupeunion:
-                return std::make_unique<setitrtupleappend>( &setA, &setB );
+                return make_setitr<setitrtupleappend>( &setA, &setB );
             case formulaoperator::fosetminus:
-                return std::make_unique<setitrsetminus>( &setA, &setB );
+                return make_setitr<setitrsetminus>( &setA, &setB );
             case formulaoperator::fointersection:
-                return std::make_unique<setitrintersection>( &setA, &setB );
+                return make_setitr<setitrintersection>( &setA, &setB );
             default:
                 std::cout << "tupleops (slow) called with non-set operator\n";
-                return std::make_unique<setitrunion>( &setA, &setB );
+                return make_setitr<setitrunion>( &setA, &setB );
         }
     }
     bool boolsetops( const formulaoperator fo ) override {
@@ -1059,7 +1059,7 @@ public:
         // delete tmpitrB;
         return out;
     }
-    setitrtupleslowops( const setitr* setAin, const setitr* setBin ) : abstractops({}), setA{*setAin}, setB{*setBin} {}
+    setitrtupleslowops(  setitr* setAin,  setitr* setBin ) : abstractops({}), setA{*setAin}, setB{*setBin} {}
 };
 
 
@@ -1080,19 +1080,19 @@ protected:
 public:
 
 
-    std::unique_ptr<setitr> makesubset( bool* elts ) override
+    SETITR_ptr makesubset( bool* elts ) override
     {
         std::cerr << "not implemented fastmakesubset signature\n";
         return nullptr;
-        // auto res = std::make_unique<setitrint>( elts, parentsz_ );
+        // auto res = make_setitr<setitrint>( elts, parentsz_ );
         // std::fill_n(res->data(), res->num_words, 0ULL);
-        // auto out = std::make_unique<setitrsubset>(parentitrint_.getitrpos(),std::move(res));
+        // auto out = make_setitr<setitrsubset>(parentitrint_.getitrpos(),std::move(res));
         // return out;
     };
-    std::unique_ptr<setitr> makesubset( uint64_t* slice ) override {
+    SETITR_ptr makesubset( uint64_t* slice ) override {
         const auto num_words = parentitrint_.num_words;
         // auto res_ = new uint64_t[num_words];
-        auto res_ = std::make_unique<setitrint>(parentitrint_.sz);
+        auto res_ = make_setitr<setitrint>(parentitrint_.sz_parentset);
         apply_mask_to_bitset_superset(parentitrint_.data(), parentitrint_.num_words, slice , res_->data());
         // for (int i = 0; i < parentitrint_.sz; ++i)
         // {
@@ -1109,7 +1109,7 @@ public:
     }
     int getmaxint() override
     {
-        return parentitrint_.sz-1; // dinosaur
+        return parentitrint_.sz_parentset-1; // dinosaur
     }
 
     // size_t lookupidx( const size_t idxin ) override {return parentitrint_->totality[idxin].v.iv;}
@@ -1119,20 +1119,20 @@ class fastmake2dwrappersubset : public fastmakesubset {
 public:
 
     const VERTEX_t dim;
-    std::unique_ptr<setitr> makesubset( bool* elts ) override
+    SETITR_ptr makesubset( bool* elts ) override
     {
         std::cerr << "not implemented fastmakesubset signature\n";
         return nullptr;
-        // auto res = std::make_unique<setitrint>( elts, parentsz_ );
+        // auto res = make_setitr<setitrint>( elts, parentsz_ );
         // std::fill_n(res->data(), res->num_words, 0ULL);
-        // auto out = std::make_unique<setitrsubset>(parentitrint_.getitrpos(),std::move(res));
+        // auto out = make_setitr<setitrsubset>(parentitrint_.getitrpos(),std::move(res));
         // return out;
     };
-    std::unique_ptr<setitr> makesubset( uint64_t* slice ) override {
+    SETITR_ptr makesubset( uint64_t* slice ) override {
         // const size_t num_words = (parentsz_ == 0) ? 0 : ((parentsz_ - 1) / 64) + 1;
         const auto num_words = parentitrint_.num_words;
         // auto res_ = new uint64_t[num_words];
-        auto res_ = std::make_unique<setitr2dwrapper>(dim);
+        auto res_ = make_setitr<setitr2dwrapper>(dim);
         apply_mask_to_bitset_superset(parentitrint_.data(), parentitrint_.num_words, slice , res_->data());
         // for (int i = 0; i < parentitrint_.sz; ++i)
         // {
@@ -1150,20 +1150,20 @@ class fastmakesubsetsubset : public fastmakesubset {
 public:
 
     const setitr& superset;
-    std::unique_ptr<setitr> makesubset( bool* elts ) override
+    SETITR_ptr makesubset( bool* elts ) override
     {
         std::cerr << "not implemented fastmakesubset signature\n";
         return nullptr;
-        // auto res = std::make_unique<setitrint>( elts, parentsz_ );
+        // auto res = make_setitr<setitrint>( elts, parentsz_ );
         // std::fill_n(res->data(), res->num_words, 0ULL);
-        // auto out = std::make_unique<setitrsubset>(parentitrint_.getitrpos(),std::move(res));
+        // auto out = make_setitr<setitrsubset>(parentitrint_.getitrpos(),std::move(res));
         // return out;
     };
-    std::unique_ptr<setitr> makesubset( uint64_t* slice ) override {
+    SETITR_ptr makesubset( uint64_t* slice ) override {
         // const size_t num_words = (parentsz_ == 0) ? 0 : ((parentsz_ - 1) / 64) + 1;
         const auto num_words = parentitrint_.num_words;
         // auto res_ = new uint64_t[num_words];
-        auto res_ = std::make_unique<setitrsubset>(superset);
+        auto res_ = make_setitr<setitrsubset>(superset);
         apply_mask_to_bitset_superset(parentitrint_.data(), parentitrint_.num_words, slice , res_->data());
         // for (int i = 0; i < parentitrint_.sz; ++i)
         // {
@@ -1182,17 +1182,17 @@ public:
 class slowmakesubset : public abstractmakesubset {
 public:
     const setitr& superset;
-    std::unique_ptr<setitr> makesubset( uint64_t* slice ) override
+    SETITR_ptr makesubset( uint64_t* slice ) override
     {
         // std::cout << "SLOOOOWWW: "<< superset.getsize() <<"\n";
-        auto out = std::make_unique<setitrsubset>(superset,slice);
+        auto out = make_setitr<setitrsubset>(superset,slice);
         out->invalidate();
         return out;
     };
-    std::unique_ptr<setitr> makesubset( bool* elts ) override {
+    SETITR_ptr makesubset( bool* elts ) override {
         std::cerr << "not implemented slowmakesubset signature\n";
         return nullptr;
-        // auto out = std::make_unique<setitrsubset>(superset,elts);
+        // auto out = make_setitr<setitrsubset>(superset,elts);
         // return out;
     }
     int getmaxint() override {return superset.getsize()-1;}
@@ -1203,13 +1203,13 @@ template<typename T>
 class fastmakesubsegment : public abstractmakesubsegment {
 public:
     const setitrtuple<T>& supertuple;
-    std::unique_ptr<setitr> makesubsegment( const size_t start, const size_t stop ) override {
+    SETITR_ptr makesubsegment( const size_t start, const size_t stop ) override {
         if (stop <= start)
-            return std::make_unique<setitr>();
+            return make_setitr<setitr>();
         size_t length = stop - start;
         auto newelts = static_cast<T*>(malloc(sizeof(T) * length));
         memcpy(newelts,&supertuple[start],sizeof(T)*length);
-        auto out = std::make_unique<setitrtuple<T>>( length, newelts);
+        auto out = make_setitr<setitrtuple<T>>( length, newelts);
         return out;
     }
     fastmakesubsegment( const setitrtuple<T>& supertuplein ) : supertuple{supertuplein} {}
@@ -1218,9 +1218,9 @@ public:
 class slowmakesubsegment : public abstractmakesubsegment {
 public:
     const setitr& supertuple;
-    std::unique_ptr<setitr> makesubsegment(const size_t start, const size_t stop ) {
+    SETITR_ptr makesubsegment(const size_t start, const size_t stop ) {
         auto itrpos = supertuple.getitrpos();
-        auto out = std::make_unique<setitrsubsegment>( itrpos, start, stop );
+        auto out = make_setitr<setitrsubsegment>( itrpos, start, stop );
         return out;
     }
     size_t getlength() override
@@ -1232,9 +1232,9 @@ public:
 class slowmakereverse : public abstractmakereverse {
 public:
     const setitr& supertuple;
-    std::unique_ptr<setitr> makereverse() {
+    SETITR_ptr makereverse() {
         auto itrpos = supertuple.getitrpos();
-        auto out = std::make_unique<setitrreverse>( itrpos );
+        auto out = make_setitr<setitrreverse>( itrpos );
         return out;
     }
     EDGE_t getlength() override
@@ -1245,12 +1245,12 @@ public:
 };
 
 
-abstractmakesubset* getsubsetmaker( const setitr* superset ) {
-    if (auto cast = dynamic_cast<const setitr2dwrapper*>(superset))
+abstractmakesubset* getsubsetmaker(  SETITR_ptr superset ) {
+    if (auto cast = dynamic_cast< setitr2dwrapper*>(superset))
         return new fastmake2dwrappersubset( *cast );
-    if (auto cast = dynamic_cast<const setitrsubset*>(superset))
+    if (auto cast = dynamic_cast< setitrsubset*>(superset))
         return new fastmakesubsetsubset( *cast );
-    if (auto cast = dynamic_cast<const setitrint*>(superset))
+    if (auto cast = dynamic_cast< setitrint*>(superset))
         return new fastmakesubset( *cast );
 
     return new slowmakesubset( *superset );
@@ -1288,7 +1288,7 @@ abstractmakereverse* getreversemaker( const setitr* superset ) {
 //////////////////////////////////////////////////////////////////////////
 
 
-std::unique_ptr<abstractops> getsetops( const std::vector<const setitr*> sets ) {
+std::unique_ptr<abstractops> getsetops( std::vector<SETITR_ptr> sets ) {
     bool all = true;
     int i = 0;
     bool aretheytuples = false;
@@ -1297,9 +1297,9 @@ std::unique_ptr<abstractops> getsetops( const std::vector<const setitr*> sets ) 
         all = true;
         i = 0;
         VERTEX_t dim = EMPTY_VERTEX;
-        std::vector<const setitr2dwrapper*> casts {};
+        std::vector<setitr2dwrapper*> casts {};
         while (all && i < sets.size()) {
-            if (auto cast = dynamic_cast<const setitr2dwrapper*>(sets[i]))
+            if (auto cast = dynamic_cast<setitr2dwrapper*>(sets[i]))
             {
                 casts.push_back(cast);
                 all = all && (dim == EMPTY_VERTEX || cast->dim == dim);
@@ -1316,9 +1316,9 @@ std::unique_ptr<abstractops> getsetops( const std::vector<const setitr*> sets ) 
     {
         all = true;
         i = 0;
-        std::vector<const setitrsubset*> casts {};
+        std::vector<setitrsubset*> casts {};
         while (all && i < sets.size()) {
-            if (auto cast = dynamic_cast<const setitrsubset*>(sets[i]))
+            if (auto cast = dynamic_cast<setitrsubset*>(sets[i]))
                 casts.push_back(cast);
             else
                 all = false;
@@ -1332,9 +1332,9 @@ std::unique_ptr<abstractops> getsetops( const std::vector<const setitr*> sets ) 
     {
         all = true;
         i = 0;
-        std::vector<const setitrint*> casts {};
+        std::vector<setitrint*> casts {};
         while (all && i < sets.size()) {
-            if (auto cast = dynamic_cast<const setitrint*>(sets[i]))
+            if (auto cast = dynamic_cast<setitrint*>(sets[i]))
                 casts.push_back(cast);
             else
                 all = false;
@@ -1350,40 +1350,40 @@ std::unique_ptr<abstractops> getsetops( const std::vector<const setitr*> sets ) 
 
 
 template<typename T>
-std::unique_ptr<abstractops> gettupleopshelper( const setitr* setA, const setitr* setB)
+std::unique_ptr<abstractops> gettupleopshelper(  setitr* setA,  setitr* setB)
 {
     if (auto castA = dynamic_cast<const setitrtuple<T>*>(setA))
         if (auto castB = dynamic_cast<const setitrtuple<T>*>(setB))
         {
-            return std::make_unique<setitrtuplefastops<T>>( castA, castB );
+            return make_unique<setitrtuplefastops<T>>( castA, castB );
         }
     return nullptr;
 }
 
-std::unique_ptr<abstractops> gettupleops( const setitr* setA, const setitr* setB ) {
+std::unique_ptr<abstractops> gettupleops(  setitr* setA,  setitr* setB ) {
     if (auto r = gettupleopshelper<LONGINT>(setA,setB))
         return r;
     if (auto r = gettupleopshelper<bool>(setA,setB))
         return r;
     if (auto r = gettupleopshelper<double>(setA,setB))
         return r;
-    return std::make_unique<setitrtupleslowops>( setA, setB );
+    return make_unique<setitrtupleslowops>( setA, setB );
 }
 
-std::unique_ptr<abstractops> gettupleops( const std::vector<const setitr*> sets ) {
+std::unique_ptr<abstractops> gettupleops(  std::vector< setitr*> sets ) {
     if (sets.size() == 2) {
         return gettupleops(sets[0], sets[1]);
     }
     return nullptr;
 }
 
-std::unique_ptr<abstractops> getsetops( const setitr* setA, const setitr* setB )
+std::unique_ptr<abstractops> getsetops( SETITR_ptr setA, SETITR_ptr setB )
 {
-    const std::vector<const setitr*> in {setA, setB};
+    std::vector<SETITR_ptr> in {setA, setB};
     return getsetops(in);
 };
-std::unique_ptr<abstractops> getsetop( const setitr* set ) {
-    const std::vector<const setitr*> in {set};
+std::unique_ptr<abstractops> getsetop( SETITR_ptr set ) {
+     std::vector< SETITR_ptr> in {set};
     return getsetops(in);
 }
 

@@ -1992,7 +1992,7 @@ public:
     {
         valms p1;
         p1.t = mtset;
-        nps.push_back(std::pair{"e",p1});
+        nps.emplace_back(std::pair{"e",p1});
         bindnamedparams();
     }
     bool takemeas( neighborstype* ns, const params& ps) override
@@ -3288,10 +3288,10 @@ public:
         bool res = true;
         VERTEX_t j = 0;
         while (res && j < l) {
-            std::vector<const setitr*> subset {};
+            std::vector< SETITR_ptr> subset {};
             subset.resize(n);
             for (auto i = 0; i < n; i++)
-                subset[i] = raw_ptr(itr.parent->totality[subsets[j*n + i]].seti);
+                subset[i] = raw_ptr(itr.parent->totality[subsets[j*n + i]]->seti);
             auto abstractsetops = getsetops( subset );
             if (fo == formulaoperator::fomeet)
                 if (max > 0)

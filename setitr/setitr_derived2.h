@@ -42,7 +42,7 @@ public:
         for (auto path : out)
         {
             totality[j].t = mttuple;
-            totality[j++].seti = std::make_unique<setitrtuple<VERTEX_t>>(path);
+            totality[j++].seti = make_setitr<setitrtuple<VERTEX_t>>(path);
         }
         computed = true;
         pos = -1;
@@ -102,7 +102,7 @@ public:
                 pathvalms[i].v.iv = cycle[i];
             }*/
             totality[j].t = mttuple;
-            totality[j++].seti = std::make_unique<setitrtuple<VERTEX_t>>(cycle);
+            totality[j++].seti = make_setitr<setitrtuple<VERTEX_t>>(cycle);
         }
         computed = true;
         pos = -1;
@@ -158,7 +158,7 @@ public:
                 pathvalms[i].v.iv = cycle[i];
             } */
             totality[j].t = mttuple;
-            totality[j++].seti = std::make_unique<setitrtuple<VERTEX_t>>(cycle);
+            totality[j++].seti = make_setitr<setitrtuple<VERTEX_t>>(cycle);
         }
         computed = true;
         pos = -1;
@@ -222,7 +222,7 @@ public:
         currentset = new setitr(currentchoice);
         totality.resize(pos+1);
         totality[pos].t = mttuple;
-        totality[pos].seti = std::make_unique<setitr>(std::move(currentchoice));
+        totality[pos].seti = make_setitr<setitr>(std::move(currentchoice));
         size_t index = 0;
 
         if (++(currentchoice[index].v.iv) >= respectivesizes[index])
@@ -303,7 +303,7 @@ public:
         currentset = new setitr(currentchoice);
         totality.resize(pos+1);
         totality[pos].t = mttuple;
-        totality[pos].seti = std::make_unique<setitr>(std::move(currentchoice));
+        totality[pos].seti = make_setitr<setitr>(std::move(currentchoice));
         size_t index = 0;
         if (++(currentchoice[index].v.iv) >= respectivesizes[index])
         {
@@ -375,7 +375,7 @@ public:
         currentset = new setitr(currentchoice);
         totality.resize(pos+1);
         totality[pos].t = mttuple;
-        totality[pos].seti = std::make_unique<setitr>(std::move(currentchoice));
+        totality[pos].seti = make_setitr<setitr>(std::move(currentchoice));
 
         size_t index = 0;
         if (++(currentchoice[index].v.iv) >= tosize)
@@ -526,7 +526,7 @@ public:
 
     bool endedvar;
     std::vector<VERTEX_t> sequence {};
-    std::vector<std::unique_ptr<setitr>> subsets {};
+    std::vector<SETITR_ptr> subsets {};
 
     abstractmakesubset* subsetmaker;
 
@@ -616,7 +616,7 @@ public:
             totality.resize(pos+1);
             valms u;
             u.t = mtset;
-            u.seti = std::make_unique<setitr>(tot);
+            u.seti = make_setitr<setitr>(tot);
             totality[pos] = u;
 
             EDGE_t j = supersetsize;
@@ -642,7 +642,7 @@ public:
         std::cerr << "setitrsetpartitions: ended\n";
         valms v;
         v.t = mtset;
-        v.seti = std::make_unique<setitr>();
+        v.seti = make_setitr<setitr>();
         return v;
     }
 
@@ -728,7 +728,7 @@ protected:
     const size_t numberofpartitions;
     bool computed = false;
     bool endedvar = false;
-    std::vector<std::unique_ptr<setitr>> subsets {};
+    std::vector<SETITR_ptr> subsets {};
     std::vector<EDGE_t> sequence {};
 public:
 
@@ -837,7 +837,7 @@ public:
                 }
                 valms u;
                 u.t = mtset;
-                u.seti = std::make_unique<setitr>(tot);
+                u.seti = make_setitr<setitr>(tot);
                 totality[p] = u;
             }
 
@@ -853,7 +853,7 @@ public:
         endedvar = true;
         valms v;
         v.t = mtset;
-        v.seti = std::make_unique<setitrint>(0);
+        v.seti = make_setitr<setitrint>(0);
         return v;
     }
 

@@ -786,7 +786,7 @@ bool mtareequal( const valms& v, const valms& w ) { // initially overloaded the 
     }
 }
 
-bool mtareequalgenerous( const valms& v, valms& w ) { // initially overloaded the == ops, but this seems more kosher
+bool mtareequalgenerous( const valms& v, const valms& w ) { // initially overloaded the == ops, but this seems more kosher
     if (v.t == mtuncast || w.t == mtuncast) {
         auto vbase = v;
         auto wbase = w;
@@ -831,12 +831,12 @@ bool mtareequalgenerous( const valms& v, valms& w ) { // initially overloaded th
             return false;
         }
     case mtset: {
-            SETITR_ptr scratch{};
+            // SETITR_ptr scratch{};
             // mtconverttoset(w,scratch);
-            const setitr* w_ptr = mtconverttoset_view(w, scratch);
+            // // const setitr* w_ptr = mtconverttoset_view(w, scratch);
             // mtconverttoset(w, scratch);
             // auto abstractsetops = getsetops( raw_ptr(v.seti), raw_ptr(w.seti) );
-            auto abstractsetops = getsetops( raw_ptr(v.seti), w_ptr );
+            auto abstractsetops = getsetops( raw_ptr(v.seti), w.seti );
             bool res = abstractsetops->boolsetops( formulaoperator::foe );
             // delete abstractsetops;
             return res; }

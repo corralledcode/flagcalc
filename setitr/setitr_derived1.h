@@ -13,6 +13,10 @@ public:
     const setitr* setA;
     const setitr* setB;
     public:
+    size_t getsize() const override
+    {
+        return setA->getsize() + setB->getsize();
+    }
     void compute() const override
     {
         auto Aitr = setA->getitrpos(false);
@@ -33,7 +37,7 @@ public:
         }
         totality.resize(temp.size());
         for (VERTEX_t i = 0; i < temp.size(); i++)
-            totality[i] = temp[i];
+            totality[i] = &temp[i];
         computed = true;
         reset();
         // delete Aitr;
@@ -48,54 +52,75 @@ public:
 
 class setitrunion : public setitr
 {
-    const setitr* setA;
-    const setitr* setB;
+    SETITR_ptr setA;
+    SETITR_ptr setB;
     public:
+    size_t getsize() const override
+    {
+        if (!sizecomputed)
+        {
+            if (!computed)
+                compute();
+            sz = totality.size();
+            sizecomputed = true;
+        }
+        return sz;
+    }
     void compute() const override
     {
-        auto Aitr = setA->getitrpos(false);
+        if (computed)
+            return;
+        if (setA) setA->compute();
+        if (setB) setB->compute();
+        totality.clear();
         auto Bitr = setB->getitrpos(false);
         pos = -1;
-        std::vector<valms> temp {};
         // totality.clear();
-        while (!Aitr.ended())
+        if (setA)
         {
-            temp.push_back(Aitr.getnext());
-            // totality.push_back(Aitr.getnext());
-            // claimset(temp.back());
-        }
-        while (!Bitr.ended())
-        {
-            bool found = false;
-            valms v = Bitr.getnext();
-
-            for (VERTEX_t i = 0; !found && i < temp.size(); i++)
-                found = mtareequalgenerous(temp[i], v);
-            if (!found) {
-                // claimset(v);
-                temp.push_back(v);
+            auto Aitr = setA->getitrpos(false);
+            while (!Aitr.ended())
+            {
+                totality.push_back(&Aitr.getnext());
+                // totality.push_back(Aitr.getnext());
+                // claimset(temp.back());
             }
         }
-        totality.resize(temp.size());
-        for (VERTEX_t i = 0; i < temp.size(); i++)
-            totality[i] = temp[i];
+        if (setB)
+        {
+            while (!Bitr.ended())
+            {
+                bool found = false;
+                const valms& v = Bitr.getnext();
+
+                for (VERTEX_t i = 0; !found && i < totality.size(); i++)
+                    found = mtareequalgenerous(*totality[i], v);
+                if (!found) {
+                    // claimset(v);
+                    totality.push_back(&v);
+                }
+            }
+        }
         computed = true;
+        sz = totality.size();
+        sizecomputed = true;
         reset();
-        // delete Aitr;
-        // delete Bitr;
     }
 
-    setitrunion(const setitr* a, const setitr* b) : setA{a}, setB{b}
-    {
-        compute();
-    };
-
+    setitrunion(SETITR_ptr a, SETITR_ptr b) : setA{std::move(a)}, setB{std::move(b)} {};
+    ~setitrunion() override {destroy_setitr(setA); destroy_setitr(setB);}
 };
 
 class setitrpluralunion : public setitr
 {
-    std::vector<const setitr*> sets;
+    std::vector<setitr*> sets;
 public:
+    size_t getsize() const override
+    {
+        if (!computed)
+            compute();
+        return sz;
+    }
     void compute() const override
     {
         std::vector<valms> temp {};
@@ -117,14 +142,14 @@ public:
         }
         totality.resize(temp.size());
         for (VERTEX_t i = 0; i < temp.size(); i++)
-            totality[i] = temp[i];
+            totality[i] = &temp[i];
         computed = true;
         sz = temp.size();
         sizecomputed = true;
         reset();
     }
 
-    setitrpluralunion(std::vector<const setitr*> setsin) : sets{std::move(setsin)}
+    setitrpluralunion(std::vector<setitr*> setsin) : sets{std::move(setsin)}
     {
         compute();
     };
@@ -141,6 +166,15 @@ class setitrdupeunion : public setitr
     // std::shared_ptr<setitr> setA;
     // std::shared_ptr<setitr> setB;
 
+    size_t getsize() const override
+    {
+        if (!sizecomputed)
+        {
+            sz = setA->getsize() + setB->getsize();
+            sizecomputed = true;
+        }
+        return sz;
+    }
     void compute() const override
     {
         auto Aitr = setA->getitrpos(false);
@@ -160,25 +194,46 @@ class setitrdupeunion : public setitr
 
         totality.resize(temp.size());
         for (VERTEX_t i = 0; i < temp.size(); i++)
-            totality[i] = temp[i];
+            totality[i] = &temp[i];
+        sz = totality.size();
+        sizecomputed = true;
         computed = true;
         reset();
         // delete Aitr;
         // delete Bitr;
     }
 
-    setitrdupeunion(const setitr* a, const setitr* b) : setA{a}, setB{b}
+
+
+    setitrdupeunion(const setitrdupeunion& other)
+     : setitr(other),
+       setA{other.setA},
+       setB{other.setB}
+    // , other_member{other.other_member} ...
+    {}
+
+    ~setitrdupeunion() override {delete setA; delete setB;}
+
+    SETITR_ptr clone() const override
     {
-        compute();
-    };
+        return make_setitr<setitrdupeunion>(*this);
+    }
+
+    setitrdupeunion(const setitr* a, const setitr* b) : setA{a}, setB{b} {};
 
 };
 
 class setitrpluraldupeunion : public setitr
 {
 protected:
-    std::vector<const setitr*> sets;
+    std::vector<setitr*> sets;
 public:
+    size_t getsize() const override
+    {
+        if (!computed)
+            compute();
+        return sz;
+    }
     void compute() const override
     {
         std::vector<valms> temp {};
@@ -194,12 +249,13 @@ public:
         }
         totality.resize(temp.size());
         for (VERTEX_t i = 0; i < temp.size(); i++)
-            totality[i] = temp[i];
+            totality[i] = &temp[i];
         computed = true;
+        sz = totality.size();
         reset();
     }
 
-    setitrpluraldupeunion(std::vector<const setitr*> setsin) : sets{std::move(setsin)}
+    setitrpluraldupeunion(std::vector<setitr*> setsin) : sets{std::move(setsin)}
     {
         compute();
     };
@@ -212,8 +268,14 @@ public:
 class setitrintersection : public setitr
 {
 public:
-    const setitr* setA;
-    const setitr* setB;
+    setitr* setA;
+    setitr* setB;
+    size_t getsize() const override
+    {
+        if (!computed)
+            compute();
+        return sz;
+    }
     void compute() const override
     {
         auto Aitr = setA->getitrpos(false);
@@ -262,21 +324,38 @@ public:
         }
         totality.resize(temp2.size());
         for (VERTEX_t i = 0; i < temp2.size(); i++)
-            totality[i] = temp2[i];
+            totality[i] = &temp2[i];
         computed = true;
+        sz = totality.size();
         reset();
         // delete Aitr;
         // delete Bitr;
     }
 
-    setitrintersection(const setitr* a, const setitr* b) : setA{a}, setB{b} {compute();};
+    setitrintersection(SETITR_ptr a, SETITR_ptr b)
+        : setA{a}, setB{b} {};
+
+    setitrintersection(const setitrintersection& other)
+     : setitr(other),
+       setA{other.setA},
+       setB{other.setB}
+    // , other_member{other.other_member} ...
+    {}
+
+    ~setitrintersection() override {delete setA; delete setB;}
+
+    SETITR_ptr clone() const override
+    {
+        return make_setitr<setitrintersection>(*this);
+    }
+
 
 };
 
 class setitrpluralintersection : public setitr
 {
 public:
-    std::vector<const setitr*> sets {};
+    std::vector<SETITR_ptr> sets {};
     void compute() const override
     {
         totality.clear();
@@ -306,12 +385,12 @@ public:
         }
         totality.resize(temp2.size());
         for (VERTEX_t i = 0; i < temp2.size(); i++)
-            totality[i] = temp2[i];
+            totality[i] = &temp2[i];
         computed = true;
         reset();
     }
 
-    setitrpluralintersection(std::vector<const setitr*> setsin) : sets{std::move(setsin)}
+    setitrpluralintersection(std::vector<SETITR_ptr> setsin) : sets{std::move(setsin)}
     {
         reset();
         compute();
@@ -347,7 +426,7 @@ class setitrsetminus : public setitr
         }
         totality.resize(temp.size());
         for (VERTEX_t i = 0; i < temp.size(); i++)
-            totality[i] = temp[i];
+            totality[i] = &temp[i];
         computed = true;
         reset();
         // delete Aitr;
@@ -424,7 +503,7 @@ public:
             temp.push_back(v2);
         totality.clear();
         for (auto v : temp)
-            totality.push_back(v);
+            totality.push_back(&v);
         computed = true;
         reset();
         // delete Aitr;
@@ -455,11 +534,11 @@ public:
         return stop - start;
         // return cutoff >= 0 ? cutoff : 0;
     }
-    valms getnext() const override
+    const valms& getnext() const override
     {
         valms res;
         if (++pos < totality.size())
-            return totality[pos];
+            return *totality[pos];
         if (pos >= stop-start) {
             std::cout << "indexing beyond subsegment\n";
             res.t = mtbool;
@@ -469,7 +548,7 @@ public:
         res = superset.getnext();
         totality.resize(pos + 1);
         if (pos >= 0)
-            totality[pos] = res;
+            totality[pos] = &res;
         return res;
     }
     void reset() const override
@@ -492,8 +571,8 @@ public:
         reset();
     };
     ~setitrsubsegment() override {}
-    std::unique_ptr<setitr> clone() const override {
-        return std::make_unique<setitrsubsegment>(superset,start,stop);
+    SETITR_ptr clone() const override {
+        return make_setitr<setitrsubsegment>(superset,start,stop);
     }
 
 };
@@ -510,11 +589,11 @@ public:
     {
         return superset.getsize();
     }
-    valms getnext() const  override
+    const valms& getnext() const  override
     {
         valms res;
         if (++pos < totality.size())
-            return totality[pos];
+            return *totality[pos];
         if (pos >= getsize()) {
             std::cout << "indexing beyond reversed tuple\n";
             res.t = mtbool;
@@ -534,7 +613,7 @@ public:
         size_t sz = getsize();
         totality.resize(sz);
         for (EDGE_t i = 0; i < sz; ++i)
-            totality[sz-i-1] = superset.getnext();
+            totality[sz-i-1] = &superset.getnext();
     }
     bool ended() const override
     {

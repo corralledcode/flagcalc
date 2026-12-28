@@ -20,9 +20,10 @@ using namedparams = std::vector<std::pair<std::string,valms>>;
 class setitr : public std::enable_shared_from_this<setitr> {
 protected:
 public:
-    mutable size_t sz = 0;
+    mutable size_t sz = 0; // be very careful comparing this to signed ints: it doesn't work!
     mutable bool sizecomputed = false;
-    mutable std::vector<valms> totality {};
+    mutable std::vector<const valms*> totality {};
+    mutable std::vector<valms> owned_totality {};
     itrpos getitrpos(const bool track = true) const;
     mutable bool computed = false;
     mutable LONGINT pos = -1;
@@ -30,47 +31,34 @@ public:
     {
         if (!sizecomputed)
         {
-            sizecomputed = true;
-            if (!computed)
-                compute();
             sz = totality.size();
-        };
+            sizecomputed = true;
+        }
         return sz;
     }
     measuretype t = mtdiscrete;
-    // virtual void clear()
-    // {
-        // totality.clear();
-        // computed = false;
-        // sizecomputed = false;
-        // sz = 0;
-        // reset();
-    // }
     virtual void reset() const
     {
         pos = -1;
     }
-    virtual void compute() const
-    {
-        if (computed)
-            return;
-        if (!sizecomputed)
-            sz = getsize();
-        while (pos < sz)
-            getnext();
-        computed = true;
-        reset();
-    };
+    virtual void compute() const {computed = true; sz = totality.size(); sizecomputed = true;};
     virtual bool ended() const
     {
-        return pos+1 >= getsize();
+        if (pos < 0)
+            return getsize() == 0;
+        return pos+1 >= static_cast<long long int>(getsize());
     }
-    virtual valms getnext() const
+    virtual const valms& getnext() const
     {
+        if (ended())
+        {
+            std::cerr << "indexing beyond end of setitr\n";
+            return valms{};
+        }
         if (computed)
-            return totality[++pos];
+            return *totality[++pos];
         compute();
-        return totality[++pos];
+        return *totality[++pos];
     }
     virtual bool iselt( valms v ) const {
         reset();
@@ -91,25 +79,41 @@ public:
     }
     virtual void cleanup() {totality.clear(); pos = -1;};
     setitr() {}
-    setitr( std::vector<valms> totalityin ) : totality(std::move(totalityin)) {}
+    explicit setitr( std::vector<const valms*> totalityin ) : totality(std::move(totalityin)),
+        sz{totalityin.size()}, computed{true},sizecomputed(true) {}
+    explicit setitr(std::vector<valms> ownedin)
+    : owned_totality(std::move(ownedin)),
+      sz{ownedin.size()},
+      computed{true},
+      sizecomputed{true}
+    {
+        totality.reserve(owned_totality.size());
+        for (valms& item : owned_totality) {
+            totality.push_back(&item);
+        }
+    }
+
 
     virtual ~setitr() = default;
 
-    virtual std::unique_ptr<setitr> clone() const
+    virtual SETITR_ptr clone() const
     {   // may want to add getitrpos here and make sure totality is computed
-        auto res = std::make_unique<setitr>(totality);
+        auto res = make_setitr<setitr>(totality);
         res->t = t;
         res->computed = computed;
         return res;
     }
 };
 
+
+
+
 inline valms::valms() = default;
 inline valms::~valms() = default;
 
 inline valms::valms(const valms& other)
     : t(other.t), v(other.v),
-      seti(other.seti ? other.seti->clone() : nullptr), // or nullptr if seti shouldn't be cloned
+      seti(other.seti && (other.t == mtset || other.t == mttuple) ? other.seti->clone() : nullptr), // or nullptr if seti shouldn't be cloned
       uv(other.uv) {}
 
 inline valms& valms::operator=(const valms& other)
@@ -117,7 +121,7 @@ inline valms& valms::operator=(const valms& other)
     if (this != &other) {
         t = other.t;
         v = other.v;
-        seti = other.seti ? other.seti->clone() : nullptr; // or nullptr
+        seti = other.seti && (other.t == mtset || other.t == mttuple) ? other.seti->clone() : nullptr; // or nullptr
         uv = other.uv;
     }
     return *this;
@@ -147,106 +151,36 @@ public:
     void reset() const { pos = -1; }
     size_t getsize() const { return parent->getsize(); }
 
-  /*
-    virtual const valms& getnext()
-    {
-        ++pos;
-
-        // 1. Safe fast path if already cached in parent->totality
-        if (pos >= 0 && static_cast<size_t>(pos) < parent->totality.size()) {
-            return parent->totality[pos];
-        }
-
-        // 2. Lazily advance parent only if not already marked computed and within size
-        if (!parent->computed && pos >= 0 && static_cast<size_t>(pos) < getsize()) {
-            while (parent->totality.size() <= static_cast<size_t>(pos) && !parent->ended()) {
-                parent->getnext();
-            }
-            if (static_cast<size_t>(pos) < parent->totality.size()) {
-                return parent->totality[pos];
-            }
-        }
-
-        // 3. Past the end: return safe empty sentinel (t == mtbool, false)
-        static const valms empty_val{};
-        return empty_val;
-    }
-*/
 
     virtual const valms& getnext()
     {
         pos++;
         if (parent->computed && static_cast<size_t>(pos) < parent->totality.size())
-            return parent->totality[pos];
-        if (pos < parent->totality.size())
+            return *parent->totality[pos];
+        if (pos < 0 || pos < parent->totality.size())
         {
-            return parent->totality[pos]; // No copy, returns reference into totality
+            return *parent->totality[pos]; // No copy, returns reference into totality
         } else
         {
-            if (pos < sz_)
-                while (parent->totality.size() <= pos)
+            if (pos < 0 || pos < sz_)
+                while (parent->totality.size() <= pos && pos >= 0 && !ended())
                 {
                     parent->getnext();
                 }
-            if (pos < parent->totality.size())
-                return parent->totality[pos];
+            if (pos < 0 || pos < parent->totality.size())
+                return *parent->totality[pos];
         }
         static const valms empty_val{}; // Fallback if out-of-bounds
         return empty_val;
     }
 
-    /*
-    virtual valms getnext()
-    {
-
-
-        if (ended())
-            std::cout << "itrpos.getnext() called with ended == true\n";
-        ++pos;
-        while (pos >= parent->totality.size() && !parent->ended())
-        {
-            // if (parent->pos+1 > parent->totality.size())
-            // {
-                // std::cout << "parent pos of " << parent->pos << " exceeds parent totality size of " << parent->totality.size() << "\n";
-                // parent->reset();
-            // }
-            while (parent->pos+1 < parent->totality.size())
-            {
-                std::cout << "pos " << pos << ", parent->pos == " << parent->pos << ", parent->totality.size() == " << parent->totality.size() << std::endl;
-                if (parent->ended())
-                    break;
-                std::cout << "itrpos::getnext calling parent->getnext...\n";
-                parent->getnext();
-                std::cout << "...complete\n";
-
-            }
-            if (!parent->ended())
-            {
-                // std::cout << "[2] itrpos::getnext calling parent->getnext...\n";
-                parent->getnext();
-                // std::cout << "[2] ...complete\n";
-            }
-        }
-        if (pos < parent->totality.size())
-        {
-            //std::cout << "pos == " << pos << std::endl;
-            // std::cout << "parent totality pos t == " << parent->totality[pos].t << std::endl;
-            // std::cout << "iv " << parent->totality[pos].v.iv << std::endl;
-
-            return parent->totality[pos];
-        } else {
-            std::cerr << "pos == " << pos << " exceeds parent totality size of " << parent->totality.size() << ", ended() == " << this->ended() << "\n";
-            exit(1);
-        }
-    }*/
-
-
     explicit itrpos(const setitr* p) : parent(p) {}
-    explicit itrpos(const std::shared_ptr<setitr>& parentin) : parent(parentin.get()) {}
-    explicit itrpos(const std::unique_ptr<setitr>& parentin) : parent(parentin.get()) {}
+    explicit itrpos(const std::shared_ptr<setitr>& parentin) : parent(raw_ptr(parentin)) {}
+    explicit itrpos(const std::unique_ptr<setitr>& parentin) : parent(raw_ptr(parentin)) {}
     itrpos() = default;
     ~itrpos() {}
 };
+
 inline itrpos setitr::getitrpos(const bool track) const
 {
     auto* self = const_cast<setitr*>(this);
@@ -403,6 +337,25 @@ inline void set_all_bits(uint64_t* __restrict words, size_t sz, size_t num_words
 
 
 
+
+inline void destroy_setitr(SETITR_ptr& p) {
+#if USE_SMART_SETITR
+    p.reset();
+#else
+    delete p;
+    p = nullptr;
+#endif
+}
+
+inline setitr* release_setitr(SETITR_ptr& p) {
+#if USE_SMART_SETITR
+    return p.release();
+#else
+    setitr* raw = p;
+    p = nullptr;
+    return raw;
+#endif
+}
 
 
 

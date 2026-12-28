@@ -29,30 +29,58 @@ public:
     {
         if (computed)
             return;
+
         totality.clear();
-        while (pos < 0 || pos < formulae.size())
+        owned_totality.clear();
+        pos = -1;
+
+        while (!ended()) {
             getnext();
+        }
+
         reset();
         computed = true;
     }
-    bool ended() const override {return pos+1 >= static_cast<LONGINT>(getsize());}
-    valms getnext() const override
+
+    bool ended() const override
+    {
+        return pos + 1 >= static_cast<LONGINT>(getsize());
+    }
+
+    const valms& getnext() const override
     {
         ++pos;
-        if (pos >= 0 && pos >= getsize())
-        {
-            valms v;
-            v.t = mtdiscrete;
-            v.v.iv = 0;
-            return v;
+        if (pos >= 0 && static_cast<size_t>(pos) >= getsize()) {
+            static const valms zero_val = [] {
+                valms v;
+                v.t = mtdiscrete;
+                v.v.iv = 0;
+                return v;
+            }();
+            return zero_val;
         }
-        if (pos >= totality.size())
-        {
-            if (!ef) return valms{}; // Safety guard for cloned instances
-            totality.resize(pos+1);
-            totality[pos] = ef->eval(*formulae[pos], nps, threadnumber);
+
+        if (static_cast<size_t>(pos) >= totality.size()) {
+            if (!ef) {
+                static const valms empty_val{};
+                return empty_val;
+            }
+
+            // Reserve full capacity upfront so owned_totality never reallocates
+            if (owned_totality.capacity() == 0) {
+                const size_t total = getsize();
+                owned_totality.reserve(total);
+                totality.reserve(total);
+            }
+
+            owned_totality.resize(static_cast<size_t>(pos) + 1);
+            totality.resize(static_cast<size_t>(pos) + 1);
+
+            owned_totality[pos] = ef->eval(*formulae[pos], nps, threadnumber);
+            totality[pos] = &owned_totality[pos];
         }
-        return totality[pos];
+
+        return *totality[pos];
     }
 
     setitrformulae( mrecords* recin, const WORKSPACEINDEX_t idxin, const std::vector<formulaclass*>& fcin, const namedparams& npsin,
