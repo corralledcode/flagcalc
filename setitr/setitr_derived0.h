@@ -20,10 +20,6 @@ class setitrint : public setitr {
 public:
     static constexpr size_t BITS_PER_WORD = 64;
 
-    static constexpr size_t words_for_maxint(int maxint_in) noexcept {
-        return (maxint_in < 0) ? 0 : (static_cast<size_t>(maxint_in) / BITS_PER_WORD) + 1;
-    }
-
 protected:
     std::shared_ptr<uint64_t[]> data_{};
     uint64_t* words_ = nullptr; // Always points to the active 64-bit word array
@@ -35,10 +31,10 @@ public:
     bool ended() const override
     {
         if (computed)
-            return pos >= totality.size();
+            return pos < 0 ? totality.size() == 0 : pos >= totality.size();
         if (!sizecomputed)
             getsize();
-        return pos >= set_bits;
+        return pos < 0 ? set_bits == 0 : static_cast<size_t>(pos) >= set_bits;
     }
 
     const valms& getnext() const override
@@ -59,7 +55,7 @@ public:
             sizecomputed = true;
         }
         sz = set_bits;
-        return set_bits;
+        return sz;
     }
 
     // 1. Construct from an owned std::vector<uint64_t> or shared_ptr slice
@@ -85,7 +81,7 @@ public:
     : data_(std::move(owned_words)),
       words_(raw_ptr(data_)),
       sz_parentset(szin),
-      num_words(words_for_size(szin-1))
+      num_words(words_for_size(szin))
     {
         t = mtdiscrete;
         reset();
@@ -117,13 +113,13 @@ public:
         if (num_words > 0) {
             if (fill_all) {
                 // Allocate uninitialized and write 1s once (avoids double-writing memory)
-                data_ = std::shared_ptr<uint64_t[]>(new uint64_t[num_words]);
+                data_ = std::unique_ptr<uint64_t[]>(new uint64_t[num_words]);
                 words_ = raw_ptr(data_);
                 set_all_bits(words_, sz_parentset, num_words);
                 invalidate();
             } else {
                 // Zero-initialized 64-bit array
-                data_ = std::shared_ptr<uint64_t[]>(new uint64_t[num_words]());
+                data_ = std::unique_ptr<uint64_t[]>(new uint64_t[num_words]());
                 words_ = raw_ptr(data_);
             }
         }
@@ -139,7 +135,7 @@ public:
        : setitr(other), // Copies base class state (t, pos, totality, etc.)
          sz_parentset(other.sz_parentset),
          num_words(other.num_words),
-         data_(other.num_words > 0 ? std::make_shared<uint64_t[]>(other.num_words) : nullptr),
+         data_(other.num_words > 0 ? std::make_unique<uint64_t[]>(other.num_words) : nullptr),
         set_bits(other.set_bits)
     {
         if (data_ && other.data_)
@@ -162,7 +158,7 @@ public:
         words_[i >> 6] &= ~(1ULL << (i & 63));
     }
 
-    bool iselt(valms v) const override {
+    bool iselt(const valms& v) const override {
         const int idx = v.v.iv;
         if (idx < 0 || idx >= sz_parentset) return false;
         return test(static_cast<size_t>(idx));
@@ -602,19 +598,8 @@ public:
           words_per_row(other.words_per_row),
           dim{other.dim}
     {
-        totality.clear();
-        owned_totality.clear();
-        computed = false;
-        sizecomputed = false;
-    }
-
-    size_t getsize() const override
-    {
-        if (!sizecomputed) {
-            sz = count_upper_triangle();
-            sizecomputed = true;
-        }
-        return sz;
+        set_bits = other.set_bits;
+        sizecomputed = other.sizecomputed;
     }
 
     void compute() const override

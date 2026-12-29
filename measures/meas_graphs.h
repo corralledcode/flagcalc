@@ -49,7 +49,7 @@ class Contractiongmeas : public gmeas
 public:
     neighborstype* takemeas(neighborstype* ns, const params& ps ) override {
         auto gin = ns->g;
-        auto U = ps[0].seti->getitrpos(false);
+        auto U = ps[0]->seti->getitrpos(false);
         std::vector<valms> vv {};
         for (VERTEX_t i = 0; i < gin->dim; ++i)
         {
@@ -140,8 +140,8 @@ class GraphonVEgmeas : public gmeas
 public:
     neighborstype* takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
     {
-        auto Upos = ps[0].seti->getitrpos(false);
-        auto Fpos = ps[1].seti->getitrpos(false);
+        auto Upos = ps[0]->seti->getitrpos(false);
+        auto Fpos = ps[1]->seti->getitrpos(false);
         VERTEX_t dim = Upos.getsize();
         auto gout = new graphtype(dim);
         VERTEX_t i = 0;
@@ -202,8 +202,8 @@ public:
         valms v2;
         v1.t = mtset;
         v2.t = mtset;
-        nps.emplace_back(std::pair{"U",v1});
-        nps.emplace_back(std::pair{"F",v2});
+        nps.add_parameter(v1.t, "U");
+        nps.add_parameter(v2.t, "F");
         bindnamedparams();
     }
 };
@@ -215,7 +215,7 @@ class SubgraphonUgmeas : public gmeas
 public:
     neighborstype* takemeas(neighborstype* ns, const params& ps ) override
     {
-        auto Upos = ps[0].seti->getitrpos(false);
+        auto Upos = ps[0]->seti->getitrpos(false);
         std::vector<valms> vv {};
         while (!Upos.ended())
             vv.push_back(Upos.getnext());
@@ -236,7 +236,7 @@ public:
     {
         valms v1;
         v1.t = mtset;
-        nps.emplace_back(std::pair{"U",v1});
+        nps.add_parameter(v1.t, "U");
         bindnamedparams();
     }
 };
@@ -246,8 +246,8 @@ class SubgraphonVEgmeas : public gmeas
 public:
     neighborstype* takemeas(neighborstype* ns, const params& ps ) override
     {
-        auto Vpos = ps[0].seti->getitrpos(false);
-        auto Epos = ps[1].seti->getitrpos(false);
+        auto Vpos = ps[0]->seti->getitrpos(false);
+        auto Epos = ps[1]->seti->getitrpos(false);
         std::vector<valms> vv {};
         while (!Vpos.ended())
             vv.push_back(Vpos.getnext());
@@ -281,10 +281,10 @@ public:
     {
         valms v1;
         v1.t = mtset;
-        nps.emplace_back(std::pair{"H",v1});
+        nps.add_parameter(v1.t, "H");
         valms v2;
         v2.t = mtset;
-        nps.emplace_back(std::pair{"F",v2});
+        nps.add_parameter(v2.t, "F");
         bindnamedparams();
     }
 };
@@ -296,7 +296,7 @@ public:
     neighborstype* takemeas(neighborstype* ns, const params& ps ) override
     {
         std::vector<std::string> tempstrv {};
-        tempstrv.push_back(*ps[0].v.rv);
+        tempstrv.push_back(*ps[0]->v.rv);
         auto g = igraphstyle(tempstrv);
         auto out = new neighbors(g);
         return out;
@@ -309,7 +309,7 @@ public:
     {
         valms v1;
         v1.t = mtstring;
-        nps.emplace_back(std::pair{"s",v1});
+        nps.add_parameter(v1.t, "s");
         bindnamedparams();
     }
 };
@@ -319,7 +319,7 @@ class Kgmeas : public gmeas
 public:
     neighborstype* takemeas(neighborstype* ns, const params& ps ) override
     {
-        auto dim = ps[0].v.iv;
+        auto dim = ps[0]->v.iv;
         auto g = new graphtype(dim);
         for (VERTEX_t i = 0; i < dim; ++i)
         {
@@ -339,7 +339,7 @@ public:
     {
         valms v1;
         v1.t = mtdiscrete;
-        nps.emplace_back(std::pair{"n",v1});
+        nps.add_parameter(v1.t, "n");
         bindnamedparams();
     }
 };
@@ -349,7 +349,7 @@ class Igmeas : public gmeas
 public:
     neighborstype* takemeas(neighborstype* ns, const params& ps ) override
     {
-        auto dim = ps[0].v.iv;
+        auto dim = ps[0]->v.iv;
         auto g = new graphtype(dim);
         memset(g->am,false,dim*dim*sizeof(bool));
         auto out = new neighbors(g);
@@ -363,7 +363,7 @@ public:
     {
         valms v1;
         v1.t = mtdiscrete;
-        nps.emplace_back(std::pair{"n",v1});
+        nps.add_parameter(v1.t, "n");
         bindnamedparams();
     }
 };
@@ -373,7 +373,7 @@ class Cgmeas : public gmeas
 public:
     neighborstype* takemeas(neighborstype* ns, const params& ps ) override
     {
-        auto dim = ps[0].v.iv;
+        auto dim = ps[0]->v.iv;
         if (dim < 3)
         {
             std::cerr << "Cg: n must be at least 3" << std::endl;
@@ -397,7 +397,7 @@ public:
     {
         valms v1;
         v1.t = mtdiscrete;
-        nps.emplace_back(std::pair{"n",v1});
+        nps.add_parameter(v1.t, "n");
         bindnamedparams();
     }
 };
@@ -407,7 +407,7 @@ class pPartitegmeas : public gmeas
 public:
     neighborstype* takemeas(neighborstype* ns, const params& ps ) override
     {
-        auto pitrpos = ps[0].seti->getitrpos(false);
+        auto pitrpos = ps[0]->seti->getitrpos(false);
 
         std::vector<std::vector<VERTEX_t>> vv {};
 
@@ -441,7 +441,7 @@ public:
     {
         valms v1;
         v1.t = mttuple;
-        nps.emplace_back(std::pair{"p",v1});
+        nps.add_parameter(v1.t, "p");
         bindnamedparams();
     }
 };

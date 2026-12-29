@@ -80,6 +80,7 @@ public:
         }
         clear_lower_triangle(wrapper->data(), dim, ns->g->am->view.words_per_row);
         wrapper->invalidate();
+        wrapper->reset();
         return wrapper;
     }
 
@@ -101,7 +102,7 @@ public:
 
     SETITR_ptr takemeas(neighborstype* ns, const params& ps ) override
     {
-        auto itr = make_setitr<setitrpowerset>(ps[0].seti);
+        auto itr = make_setitr<setitrpowerset>(ps[0]->seti);
         return itr;
     }
 
@@ -115,7 +116,7 @@ public:
     {
         valms v {};
         v.t = mtset;
-        nps.emplace_back(std::pair{"set",v});
+        nps.add_parameter(v.t, "set");
         bindnamedparams();
     }
     ~Pset() {
@@ -132,14 +133,14 @@ public:
         valms p1;
         valms p2;
         p1.t = mtset;
-        nps.emplace_back(std::pair{"set",p1});
+        nps.add_parameter(p1.t, "set");
         p2.t = mtdiscrete;
-        nps.emplace_back(std::pair{"idx",p2});
+        nps.add_parameter(p2.t, "idx");
         bindnamedparams();
     }
     SETITR_ptr takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
     {
-        auto itr = ps[0].seti->getitrpos(false);
+        auto itr = ps[0]->seti->getitrpos(false);
         if (itr.ended())
         {
             std::cerr << "idxs called on empty set\n";
@@ -147,7 +148,7 @@ public:
         }
 
         setitr* res = raw_ptr(itr.getnext().seti);
-        for (VERTEX_t i = 0; i < ps[1].v.iv && !itr.ended(); ++i)
+        for (VERTEX_t i = 0; i < ps[1]->v.iv && !itr.ended(); ++i)
         {
             res = raw_ptr(itr.getnext().seti);
         }

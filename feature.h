@@ -3205,10 +3205,7 @@ protected:
                 return;
             }
 
-
-            params ps {};
-            // std::vector<qclass*> variables;
-            namedparams variablenames {};
+            storedprocstruct sps;
 
             int i = 2;
             if (parsedstring.size() >= 4 && parsedstring[i] == "(")
@@ -3237,11 +3234,7 @@ protected:
                         std::cout << "Unknown stored procedure variable type " << ptype
                             << "; using " << measuretypenames[v.t] << std::endl;
                     }
-                    ps.push_back(v);
-                    // auto qc = new qclass();
-                    // qc->name = pname;
-                    // variables.push_back(qc);
-                    variablenames.push_back({pname,v});
+                    sps.nps.add_parameter(v.t,pname);
                 }
             }
 
@@ -3251,14 +3244,11 @@ protected:
 
             // std::cout << name << ": " << form << std::endl;
 
-            storedprocstruct sps;
-
             sps.name = name;
             sps.body = form;
-            sps.nps = variablenames;
             sps.a = a;
             sps.iidx = -1;
-            storedprocedures.push_back(sps);
+            storedprocedures.push_back(std::move(sps));
 
         } else
         {
@@ -3631,10 +3621,10 @@ public:
                                 else
                                     w.t = mtset;
                                 ++specialargumentcount;
-                                ips.push_back({s,w});
+                                ips.add_parameter(w.t,s);
                                 }
                             if (i >= specialargumentcount)
-                                nps.push_back({s,u});
+                                nps.add_parameter(u.t, s);
                             i++;
                         }
                         // std::cout << "\b)\n";
@@ -3925,7 +3915,8 @@ public:
                                 if (!parsedargs2[m].second.empty())
                                 {
                                     for (auto k = 0; k < parsedargs2[m].second.size(); ++k) {
-                                        a.a->nps[k].second.v.bv = stoi(parsedargs2[m].second[k]);
+                                        valms& slot = a.a->nps.replace_value(k, measuretype::mtbool);
+                                        slot.v.bv = stoi(parsedargs2[m].second[k]);
                                     }
                                     iter[iter.size()-1]->nps = a.a->nps;
                                 }
@@ -3964,17 +3955,8 @@ public:
                                 if (!parsedargs2[m].second.empty())
                                 {
                                     for (auto k = 0; k < parsedargs2[m].second.size(); ++k) {
-                                        a.a->nps[k].second.v.bv = stoi(parsedargs2[m].second[k]);
-                                        /*
-                                        switch (a.a->nps[k].second.t)
-                                        {
-                                        case measuretype::mtbool: a.a->nps[k].second.v.bv = stoi(parsedargs2[m].second[k]);
-                                            break;
-                                        case measuretype::mtdiscrete: a.a->nps[k].second.v.iv = stoi(parsedargs2[m].second[k]);
-                                            break;
-                                        case measuretype::mtcontinuous: a.a->nps[k].second.v.dv = stof(parsedargs2[m].second[k]);
-                                            break;
-                                        }*/
+                                        valms& slot = a.a->nps.replace_value(k, measuretype::mtbool);
+                                        slot.v.bv = stoi(parsedargs2[m].second[k]);
                                     }
                                     iter[iter.size()-1]->nps = a.a->nps;
                                 }
@@ -4013,7 +3995,8 @@ public:
                                 if (!parsedargs2[m].second.empty())
                                 {
                                     for (auto k = 0; k < parsedargs2[m].second.size(); ++k) {
-                                        a.a->nps[k].second.v.bv = stoi(parsedargs2[m].second[k]);
+                                        valms& slot = a.a->nps.replace_value(k, measuretype::mtbool);
+                                        slot.v.bv = stoi(parsedargs2[m].second[k]);
                                     }
                                     iter[iter.size()-1]->nps = a.a->nps;
                                 }

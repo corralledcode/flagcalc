@@ -5,6 +5,7 @@
 #ifndef FLAGCALC_SETITR_H
 #define FLAGCALC_SETITR_H
 #include "types/types.h"
+#include <deque>
 
 class setitr;
 class itrpos;
@@ -12,17 +13,95 @@ class itrpos;
 bool setsubseteq( itrpos& in1, itrpos& in2);
 bool tupleeq( itrpos& in1, itrpos& in2);
 
-using params = std::vector<valms>;
+using params = std::vector<const valms*>;
 
-using namedparams = std::vector<std::pair<std::string,valms>>;
+using namedparam = std::pair<std::string,const valms*>;
+// using namedparams = std::vector<namedparam>;
+
+#include <cstddef>
+#include <deque>
+#include <string>
+#include <utility>
+#include <vector>
+
+class namedparams
+{
+protected:
+    mutable std::deque<valms> valms_pool {};
+
+    valms& alloc_valms(measuretype type) const
+    {
+        // Construct directly inside valms_pool (no `new`, no memory leak)
+        valms& slot = valms_pool.emplace_back();
+        slot.t = type;
+        return slot;
+    }
+
+public:
+    std::vector<namedparam> params;
+    std::string shortname;
+    std::string name;
+
+    // Add a helper method on namedparams:
+    valms& replace_value(size_t idx, measuretype type = measuretype::mtuncast) {
+        valms& slot = alloc_valms(type); // Appends new mutable valms to valms_pool
+        params[idx].second = &slot;      // Points params[idx] to the new valms (valid C++!)
+        return slot;
+    }
+
+    namedparams() = default;
+
+    // Move operations: std::deque transfers its heap blocks without invalidating &v pointers!
+    namedparams(namedparams&&) noexcept = default;
+    namedparams& operator=(namedparams&&) noexcept = default;
+
+    // Copy constructor: re-binds pointers into the new object's valms_pool so they don't dangle
+    namedparams(const namedparams& other)
+        : shortname(other.shortname), name(other.name)
+    {
+        params.reserve(other.params.size());
+        for (const auto& p : other.params) {
+            if (p.second) {
+                valms& slot = valms_pool.emplace_back(*p.second);
+                params.emplace_back(p.first, &slot);
+            } else {
+                params.emplace_back(p.first, nullptr);
+            }
+        }
+    }
+
+    namedparams& operator=(const namedparams& other)
+    {
+        if (this != &other) {
+            namedparams tmp(other);
+            *this = std::move(tmp);
+        }
+        return *this;
+    }
+
+    // Subscript operators (non-const for mutation, const for read-only access)
+    namedparam& operator[](size_t idx) noexcept { return params[idx]; }
+    const namedparam& operator[](size_t idx) const noexcept { return params[idx]; }
+
+    // Size and convenience helpers
+    size_t size() const noexcept { return params.size(); }
+    bool empty() const noexcept { return params.empty(); }
+
+    void add_parameter(measuretype type, const std::string& param_name)
+    {
+        valms& v = alloc_valms(type);
+        params.emplace_back(param_name, &v);
+    }
+};
 
 
-class setitr : public std::enable_shared_from_this<setitr> {
+
+class setitr {
 protected:
 public:
     mutable size_t sz = 0; // be very careful comparing this to signed ints: it doesn't work!
     mutable bool sizecomputed = false;
-    mutable std::vector<const valms*> totality {};
+    mutable std::vector<CONSTVALMS_t> totality {};
     mutable std::vector<valms> owned_totality {};
     itrpos getitrpos(const bool track = true) const;
     mutable bool computed = false;
@@ -53,21 +132,25 @@ public:
         if (ended())
         {
             std::cerr << "indexing beyond end of setitr\n";
-            return valms{};
+            static const valms empty_val {};
+            return empty_val; // or a default constructed VALMS_t
         }
         if (computed)
             return *totality[++pos];
         compute();
         return *totality[++pos];
     }
-    virtual bool iselt( valms v ) const {
+    virtual bool iselt( const valms& v ) const {
         reset();
         while (!ended()) {
-            valms u = getnext();
+            const valms& u = getnext();
             if (mtareequal(v,u))
                 return true;
         }
         return false;
+    }
+    virtual bool iselt( CONSTVALMS_t v ) const {
+        return v ? iselt(*v) : false;
     }
     virtual void invalidate ()
     {
@@ -145,7 +228,7 @@ public:
 
     bool ended() const
     {
-        return (pos + 1 >= static_cast<size_t>(parent->getsize()));
+        return (static_cast<size_t>(pos + 1) >= static_cast<size_t>(parent->getsize()));
     }
 
     void reset() const { pos = -1; }
@@ -155,27 +238,28 @@ public:
     virtual const valms& getnext()
     {
         pos++;
-        if (parent->computed && static_cast<size_t>(pos) < parent->totality.size())
+        if (parent->computed)
             return *parent->totality[pos];
-        if (pos < 0 || pos < parent->totality.size())
+        if (pos >= 0 && pos < parent->totality.size())
         {
             return *parent->totality[pos]; // No copy, returns reference into totality
         } else
         {
-            if (pos < 0 || pos < sz_)
-                while (parent->totality.size() <= pos && pos >= 0 && !ended())
-                {
-                    parent->getnext();
-                }
-            if (pos < 0 || pos < parent->totality.size())
-                return *parent->totality[pos];
+            if (!parent->ended())
+            {
+                const valms* out = &parent->getnext();
+                while (static_cast<size_t>(pos) > parent->pos && !parent->ended())
+                    out = &parent->getnext();
+                if (!parent->ended())
+                    return *out;
+            }
         }
-        static const valms empty_val{}; // Fallback if out-of-bounds
-        return empty_val;
+        std::cerr << "itrpos::getnext(): pos=" << pos << ", parent->pos=" << parent->pos << ", parent->ended()=" << parent->ended() << std::endl;
+        return FALSE_VALMS;
     }
 
     explicit itrpos(const setitr* p) : parent(p) {}
-    explicit itrpos(const std::shared_ptr<setitr>& parentin) : parent(raw_ptr(parentin)) {}
+    // explicit itrpos(const std::shared_ptr<setitr>& parentin) : parent(raw_ptr(parentin)) {}
     explicit itrpos(const std::unique_ptr<setitr>& parentin) : parent(raw_ptr(parentin)) {}
     itrpos() = default;
     ~itrpos() {}

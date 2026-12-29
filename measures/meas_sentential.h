@@ -76,7 +76,7 @@ public:
             owned_totality.resize(static_cast<size_t>(pos) + 1);
             totality.resize(static_cast<size_t>(pos) + 1);
 
-            owned_totality[pos] = ef->eval(*formulae[pos], nps, threadnumber);
+            owned_totality[pos] = *ef->eval(*formulae[pos], nps, threadnumber);
             totality[pos] = &owned_totality[pos];
         }
 
@@ -134,17 +134,7 @@ public:
     std::unique_ptr<formulaclass> formulae;
 
     bool takemeas( neighborstype* ns, const params& ps ) override {
-        auto ef = new evalmformula(rec,ns);
-        namedparams context {};
-        int i = 0;
-        for (auto n : ps)
-            context.emplace_back(nps[i++].first,n);
-
-        const valms r = ef->eval(*formulae, context);
-        delete ef;
-        bool out;
-        mtconverttobool(r,out);
-        return out;
+        // not needed/implemented
     }
 
     bool takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
@@ -152,12 +142,12 @@ public:
         namedparams context {};
         int i = 0;
         for (auto n : ps)
-            context.emplace_back(nps[i++].first,n);
+            context.params.emplace_back(nps[i++].first,n);
 
-        const valms r = ef->eval(*formulae, context);
+        const valms* r = ef->eval(*formulae, context);
         delete ef;
         bool out;
-        mtconverttobool(r,out);
+        mtconverttobool(*r,out);
         return out;
     }
 
@@ -185,17 +175,7 @@ public:
 
 
     double takemeas( neighborstype* ns, const params& ps ) override {
-        auto ef = new evalmformula(rec,ns);
-        namedparams context {};
-        int i = 0;
-        for (auto n : ps)
-            context.emplace_back(nps[i++].first,n);
-
-        const valms r = ef->eval(*fc, context);
-        delete ef;
-        double out;
-        mtconverttocontinuous(r,out);
-        return out;
+        // not needed/implemented
     }
 
     double takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
@@ -203,12 +183,12 @@ public:
         namedparams context {};
         int i = 0;
         for (auto n : ps)
-            context.emplace_back(nps[i++].first,n);
+            context.params.emplace_back(nps[i++].first,n);
 
-        const valms r = ef->eval(*fc, context);
+        const valms* r = ef->eval(*fc, context);
         delete ef;
         double out;
-        mtconverttocontinuous(r,out);
+        mtconverttocontinuous(*r,out);
         return out;
     }
 
@@ -234,17 +214,7 @@ public:
 
 
     LONGINT takemeas( neighborstype* ns, const params& ps ) override {
-        auto ef = new evalmformula(rec,ns);
-        namedparams context {};
-        int i = 0;
-        for (auto n : ps)
-            context.emplace_back(nps[i++].first,n);
-
-        const valms r = ef->eval(*fc, context);
-        delete ef;
-        LONGINT out;
-        mtconverttodiscrete(r,out);
-        return out;
+        // not needed/implemented
     }
 
     LONGINT takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
@@ -252,12 +222,12 @@ public:
         namedparams context {};
         int i = 0;
         for (auto n : ps)
-            context.emplace_back(nps[i++].first,n);
+            context.params.emplace_back(nps[i++].first,n);
 
-        const valms r = ef->eval(*fc, context);
+        const valms* r = ef->eval(*fc, context);
         delete ef;
         LONGINT out;
-        mtconverttodiscrete(r,out);
+        mtconverttodiscrete(*r,out);
         return out;
     }
 
@@ -280,15 +250,8 @@ class formset : public set
 public:
     std::unique_ptr<formulaclass> fc;
     SETITR_ptr takemeas( neighborstype* ns, const params& ps ) override {
-        auto ef = new evalmformula(rec,ns);
-        namedparams context {};
-        int i = 0;
-        for (auto n : ps)
-            context.emplace_back(nps[i++].first,n);
-
-        valms r = ef->eval(*fc, context);
-        delete ef;
-        return mtconverttoset_own(std::move(r));
+        std::cerr << "bad branch\n";
+        exit(1);
     }
 
     SETITR_ptr takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
@@ -296,11 +259,11 @@ public:
         namedparams context {};
         int i = 0;
         for (auto n : ps)
-            context.emplace_back(nps[i++].first,n);
+            context.params.emplace_back(nps[i++].first,n);
 
-        valms r = ef->eval(*fc, context);
+        const valms *r = ef->eval(*fc, context);
         delete ef;
-        return mtconverttoset_own(std::move(r));
+        return r->seti;
     }
 
     formset( mrecords* recin , const std::vector<int>& litnumpsin,
@@ -324,17 +287,7 @@ public:
 
 
     SETITR_ptr takemeas( neighborstype* ns, const params& ps ) override {
-        auto ef = new evalmformula(rec,ns);
-        namedparams context {};
-        int i = 0;
-        for (auto n : ps)
-            context.emplace_back(nps[i++].first,n);
-
-        const valms r = ef->eval(*fc, context);
-        delete ef;
-        SETITR_ptr out;
-        mtconverttotuple(r,out);
-        return out;
+        //
     }
 
     SETITR_ptr takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
@@ -342,12 +295,12 @@ public:
         namedparams context {};
         int i = 0;
         for (auto n : ps)
-            context.push_back({nps[i++].first,n});
+            context.params.push_back({nps[i++].first,n});
 
-        const valms r = ef->eval(*fc, context);
+        const valms* r = ef->eval(*fc, context);
         delete ef;
         SETITR_ptr out;
-        mtconverttotuple(r,out);
+        mtconverttotuple(*r,out);
         return out;
     }
 
@@ -372,17 +325,6 @@ public:
     std::unique_ptr<formulaclass> fc;
 
     std::string* takemeas( neighborstype* ns, const params& ps ) override {
-        auto ef = new evalmformula(rec,ns);
-        namedparams context {};
-        int i = 0;
-        for (auto n : ps)
-            context.emplace_back(nps[i++].first,n);
-
-        const valms r = ef->eval(*fc, context);
-        delete ef;
-        std::string* out;
-        mtconverttostring(r,out);
-        return out;
     }
 
     std::string* takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
@@ -390,13 +332,11 @@ public:
         namedparams context {};
         int i = 0;
         for (auto n : ps)
-            context.emplace_back(nps[i++].first,n);
+            context.params.emplace_back(nps[i++].first,n);
 
-        const valms r = ef->eval(*fc, context);
+        const valms* r = ef->eval(*fc, context);
         delete ef;
-        std::string* out;
-        mtconverttostring(r,out);
-        return out;
+        return r->v.rv;
     }
     // Prevent accidental shallow copies that would call `delete fc` twice:
     formstring(const formstring&) = delete;
@@ -424,17 +364,7 @@ public:
     std::unique_ptr<formulaclass> fc;
 
     neighborstype* takemeas( neighborstype* ns, const params& ps ) override {
-        auto ef = new evalmformula(rec,ns);
-        namedparams context {};
-        int i = 0;
-        for (auto n : ps)
-            context.emplace_back(nps[i++].first,n);
 
-        const valms r = ef->eval(*fc, context);
-        delete ef;
-        neighborstype* out;
-        mtconverttograph(r,out);
-        return out;
     }
 
     neighborstype* takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
@@ -442,13 +372,11 @@ public:
         namedparams context {};
         int i = 0;
         for (auto n : ps)
-            context.emplace_back(nps[i++].first,n);
+            context.params.emplace_back(nps[i++].first,n);
 
-        const valms r = ef->eval(*fc, context);
+        const valms* r = ef->eval(*fc, context);
         delete ef;
-        neighborstype* out;
-        mtconverttograph(r,out);
-        return out;
+        return r->v.nsv;
     }
 
     formgraph( mrecords* recin , const std::vector<int>& litnumpsin,

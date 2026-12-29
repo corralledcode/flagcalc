@@ -268,89 +268,93 @@ public:
 class setitrintersection : public setitr
 {
 public:
-    setitr* setA;
-    setitr* setB;
-    size_t getsize() const override
-    {
-        if (!computed)
-            compute();
-        return sz;
-    }
-    void compute() const override
-    {
-        auto Aitr = setA->getitrpos(false);
-        auto Bitr = setB->getitrpos(false);
-        pos = -1;
-        std::vector<valms> temp {};
-        std::vector<valms> temp2 {};
-        // totality.clear();
-        while (!Aitr.ended())
-        {
-            temp.push_back(Aitr.getnext());
-        }
-        while (!Bitr.ended())
-        {
-            bool found = false;
-            valms v = Bitr.getnext();
-            for (VERTEX_t i = 0; !found && i < temp.size(); i++)
-                found = found || mtareequalgenerous(temp[i], v);
-            /*
-                if (v.t == temp[i].t)
-                    if (v.t == mtbool || v.t == mtdiscrete || v.t == mtcontinuous)
-                        found = found || v == temp[i];
-                    else
-                        if (v.t == mtset)
-                        {
-                            auto tmpitr1 = v.seti->getitrpos(false);
-                            auto tmpitr2 = temp[i].seti->getitrpos(false);
-                            found = found || (setsubseteq( tmpitr1, tmpitr2) && setsubseteq( tmpitr2, tmpitr1 ));
-                            delete tmpitr1;
-                            delete tmpitr2;
-                        } else
-                            if (v.t == mttuple)
-                            {
-                                auto tmpitr1 = v.seti->getitrpos(false);
-                                auto tmpitr2 = temp[i].seti->getitrpos(false);
-                                found = found || tupleeq( tmpitr1, tmpitr2);
-                                delete tmpitr1;
-                                delete tmpitr2;
-
-                            }
-                            else
-                                std::cout << "Unsupported type " << v.t << " in setitrintersection\n";
-                */
-            if (found)
-                temp2.push_back(v);
-        }
-        totality.resize(temp2.size());
-        for (VERTEX_t i = 0; i < temp2.size(); i++)
-            totality[i] = &temp2[i];
-        computed = true;
-        sz = totality.size();
-        reset();
-        // delete Aitr;
-        // delete Bitr;
-    }
+    SETITR_ptr setA;
+    SETITR_ptr setB;
 
     setitrintersection(SETITR_ptr a, SETITR_ptr b)
-        : setA{a}, setB{b} {};
+        : setA(std::move(a)), setB(std::move(b)) {}
 
-    setitrintersection(const setitrintersection& other)
-     : setitr(other),
-       setA{other.setA},
-       setB{other.setB}
-    // , other_member{other.other_member} ...
-    {}
+    ~setitrintersection() override {
+        destroy_setitr(setA);
+        destroy_setitr(setB);
+    }
 
-    ~setitrintersection() override {delete setA; delete setB;}
+    size_t getsize() const override
+    {
+        if (!sizecomputed) {
+            if (!computed) {
+                compute();
+            }
+            sz = totality.size();
+            sizecomputed = true;
+        }
+        return sz;
+    }
+
+    void compute() const override
+    {
+        if (computed) {
+            return;
+        }
+
+        totality.clear();
+        pos = -1;
+
+        if (!setA || !setB) {
+            sz = 0;
+            sizecomputed = true;
+            computed = true;
+            return;
+        }
+
+        // Materialize children first so &getnext() addresses remain stable
+        setA->compute();
+        setB->compute();
+
+        std::vector<const valms*> a_items;
+        a_items.reserve(setA->getsize());
+        auto Aitr = setA->getitrpos(false);
+        while (!Aitr.ended()) {
+            a_items.push_back(&Aitr.getnext());
+        }
+
+        auto Bitr = setB->getitrpos(false);
+        while (!Bitr.ended()) {
+            const valms& v = Bitr.getnext();
+            bool in_a = false;
+            for (size_t i = 0; !in_a && i < a_items.size(); ++i) {
+                in_a = mtareequalgenerous(*a_items[i], v);
+            }
+
+            if (in_a) {
+                // Avoid duplicate entries in totality
+                bool already_added = false;
+                for (size_t i = 0; !already_added && i < totality.size(); ++i) {
+                    already_added = mtareequalgenerous(*totality[i], v);
+                }
+                if (!already_added) {
+                    totality.push_back(&v); // Points directly into setB's stable storage
+                }
+            }
+        }
+
+        sz = totality.size();
+        sizecomputed = true;
+        computed = true;
+        reset();
+    }
 
     SETITR_ptr clone() const override
     {
-        return make_setitr<setitrintersection>(*this);
+        auto res = make_setitr<setitrintersection>(
+            setA ? setA->clone() : nullptr,
+            setB ? setB->clone() : nullptr
+        );
+        res->t = t;
+        return res;
     }
-
-
 };
+
 
 class setitrpluralintersection : public setitr
 {

@@ -201,7 +201,7 @@ public:
         } while (!unique);
         return tmpname;*/
     }
-    std::vector<neighbors*> findbin( std::string& nm );
+    std::vector<neighbors*> findbin( const std::string& nm );
     workspace() {
     }
     void copygraphs(workspace* ws)
@@ -326,27 +326,28 @@ public:
 
 };
 
-inline valms evalmformula::evalbin(params& ps)
+inline const valms* evalmformula::evalbin(const std::vector<const valms*>& ps)
 {
-    std::vector<valms> t {};
-    std::string nm = *ps[0].v.rv;
-    auto bingraphs = rec->_ws->findbin(nm);
-    for (auto b : bingraphs)
-    {
-        valms v;
-        v.t = mtgraph;
-        v.v.nsv = b;
-        t.push_back(v);
+    std::vector<valms> owned {};
+    if (!ps.empty() && ps[0] && ps[0]->v.rv) {
+        const std::string& nm = *ps[0]->v.rv;
+        auto bingraphs = rec->_ws->findbin(nm);
+        owned.reserve(bingraphs.size());
+
+        for (auto* b : bingraphs) {
+            valms& slot = owned.emplace_back();
+            slot.t = mtgraph;
+            slot.v.nsv = b;
+        }
     }
-    auto s = make_setitr<setitr>(t);
-    valms res;
-    res.t = mtset;
-    res.seti = std::move(s);
-    return res;
+
+    valms& res = alloc_valms(mtset);
+    res.seti = make_setitr<setitr>(std::move(owned));
+    return &res;
 }
 
 
-inline std::vector<neighbors*> workspace::findbin( std::string& nm )
+inline std::vector<neighbors*> workspace::findbin( const std::string& nm )
 {
     std::vector<neighbors*> result {};
     for (auto wi : items)

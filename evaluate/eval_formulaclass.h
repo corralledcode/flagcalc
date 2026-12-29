@@ -34,6 +34,7 @@ inline bool is_number(const std::string& s);
 inline bool is_real(const std::string& s);
 
 class quantifiermanager;
+class evalmformula;
 
 enum class logicalconnective {lcand, lcor};
 
@@ -201,8 +202,8 @@ public:
 
 inline int lookup_variable( const std::string& tok, namedparams& context) {
     bool found = false;
-    int i = context.size() - 1;
-    for ( ; i >= 0 && !found; --i)
+    int i = static_cast<int>(context.size()) - 1;
+    for (; i >= 0; --i)
         found = context[i].first == tok;
     if (!found)
         return -1;
@@ -336,14 +337,14 @@ public:
     THREADINDEX_t thread_count = std::thread::hardware_concurrency();
     THREADINDEX_t threadcountforeval = 1;
     graphtype* g {};
-    std::vector<std::vector<valms>> literals {{}};
+    std::vector<std::vector<const valms*>> literals {{}};
     std::map<std::string,std::pair<double (*)(std::vector<double>&),uint8_t>>*fnptrs = &global_fnptrs;
 
-    virtual valms evalbin( params& ps ) {valms v; return v;}
-    virtual valms evalpslit( const int l, namedparams& context, neighborstype* subgraph, params& ps );
-    virtual valms evalvariable( variablestruct& v, namedparams& context, const std::vector<VERTEX_t>& vidxin );
-    virtual valms evalvariablederef( variablestruct& v, namedparams& context, const std::vector<VERTEX_t>& vidxin );
-    virtual valms eval( formulaclass& fc, namedparams& context, const THREADINDEX_t threadnumber );
+    virtual const valms* evalbin( const std::vector<const valms*>& ps ) {VALMS_t v; return v;}
+    virtual const valms* evalpslit( const int l, namedparams& context, neighborstype* subgraph, params& ps );
+    virtual const valms* evalvariable( variablestruct& v, namedparams& context, const std::vector<VERTEX_t>& vidxin );
+    virtual const valms* evalvariablederef( variablestruct& v, namedparams& context, const std::vector<VERTEX_t>& vidxin );
+    virtual const valms* eval( formulaclass& fc, namedparams& context, const THREADINDEX_t threadnumber );
 
     evalformula() {}
     virtual ~evalformula()
@@ -358,6 +359,112 @@ public:
 
 
 inline bool searchfcforvariable( formulaclass* fc, std::vector<std::string> bound = {});
+
+
+void idealizeset( std::vector<const valms*>& tot, valms& res);
+
+void idealizetuple( std::vector<valms>& tot, valms& res);
+
+
+
+
+class quantifiermanager
+{
+public:
+    evalmformula* emf;
+    formulaclass& fc;
+
+    // If prepwork() is ever called more than once on the same quantifiermanager instance,
+    // clear supersetpos.clear(); before owned_supersets.clear(); so no itrpos
+    // outlives its setitr parent during re-initialization.
+
+    std::vector<SETITR_ptr> owned_supersets {};
+    std::vector<itrpos> supersetpos {};
+    VERTEX_t k = 0;
+    namedparams& context;
+    std::vector<VERTEX_t> i {};
+    // std::vector<valms> vv {};
+    size_t originalcontextsize;
+    formulaclass* criterion;
+    formulaclass* cntforquota; // for foqanyn and foqexistsnunique
+    unsigned computedcntforquota;
+    bool vacuouslytrue = false;
+    std::vector<bool> needtodeletevseti {};
+    std::vector<std::pair<VERTEX_t,VERTEX_t>> a;
+    size_t contextidxA = INT_MAX;
+    size_t contextidxB = INT_MAX;
+    THREADINDEX_t threadnumber = 0;
+    bool extractedfromaset = false; // e.g. SETD (u IN V, phi(u), u) <-- where the components are just the set elements
+    uint64_t* extractedbitmask = nullptr;
+
+    void prepwork();
+
+    bool ended();
+
+    void singleadvance();
+
+    void computenamings( namedparams& context);
+
+    void multipleadvance();
+
+    void cleanup();
+
+    void threadsafeadvance(WORKSPACEINDEX_t& pos, std::vector<valms>& ress, const THREADINDEX_t tc);
+
+    void threadsafeadvancewithcriterion(WORKSPACEINDEX_t& pos, std::vector<bool>& c, std::vector<valms*>& ress, const THREADINDEX_t tc);
+    quantifiermanager( evalmformula* emfin, formulaclass& fcin, namedparams& contextin, const THREADINDEX_t threadnumberin );
+
+    virtual ~quantifiermanager();
+
+#ifdef FLAGCALC_CUDA
+    bool checkGPUquantforfast(formulaclass& fc, unsigned int& num, unsigned int& sz)
+    {
+        const int dimm = this->emf->ns->g->dim;
+        std::vector<std::pair<std::string,valms>> c;
+        c.resize(GPUQUANTFASTDIM);
+        num = 0;
+        int l = 0;
+        while (num < GPUQUANTFASTDIM && l < fc.fcright->boundvariables.size())
+        {
+            if (fc.fcright->boundvariables[fc.fcright->boundvariables.size()-l-1]->superset)
+            {
+                valms v = emf->evalinternal(*fc.fcright->boundvariables[fc.fcright->boundvariables.size()-l-1]->superset,
+                    context,threadnumber);
+                c[num++] = {fc.fcright->boundvariables[fc.fcright->boundvariables.size()-l-1]->name, v};
+            }
+            l++;
+        }
+
+        c.resize(num);
+        int i = 0;
+        while (i < num && (c[i].first == "v" + std::to_string(i+1)))
+            ++i;
+        int j = 0;
+        while (j < i && c[j].second.seti->getsize() == dimm)
+            ++j;
+        if (i == j && i > 0)
+        {
+            sz = 1;
+            for (int k = 0; k < i; ++k)
+                sz *= dimm;
+            num = i;
+            int m = 0;
+            i = 0;
+            while (m < fc.fcright->boundvariables.size() && i < num)
+            {
+                if (fc.fcright->boundvariables[fc.fcright->boundvariables.size()-m-1]->superset)
+                {
+                    fc.fcright->boundvariables[fc.fcright->boundvariables.size()-m-1]->CUDAfastidx = i;
+                    ++i;
+                }
+                ++m;
+            }
+            return true;
+        } else
+            return false;
+    }
+#endif
+};
 
 
 

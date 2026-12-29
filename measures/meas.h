@@ -43,7 +43,7 @@ public:
     const std::string shortname;
     const std::string name;
     namedparams nps {};
-    int npssz = 0;
+    size_t npssz = 0;
     AbstractMeas( const std::string shortnamein, const std::string namein)
         : shortname{shortnamein}, name{namein} {};
     virtual ~AbstractMeas() = default;
@@ -78,14 +78,14 @@ public:
 
     void listmeasure( std::ostream* _os ) {
         *_os << "\t\t\"" << this->shortname << "\": " << this->name;
-        if (nps.size() > 0)
+        if (!nps.empty())
             *_os << ": takes ";
         bool first = true;
-        for (auto ps : nps) {
+        for (auto ps : nps.params) {
             if (!first)
                 *_os << ", ";
             first = false;
-            *_os << "\"" << ps.first << "\" (" << measuretypenames[ps.second.t] << ")";
+            *_os << "\"" << ps.first << "\" (" << measuretypenames[ps.second->t] << ")";
         }
         *_os << "\n";
     }
@@ -94,7 +94,7 @@ public:
     {
         npreferences.resize(this->nps.size());
         int i = 0;
-        for (auto np : nps)
+        for (auto np : nps.params)
         {
             npreferences[i] = i;
             ++i;

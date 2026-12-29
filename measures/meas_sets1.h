@@ -19,7 +19,7 @@ public:
 
         if (ps.size() == 1)
         {
-            auto itr = ps[0].seti->getitrpos(false);
+            auto itr = ps[0]->seti->getitrpos(false);
             std::vector<valms> v {};
             bool allint = true;
             int maxint = -1;
@@ -106,7 +106,7 @@ public:
             auto itr = s.seti->getitrpos(false);
             while (!itr.ended())
                 itr.getnext();
-            for (auto i = 0; i < ps[0].v.iv; ++i)
+            for (auto i = 0; i < ps[0]->v.iv; ++i)
             {
                 valms scopy;
                 scopy.t = mtset;
@@ -151,7 +151,7 @@ public:
     {
         if (ps.size() == 3)
         {
-            std::vector<std::vector<VERTEX_t>> walksvar = walks( ns->g, ns, ps[0].v.iv, ps[1].v.iv, ps[2].v.iv );
+            std::vector<std::vector<VERTEX_t>> walksvar = walks( ns->g, ns, ps[0]->v.iv, ps[1]->v.iv, ps[2]->v.iv );
 
             std::vector<valms> walksv {};
             for (auto w : walksvar)
@@ -187,13 +187,13 @@ public:
     {
         valms v1 {};
         v1.t = mtdiscrete;
-        nps.emplace_back(std::pair{"n",v1});
+        nps.add_parameter(v1.t, "n");
         valms v2 {};
         v2.t = mtdiscrete;
-        nps.emplace_back(std::pair{"v1",v2});
+        nps.add_parameter(v2.t, "v1");
         valms v3 {};
         v3.t = mtdiscrete;
-        nps.emplace_back(std::pair{"v2",v3});
+        nps.add_parameter(v3.t, "v2");
         bindnamedparams();
     }
     ~nWalksvset() {}
@@ -213,7 +213,7 @@ public:
         // delete v.seti;
         if (ps.size() == 1)
         {
-            std::vector<std::vector<int>> perms = getpermutations(ps[0].v.iv);
+            std::vector<std::vector<int>> perms = getpermutations(ps[0]->v.iv);
             std::vector<valms> totalitylocal {};
             for (auto p : perms)
             {
@@ -299,8 +299,8 @@ class Stuple : public set
 public:
     SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
-        auto initialsegmentmaker = getsubsegmentmaker(raw_ptr(ps[0].seti));
-        auto res = initialsegmentmaker->makesubsegment(0,ps[1].v.iv);
+        auto initialsegmentmaker = getsubsegmentmaker(raw_ptr(ps[0]->seti));
+        auto res = initialsegmentmaker->makesubsegment(0,ps[1]->v.iv);
         delete initialsegmentmaker;
         // claimsetitr(res);
         return res;
@@ -309,9 +309,9 @@ public:
     {
         valms v;
         v.t = mttuple;
-        nps.emplace_back(std::pair{"tuple",v});
+        nps.add_parameter(v.t, "tuple");
         v.t = mtdiscrete;
-        nps.emplace_back(std::pair{"n",v});
+        nps.add_parameter(v.t, "n");
         bindnamedparams();
     }
 
@@ -322,9 +322,9 @@ class Subtuple : public set
 public:
     SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
-        auto s = raw_ptr(ps[0].seti);
-        auto start = ps[1].v.iv;
-        auto stop = ps[2].v.iv;
+        auto s = raw_ptr(ps[0]->seti);
+        auto start = ps[1]->v.iv;
+        auto stop = ps[2]->v.iv;
         auto subsegmentmaker = getsubsegmentmaker(s);
         auto res = subsegmentmaker->makesubsegment(start, stop);
         delete subsegmentmaker;
@@ -334,11 +334,11 @@ public:
     {
         valms v;
         v.t = mttuple;
-        nps.emplace_back(std::pair{"tuple",v});
+        nps.add_parameter(v.t, "tuple");
         v.t = mtdiscrete;
-        nps.emplace_back(std::pair{"m",v});
+        nps.add_parameter(v.t, "m");
         v.t = mtdiscrete;
-        nps.emplace_back(std::pair{"n",v});
+        nps.add_parameter(v.t, "n");
         bindnamedparams();
     }
 
@@ -349,7 +349,7 @@ class Reversetuple : public set
 public:
     SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
-        auto s = raw_ptr(ps[0].seti);
+        auto s = raw_ptr(ps[0]->seti);
         auto reversemaker = getreversemaker(s);
         auto res = reversemaker->makereverse();
         delete reversemaker;
@@ -359,7 +359,7 @@ public:
     {
         valms v;
         v.t = mttuple;
-        nps.emplace_back(std::pair{"tuple",v});
+        nps.add_parameter(v.t, "tuple");
         bindnamedparams();
     }
 
@@ -370,8 +370,8 @@ class Tallytuple : public set
     public:
     SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
-        auto p = ps[0].seti->getitrpos(false);
-        auto s = ps[1].v.iv;
+        auto p = ps[0]->seti->getitrpos(false);
+        auto s = ps[1]->v.iv;
         if (s < 0)
         {
             while  (!p.ended())
@@ -406,10 +406,10 @@ class Tallytuple : public set
     {
         valms v;
         v.t = mttuple;
-        nps.emplace_back(std::pair{"tuple",v});
+        nps.add_parameter(v.t, "tuple");
         valms v2;
         v2.t = mtdiscrete;
-        nps.emplace_back(std::pair{"size",v2});
+        nps.add_parameter(v2.t, "size");
         bindnamedparams();
     }
 };
@@ -419,8 +419,8 @@ class Flattentuple : public set
 public:
     SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
-        auto p = ps[0].seti->getitrpos(false);
-        auto copies = ps[1].v.bv;
+        auto p = ps[0]->seti->getitrpos(false);
+        auto copies = ps[1]->v.bv;
         std::vector<valms> totality {};
         int i = 0;
         while (!p.ended())
@@ -447,10 +447,10 @@ public:
     {
         valms v;
         v.t = mttuple;
-        nps.emplace_back(std::pair{"tuple",v});
+        nps.add_parameter(v.t, "tuple");
         valms v2;
         v2.t = mtbool;
-        nps.emplace_back(std::pair{"copies?",v2});
+        nps.add_parameter(v2.t, "copies?");
         bindnamedparams();
     }
 };
@@ -502,8 +502,8 @@ public:
     {
         if (ps.size() == 2)
         {
-            VERTEX_t size = ps[1].v.iv;
-            auto setA = raw_ptr(ps[0].seti);
+            VERTEX_t size = ps[1]->v.iv;
+            auto setA = raw_ptr(ps[0]->seti);
             // f[idx] = new setitrsizedsubset(setA,size );
             // if (setA == f)
                 // std::cout << "Circular reference in Sizedsubset\n";
@@ -519,9 +519,9 @@ public:
     {
         valms v;
         v.t = mtset;
-        nps.emplace_back(std::pair{"set",v});
+        nps.add_parameter(v.t, "set");
         v.t = mtdiscrete;
-        nps.emplace_back(std::pair{"size",v});
+        nps.add_parameter(v.t, "size");
         bindnamedparams();
     }
     ~Sizedsubset()
@@ -536,7 +536,7 @@ class Setpartitionset : public set
 public:
     SETITR_ptr takemeas(neighborstype* ns, const params& ps ) override
     {
-        return make_setitr<setitrsetpartitions>(raw_ptr(ps[0].seti));
+        return make_setitr<setitrsetpartitions>(raw_ptr(ps[0]->seti));
     }
 
     SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
@@ -549,7 +549,7 @@ public:
     {
         valms v;
         v.t = mtset;
-        nps.emplace_back(std::pair{"set",v});
+        nps.add_parameter(v.t, "set");
         bindnamedparams();
     }
     ~Setpartitionset() {}
@@ -563,7 +563,7 @@ public:
     {
         if (ps.size() == 2)
         {
-            return make_setitr<setitrsetnpartitions>(raw_ptr(ps[0].seti),ps[1].v.iv);
+            return make_setitr<setitrsetnpartitions>(raw_ptr(ps[0]->seti),ps[1]->v.iv);
         }
         std::cerr << "Error in Setnpartitionset::takemeas\n";
         return nullptr;
@@ -579,10 +579,10 @@ public:
     {
         valms v;
         v.t = mtset;
-        nps.emplace_back(std::pair{"set",v});
+        nps.add_parameter(v.t, "set");
         valms v2;
         v2.t = mtdiscrete;
-        nps.emplace_back(std::pair{"size",v2});
+        nps.add_parameter(v2.t, "size");
         bindnamedparams();
     }
     ~Setnpartitionset() {}
@@ -601,7 +601,7 @@ public:
         {
             // if (f.size() <= idx)
                 // f.resize(idx+1);
-            int size = ps[0].v.iv;
+            int size = ps[0]->v.iv;
             // f[idx] = new setitrint(size-1);
             // return f[idx];
             SETITR_ptr f;
@@ -619,7 +619,7 @@ public:
     {
         valms v;
         v.t = mtdiscrete;
-        nps.emplace_back(std::pair{"n",v});
+        nps.add_parameter(v.t, "n");
         bindnamedparams();
     }
 };
@@ -656,7 +656,7 @@ class SubgraphsonUset : public set {
     SubgraphsonUset( mrecords* recin ) : set(recin, "SubgraphsonU", "Subgraphs on a vertex set U set") {
         valms v;
         v.t = mtset;
-        nps.emplace_back(std::pair{"U",v});
+        nps.add_parameter(v.t, "U");
         bindnamedparams();
     }
 
@@ -676,7 +676,7 @@ class SubgraphsonDset : public set {
     SubgraphsonDset( mrecords* recin ) : set(recin, "SubgraphsonD", "Subgraphs on an edge set D set") {
         valms v;
         v.t = mtset;
-        nps.emplace_back(std::pair{"U",v});
+        nps.add_parameter(v.t, "U");
         bindnamedparams();
     }
 };
@@ -935,7 +935,7 @@ public:
         VERTEX_t dim = ns->g->dim;
         auto gtemp = new graphtype(dim);
         copygraph(ns->g,gtemp);
-        auto itr = ps[0].seti->getitrpos(false);
+        auto itr = ps[0]->seti->getitrpos(false);
         bool* negvertices = new bool[dim];
         // memset(negvertices,true,sizeof(bool)*dim);
         for (VERTEX_t i = 0; i < dim; ++i)
@@ -965,7 +965,7 @@ public:
     Edgesset( mrecords* recin ) : set(recin, "Edgess", "Edges associated with the given set of vertices") {
         valms v;
         v.t = mtset;
-        nps.emplace_back(std::pair{"U",v});
+        nps.add_parameter(v.t, "U");
         bindnamedparams();
     }
 };
@@ -978,7 +978,7 @@ public:
     {
         auto g = ns->g;
         std::vector<std::vector<VERTEX_t>> out;
-        pathsbetweentuples(g,ns,ps[0].v.iv,ps[1].v.iv, out);
+        pathsbetweentuples(g,ns,ps[0]->v.iv,ps[1]->v.iv, out);
 
         std::vector<valms> temp {};
         for (auto p : out) {
@@ -1013,8 +1013,8 @@ public:
     {
         valms v;
         v.t = mtdiscrete;
-        nps.emplace_back(std::pair{"v1",v});
-        nps.emplace_back(std::pair{"v2",v});
+        nps.add_parameter(v.t, "v1");
+        nps.add_parameter(v.t, "v2");
         bindnamedparams();
     }
 };
@@ -1029,7 +1029,7 @@ class TupletoSet : public set
     public:
     SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
-        if (auto s = dynamic_cast<setitrtuple<LONGINT>*>(raw_ptr(ps[0].seti)))
+        if (auto s = dynamic_cast<setitrtuple<LONGINT>*>(raw_ptr(ps[0]->seti)))
         {
             if (!s->computed)
                 s->compute();
@@ -1044,7 +1044,7 @@ class TupletoSet : public set
             res->reset();
             return res;
         } else // ... add support for boolean and continuous tuples
-            if (auto* sraw = dynamic_cast<setitrtuple<double>*>(raw_ptr(ps[0].seti)))
+            if (auto* sraw = dynamic_cast<setitrtuple<double>*>(raw_ptr(ps[0]->seti)))
             {
                 if (!s->computed)
                     s->compute();
@@ -1059,8 +1059,8 @@ class TupletoSet : public set
                 return res;
             }
 
-        if (ps[0].t == mtset || ps[0].t == mttuple)
-            return ps[0].seti->clone();
+        if (ps[0]->t == mtset || ps[0]->t == mttuple)
+            return ps[0]->seti->clone();
         std::cerr << "Error in TupletoSet::takemeas: dynamic cast error, wrong type passed\n";
         exit(1);
 
@@ -1070,7 +1070,7 @@ class TupletoSet : public set
     {
         valms v {};
         v.t = mttuple;
-        nps.emplace_back(std::pair{"tuple",v});
+        nps.add_parameter(v.t, "tuple");
         bindnamedparams();
     }
 };
@@ -1084,7 +1084,7 @@ public:
     SETITR_ptr takemeas(neighborstype* ns, const params& ps) override
     {
         auto g = ns->g;
-        auto res = make_setitr<setitrpaths>(g,ns,ps[0].v.iv,ps[1].v.iv);
+        auto res = make_setitr<setitrpaths>(g,ns,ps[0]->v.iv,ps[1]->v.iv);
         return res;
     }
 
@@ -1099,8 +1099,8 @@ public:
     {
         valms v {};
         v.t = mtdiscrete;
-        nps.emplace_back(std::pair{"v1",v});
-        nps.emplace_back(std::pair{"v2",v});
+        nps.add_parameter(v.t, "v1");
+        nps.add_parameter(v.t, "v2");
         bindnamedparams();
     }
 };
@@ -1114,7 +1114,7 @@ public:
     {
         auto g = ns->g;
         std::vector<vertextype> path {};
-        pathbetweentuple(g,ns,ps[0].v.iv,ps[1].v.iv,path);
+        pathbetweentuple(g,ns,ps[0]->v.iv,ps[1]->v.iv,path);
         return new setitrtuple<int>(path);
     }
 
@@ -1144,7 +1144,7 @@ public:
     {
         auto g = ns->g;
         std::vector<VERTEX_t> path {};
-        shortpathbetweentuple(g,ns,ps[0].v.iv,ps[1].v.iv,path);
+        shortpathbetweentuple(g,ns,ps[0]->v.iv,ps[1]->v.iv,path);
         return make_setitr<setitrtuple<VERTEX_t>>(path);
     }
 
@@ -1159,8 +1159,8 @@ public:
     {
         valms v {};
         v.t = mtdiscrete;
-        nps.emplace_back(std::pair{"v1",v});
-        nps.emplace_back(std::pair{"v2",v});
+        nps.add_parameter(v.t, "v1");
+        nps.add_parameter(v.t, "v2");
         bindnamedparams();
     }
 };
@@ -1172,16 +1172,16 @@ public:
 
     SETITR_ptr takemeas(neighborstype* ns, const params& ps) override
     {
-        itrpos vsitr = ps[2].seti->getitrpos(false);
+        itrpos vsitr = ps[2]->seti->getitrpos(false);
         std::vector<VERTEX_t> vs {};
-        vs.push_back(ps[0].v.iv);
-        vs.push_back(ps[1].v.iv);
+        vs.push_back(ps[0]->v.iv);
+        vs.push_back(ps[1]->v.iv);
         while (!vsitr.ended())
             vs.push_back(vsitr.getnext().v.iv);
         auto subns = new neighborstype(findedgesgivenvertexset(ns->g,vs));
 
         // delete vsitr;
-        auto res = make_setitr<setitrpaths>(subns->g,subns,ps[0].v.iv,ps[1].v.iv);
+        auto res = make_setitr<setitrpaths>(subns->g,subns,ps[0]->v.iv,ps[1]->v.iv);
         return res;
     }
 
@@ -1196,10 +1196,10 @@ public:
     {
         valms v {};
         v.t = mtdiscrete;
-        nps.emplace_back(std::pair{"v1",v});
-        nps.emplace_back(std::pair{"v2",v});
+        nps.add_parameter(v.t, "v1");
+        nps.add_parameter(v.t, "v2");
         v.t = mtset;
-        nps.emplace_back(std::pair{"vs",v});
+        nps.add_parameter(v.t, "vs");
         bindnamedparams();
     }
 };
@@ -1210,7 +1210,7 @@ public:
 
     SETITR_ptr takemeas(neighborstype* ns, const params& ps) override
     {
-        itrpos esitr = ps[2].seti->getitrpos(false);
+        itrpos esitr = ps[2]->seti->getitrpos(false);
         std::vector<std::pair<VERTEX_t,VERTEX_t>> es {};
         while (!esitr.ended())
         {
@@ -1221,7 +1221,7 @@ public:
         auto subns = new neighborstype(findedgesgivenedgeset(ns->g,es));
 
         // delete esitr;
-        auto res = make_setitr<setitrpaths>(subns->g,subns,ps[0].v.iv,ps[1].v.iv);
+        auto res = make_setitr<setitrpaths>(subns->g,subns,ps[0]->v.iv,ps[1]->v.iv);
         return res;
     }
 
@@ -1236,10 +1236,10 @@ public:
     {
         valms v {};
         v.t = mtdiscrete;
-        nps.emplace_back(std::pair{"v1",v});
-        nps.emplace_back(std::pair{"v2",v});
+        nps.add_parameter(v.t, "v1");
+        nps.add_parameter(v.t, "v2");
         v.t = mtset;
-        nps.emplace_back(std::pair{"es",v});
+        nps.add_parameter(v.t, "es");
         bindnamedparams();
     }
 };
@@ -1253,7 +1253,7 @@ public:
     {
         auto g = ns->g;
         std::vector<std::vector<VERTEX_t>> vpath {};
-        pathsbetweentuples(g,ns,ps[0].v.iv,ps[1].v.iv, vpath);
+        pathsbetweentuples(g,ns,ps[0]->v.iv,ps[1]->v.iv, vpath);
         std::vector<valms> res {};
         for (auto path : vpath)
         {
@@ -1288,8 +1288,8 @@ public:
     {
         valms v {};
         v.t = mtdiscrete;
-        nps.emplace_back(std::pair{"v1",v});
-        nps.emplace_back(std::pair{"v2",v});
+        nps.add_parameter(v.t, "v1");
+        nps.add_parameter(v.t, "v2");
         bindnamedparams();
     }
 };
@@ -1300,7 +1300,7 @@ class Cyclesvset : public set
 public:
     SETITR_ptr takemeas(neighborstype* ns, const params& ps) override
     {
-        auto res = make_setitr<setitrcyclesv>(ns->g,ns,ps[0].v.iv);
+        auto res = make_setitr<setitrcyclesv>(ns->g,ns,ps[0]->v.iv);
         return res;
     }
     SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
@@ -1312,7 +1312,7 @@ public:
     {
         valms v {};
         v.t = mtdiscrete;
-        nps.emplace_back(std::pair{"v",v});
+        nps.add_parameter(v.t, "v");
         bindnamedparams();
     }
 
@@ -1362,14 +1362,14 @@ public:
     {
         valms p1 {};
         p1.t = mtdiscrete;
-        nps.emplace_back(std::pair{"v",p1});
+        nps.add_parameter(p1.t, "v");
         bindnamedparams();
     }
     SETITR_ptr takemeas(neighborstype* ns, const params& ps) override
     {
         graphtype* g = ns->g;
         VERTEX_t v;
-        v = ps[0].v.iv;
+        v = ps[0]->v.iv;
         auto row = make_setitr<setitrint>(g->dim);
         std::fill_n(row->data(), row->num_words, uint64_t{0});
         for (VERTEX_t i = 0; i < g->dim; ++i)
@@ -1394,14 +1394,14 @@ public:
     {
         valms p1 {};
         p1.t = mtdiscrete;
-        nps.emplace_back(std::pair{"v",p1});
+        nps.add_parameter(p1.t, "v");
         bindnamedparams();
     }
     SETITR_ptr takemeas(neighborstype* ns, const params& ps) override
     {
         graphtype* g = ns->g;
         VERTEX_t v;
-        v = ps[0].v.iv;
+        v = ps[0]->v.iv;
 
         std::vector<valms> res {};
         for (VERTEX_t i = 0; i < v; i++)
@@ -1442,7 +1442,7 @@ public:
     SETITR_ptr takemeas(neighborstype* ns, const params& ps) override
     {
         graphtype* g = ns->g;
-        auto e = ps[0].seti->getitrpos(false);
+        auto e = ps[0]->seti->getitrpos(false);
         auto e1 = e.getnext();
         auto e2 = e.getnext();
         // delete e;
@@ -1512,15 +1512,15 @@ public:
     {
         valms p1;
         p1.t = mtset;
-        nps.emplace_back(std::pair{"set",p1});
+        nps.add_parameter(p1.t, "set");
         bindnamedparams();
     }
     SETITR_ptr takemeas(neighborstype* ns, const params& ps) override
     {
         graphtype* g = ns->g;
 //        if (ps.size() == 1) {
-            auto s = ps[0].seti->getitrpos(false);
-            // if (std::shared_ptr<setitrint> s = dynamic_cast<std::shared_ptr<setitrint>>(ps[0].seti))
+            auto s = ps[0]->seti->getitrpos(false);
+            // if (std::shared_ptr<setitrint> s = dynamic_cast<std::shared_ptr<setitrint>>(ps[0]->seti))
             // {
             auto S = static_cast<bool*>(malloc(g->dim * sizeof(bool)));
             memset(S,false,g->dim*sizeof(bool));
@@ -1663,7 +1663,7 @@ public:
             for (VERTEX_t j = 0; j < dim; j++)
                 in2[i*dim + j] = ns->g->am->view.get_edge(i,j);
         memcpy (out,in1,dim*dim*sizeof(VERTEX_t));
-        for (VERTEX_t i = 0; i < ps[0].v.iv; i++)
+        for (VERTEX_t i = 0; i < ps[0]->v.iv; i++)
         {
             squarematrixmultiply(out,in1,in2,dim);
             memcpy(in1,out,dim * dim * sizeof(VERTEX_t));
@@ -1722,7 +1722,7 @@ public:
             for (VERTEX_t j = 0; j < dim; ++j)
                 in2[i*dim + j] = ns->g->am->view.get_edge(i,j);
         memcpy (out,in1,dim*dim*sizeof(VERTEX_t));
-        for (VERTEX_t i = 0; i < ps[0].v.iv; i++)
+        for (VERTEX_t i = 0; i < ps[0]->v.iv; i++)
         {
             squarematrixmultiply(out,in1,in2,dim);
             memcpy(in1,out,dim * dim * sizeof(VERTEX_t));
@@ -1812,12 +1812,12 @@ public:
     {
         valms v;
         v.t = mtset;
-        nps.emplace_back(std::pair{"tuple of tuples",v});
+        nps.add_parameter(v.t, "tuple of tuples");
         bindnamedparams();
     }
     SETITR_ptr takemeas( neighborstype* ns, const params& ps) override
     {
-        auto itr = make_setitr<setitrchoicefunctions>(raw_ptr(ps[0].seti));
+        auto itr = make_setitr<setitrchoicefunctions>(raw_ptr(ps[0]->seti));
         return itr;
     }
     SETITR_ptr takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
@@ -1835,12 +1835,12 @@ public:
     {
         valms v;
         v.t = mtset;
-        nps.emplace_back(std::pair{"tuple of tuples",v});
+        nps.add_parameter(v.t, "tuple of tuples");
         bindnamedparams();
     }
     SETITR_ptr takemeas( neighborstype* ns, const params& ps) override
     {
-        auto itr = make_setitr<setitrchoicefunctions2>(*ps[0].seti);
+        auto itr = make_setitr<setitrchoicefunctions2>(*ps[0]->seti);
         return itr;
     }
     SETITR_ptr takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
@@ -1858,14 +1858,14 @@ public:
         valms v1;
         valms v2;
         v1.t = mtdiscrete;
-        nps.emplace_back(std::pair{"From set size",v1});
+        nps.add_parameter(v1.t, "From set size");
         v2.t = mtdiscrete;
-        nps.emplace_back(std::pair{"To set size",v2});
+        nps.add_parameter(v2.t, "To set size");
         bindnamedparams();
     }
     SETITR_ptr takemeas( neighborstype* ns, const params& ps) override
     {
-        auto itr = make_setitr<setitrmaps>(ps[0].v.iv, ps[1].v.iv);
+        auto itr = make_setitr<setitrmaps>(ps[0]->v.iv, ps[1]->v.iv);
         return itr;
     }
     SETITR_ptr takemeas( const WORKSPACEINDEX_t idx, const params& ps) override

@@ -13,6 +13,7 @@
 #include <functional>
 #include <numeric>
 #include <stdexcept>
+#include <deque>
 
 // #include "workspace.h"
 // #include "workspace.h"
@@ -370,20 +371,37 @@ public:
 
 class evalmformula : public evalformula
 {
+protected:
+    mutable std::deque<valms> eval_pool {};
+
+
     void quantifiermultipleadvance( formulaclass &fc, std::vector<itrpos*> &supersetpos, int &k, std::vector<std::pair<std::string,valms>> &context, std::vector<int> &i, std::vector<std::pair<int,int>> &a );
     int partitionforsort( std::vector<int> &arr, int start, int end, formulaclass* fc, namedparams& context, std::vector<valms>* v, const THREADINDEX_t threadnumber );
     void quickSort( std::vector<int> &arr, int start, int end, formulaclass* fc, namedparams& context, std::vector<valms>* v, const THREADINDEX_t threadnumber );
 
 public:
+    valms& alloc_valms(measuretype type = measuretype::mtuncast) const {
+        valms& slot = eval_pool.emplace_back();
+        slot.t = type;
+        return slot;
+    }
+
+    // valms& replace_value(size_t idx, measuretype type = measuretype::mtuncast) {
+        // valms& slot = alloc_valms(type); // Appends new mutable valms to valms_pool
+        // eval_poo[idx].second = &slot;      // Points params[idx] to the new valms (valid C++!)
+        // return slot;
+    // }
+
+
 
     WORKSPACEINDEX_t idx = EMPTY_WORKSPACEINDEX;
     neighborstype* ns {};
     mrecords* rec;
 
-    valms evalbin( params& ps ) override;
-    valms evalpslit( const int l, namedparams& nps, neighborstype* subgraph, params& ps ) override;
-    valms eval( formulaclass& fc, namedparams& context, const THREADINDEX_t threadnumber = 0) override;
-    valms evalinternal( formulaclass& fc, namedparams& context, const THREADINDEX_t threadnumber );
+    const valms* evalbin(const std::vector<const valms*>& ps) override;
+    const valms* evalpslit( const int l, namedparams& nps, neighborstype* subgraph, params& ps ) override;
+    const valms* eval( formulaclass& fc, namedparams& context, const THREADINDEX_t threadnumber = 0) override;
+    const valms* evalinternal( formulaclass& fc, namedparams& context, const THREADINDEX_t threadnumber );
     void threadevalcriterion(formulaclass* fc, formulaclass* criterion, namedparams* context, bool* c, valms* res, const THREADINDEX_t threadnumber);
     void threadeval(formulaclass* fc, namedparams* context, valms* res, const THREADINDEX_t threadnumber);
     void partitionmerge( formulaclass* fc, namedparams* context, WORKSPACEINDEX_t contextidxA, WORKSPACEINDEX_t contextidxB,
@@ -404,43 +422,12 @@ public:
     evalmformula( mrecords* recin, const WORKSPACEINDEX_t in );
     evalmformula( mrecords* recin, neighborstype* nsin );
     ~evalmformula() {}
+
+    void clear_pool() const {
+        eval_pool.clear();
+    }
 };
 
-
-/*
-inline mrecords* duperec( const mrecords* recin )
-{
-    auto res = new mrecords();
-    res->sz = recin->sz;
-    res->msz = recin->msz;
-    res->thread_count = recin->thread_count;
-    res->gptrs = recin->gptrs;
-    res->nsptrs = recin->nsptrs;
-    res->boolrecs = recin->boolrecs;
-    res->intrecs = recin->intrecs;
-    res->doublerecs = recin->doublerecs;
-    res->setrecs.res = {};
-    for (auto s : recin->setrecs.res)
-    {
-        auto news = new setitr();
-        news->totality = (*s)->totality;
-        res->setrecs.res.push_back(&news);
-    }
-    res->tuplerecs.res = {};
-    for (auto p : recin->tuplerecs.res)
-    {
-        auto newp = new setitr();
-        newp->totality = (*p)->totality;
-        res->tuplerecs.res.push_back(&newp);
-    }
-    res->stringrecs = recin->stringrecs;
-    res->graphrecs = recin->graphrecs;
-    res->uncastrecs = recin->uncastrecs;
-    res->m = recin->m;
-    res->efv = recin->efv;
-    res->literals = recin->literals;
-
-} */
 
 template<typename T>
 class thrrecords : public precords<T>
@@ -727,14 +714,16 @@ inline THREADINDEX_t evalmformula::setthreadcountforeval( const THREADINDEX_t in
         literals[i] = literalszero;
         for (VERTEX_t j = 0; j < literalszero.size(); ++j)
         {
-            if (literalszero[j].t == mtset || literalszero[j].t == mttuple)
+            if (literalszero[j]->t == mtset || literalszero[j]->t == mttuple)
             {
                 // keep the smart pointer from going out of scope too soon
                 // auto sp = literalszero[j].seti->clone();
-                rec->duplicatedSmartPtr.push_back(literalszero[j].seti->clone());
+                // rec->duplicatedSmartPtr.push_back(literalszero[j].seti->clone());
 
                 // get the raw pointer safely if a function requires it
-                literals[i][j].seti = std::move(rec->duplicatedSmartPtr.back());
+
+                literals[i][j] = literalszero[j];
+                // literals[i][j].seti = std::move(rec->duplicatedSmartPtr.back());
                 // literals[i][j].owns_seti = false;
             }
         }
@@ -743,7 +732,7 @@ inline THREADINDEX_t evalmformula::setthreadcountforeval( const THREADINDEX_t in
 }
 
 
-inline valms evalmformula::evalpslit( const int l, namedparams& context, neighborstype* subgraph, params& ps )
+inline const valms* evalmformula::evalpslit( const int l, namedparams& context, neighborstype* subgraph, params& ps )
 {
     ams a = rec->lookup(l);
 
@@ -782,39 +771,41 @@ inline valms evalmformula::evalpslit( const int l, namedparams& context, neighbo
 //    if (psin.size() != tmpps.size())
 //        std::cout << "ps l == " << l << ", psin.size == " << psin.size() << ", tmpps.size() == " << tmpps.size() << std::endl;
 
+    std::vector<valms> converted_ps(tmpps.size());
     for (VERTEX_t i = 0; i < tmpps.size(); ++i)
     {
-        valms tempps = tmpps[i].second;
-        mtconverttype1(ps[i],tempps);
-        ps[i] = tempps;
+        if (!ps[i] || !tmpps[i].second) {
+            continue;
+        }
+        converted_ps[i].t = tmpps[i].second->t;
+        mtconverttype1(*ps[i], converted_ps[i]);
+        ps[i] = &converted_ps[i];
     }
-
-    valms r;
-    r.t = a.t;
+    valms& r = alloc_valms(a.t);
     if (subgraph)
     {
         switch (r.t)
         {
 
         case measuretype::mtbool: r.v.bv = dynamic_cast<crit*>(a.a)->takemeas(subgraph,context,ps);
-            return r;
+            return &r;
         case measuretype::mtdiscrete: r.v.iv = dynamic_cast<tally*>(a.a)->takemeas(subgraph,context,ps);
-            return r;
+            return &r;
         case measuretype::mtcontinuous: r.v.dv = dynamic_cast<meas*>(a.a)->takemeas(subgraph,context,ps);
-            return r;
+            return &r;
         case measuretype::mtset: r.seti = dynamic_cast<set*>(a.a)->takemeas(subgraph,context,ps);
-            return r;
+            return &r;
         case measuretype::mttuple: r.seti = dynamic_cast<set*>(a.a)->takemeas(subgraph,context,ps);
-            return r;
+            return &r;
         case measuretype::mtstring: r.v.rv = dynamic_cast<strmeas*>(a.a)->takemeas(subgraph,context,ps);
-            return r;
+            return &r;
         case measuretype::mtgraph: r.v.nsv = dynamic_cast<gmeas*>(a.a)->takemeas(subgraph,context,ps);
-            return r;
+            return &r;
         case measuretype::mtuncast:
                 valms* vptr = new valms();
                 *vptr = dynamic_cast<uncastmeas*>(a.a)->takemeas(subgraph,context,ps);
                 r.uv = vptr;
-            return r;
+            return &r;
         }
 
     }
@@ -824,47 +815,47 @@ inline valms evalmformula::evalpslit( const int l, namedparams& context, neighbo
         {
 
         case measuretype::mtbool: r.v.bv = dynamic_cast<crit*>(a.a)->takemeas(idx,context,ps);
-            return r;
+            return &r;
         case measuretype::mtdiscrete: r.v.iv = dynamic_cast<tally*>(a.a)->takemeas(idx,context,ps);
-            return r;
+            return &r;
         case measuretype::mtcontinuous: r.v.dv = dynamic_cast<meas*>(a.a)->takemeas(idx,context,ps);
-            return r;
+            return &r;
         case measuretype::mtset: r.seti = dynamic_cast<set*>(a.a)->takemeas(idx,context,ps);
-            return r;
+            return &r;
         case measuretype::mttuple: r.seti = dynamic_cast<set*>(a.a)->takemeas(idx,context,ps);
-            return r;
+            return &r;
         case measuretype::mtstring: r.v.rv = dynamic_cast<strmeas*>(a.a)->takemeas(idx,context,ps);
-            return r;
+            return &r;
         case measuretype::mtgraph: r.v.nsv = dynamic_cast<gmeas*>(a.a)->takemeas(idx,context,ps);
-            return r;
+            return &r;
         case measuretype::mtuncast:
             valms* vptr = new valms();
             *vptr = dynamic_cast<uncastmeas*>(a.a)->takemeas(idx,context,ps);
             r.uv = vptr;
-            return r;
+            return &r;
         }
     switch (r.t)
     {
 
         case measuretype::mtbool: r.v.bv = dynamic_cast<crit*>(a.a)->takemeas(ns,context,ps);
-            return r;
+            return &r;
         case measuretype::mtdiscrete: r.v.iv = dynamic_cast<tally*>(a.a)->takemeas(ns,context,ps);
-            return r;
+            return &r;
         case measuretype::mtcontinuous: r.v.dv = dynamic_cast<meas*>(a.a)->takemeas(ns,context,ps);
-            return r;
+            return &r;
         case measuretype::mtset: r.seti = dynamic_cast<set*>(a.a)->takemeas(ns,context,ps);
-            return r;
+            return &r;
         case measuretype::mttuple: r.seti = dynamic_cast<set*>(a.a)->takemeas(ns,context,ps);
-            return r;
+            return &r;
         case measuretype::mtstring: r.v.rv = dynamic_cast<strmeas*>(a.a)->takemeas(ns,context,ps);
-            return r;
+            return &r;
         case measuretype::mtgraph: r.v.nsv = dynamic_cast<gmeas*>(a.a)->takemeas(ns,context,ps);
-            return r;
+            return &r;
         case measuretype::mtuncast:
             valms* vptr = new valms();
             *vptr = dynamic_cast<uncastmeas*>(a.a)->takemeas(ns,context,ps);
             r.uv = vptr;
-            return r;
+            return &r;
     }
 
 }
@@ -982,7 +973,7 @@ inline py::object callpythonmethod( neighborstype* ns, const params& ps, const p
         // way to avoid the overhead of calculating this each time?
 
         py::dict kwargs {};
-        for (auto ip : ips) {
+        for (auto ip : ips.params) {
             if (ip.first == "adjmatrix") {
                 py::array_t<bool> array({dim,dim});
                 py::buffer_info buf = array.request();
@@ -1042,12 +1033,12 @@ inline py::object callpythonmethod( neighborstype* ns, const params& ps, const p
 
         for (auto a : ps) {
             const char* s = nps[i].first.c_str();
-            while (a.t == mtuncast)
-                a = *a.uv;
-            if (a.t == mtset || a.t == mttuple)
-                kwargs[s] = translatesetitrtopython(std::move(a.seti));
+            while (a->t == mtuncast)
+                a = a->uv;
+            if (a->t == mtset || a->t == mttuple)
+                kwargs[s] = translatesetitrtopython(std::move(a->seti));
             else
-                kwargs[s] = translatemttopython(a);
+                kwargs[s] = translatemttopython(*a);
             i++;
         }
         // for (auto a : kwargs)

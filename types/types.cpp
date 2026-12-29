@@ -5,25 +5,25 @@
 #include "types.h"
 #include "../setitr/setitr_derived0.h"
 
-valms to_mtbool( const valms v )
+valms to_mtbool( const valms& vin )
 {
     valms res;
     res.t = mtbool;
-    switch (v.t)
+    switch (vin.t)
     {
     case mtbool:
         {
-            res.v.bv = v.v.bv;
+            res.v.bv = vin.v.bv;
             break;
         }
     case mtdiscrete:
         {
-            res.v.bv = (bool)v.v.iv;
+            res.v.bv = (bool)vin.v.iv;
             break;
         }
     case mtcontinuous:
         {
-            res.v.bv = (bool)v.v.dv;
+            res.v.bv = (bool)vin.v.dv;
             break;
         }
     default:
@@ -34,20 +34,20 @@ valms to_mtbool( const valms v )
     return res;
 }
 
-valms to_mtdiscrete( const valms v )
+valms to_mtdiscrete( const valms& vin )
 {
     valms res;
     res.t = mtdiscrete;
-    switch (v.t)
+    switch (vin.t)
     {
     case mtbool:
-        res.v.iv = v.v.bv ? 1 : 0;
+        res.v.iv = vin.v.bv ? 1 : 0;
         break;
     case mtdiscrete:
-        res.v.iv = v.v.iv;
+        res.v.iv = vin.v.iv;
         break;
     case mtcontinuous:
-        res.v.iv = v.v.dv;
+        res.v.iv = vin.v.dv;
         break;
     default:
         std::cout << "Not yet implemented to_mtdiscrete type\n";
@@ -56,20 +56,20 @@ valms to_mtdiscrete( const valms v )
     return res;
 }
 
-valms to_mtcontinuous( const valms v )
+valms to_mtcontinuous( const valms& vin )
 {
     valms res;
     res.t = mtcontinuous;
-    switch (v.t)
+    switch (vin.t)
     {
     case mtbool:
-        res.v.dv = v.v.bv;
+        res.v.dv = vin.v.bv;
         break;
     case mtdiscrete:
-        res.v.dv = v.v.iv;
+        res.v.dv = vin.v.iv;
         break;
     case mtcontinuous:
-        res.v.dv = v.v.dv;
+        res.v.dv = vin.v.dv;
         break;
     default:
         std::cout << "Not yet implemented to_mtcontinuous type\n";
@@ -185,7 +185,7 @@ void mtconvertsetto( const SETITR_ptr& vin, valms& vout )
     case mtcontinuous: vout.v.dv = vin->getsize();
         break;
     case mtset:
-    case mttuple: vout.seti = vin ? vin->clone() : nullptr;
+    case mttuple: vout.seti = vin; // ? vin->clone() : nullptr;
         break;
     case mtstring: vout.v.rv = new std::string("{ SET of size " + std::to_string(vin->getsize()) + "}");
         break;
@@ -260,11 +260,8 @@ void mtconvertsetto( const SETITR_ptr& vin, valms& vout )
             }
         }
         case mtuncast: {
-            valms v;
-            v.t = mtset;
-            v.seti = vin ? vin->clone() : nullptr;
             vout.t = mtset;
-            mtconverttoset(v,vout.seti);
+            vout.seti = vin ? vin->clone() : nullptr;
             break;
         }
     }
@@ -293,9 +290,9 @@ void mtconverttupleto( const SETITR_ptr& vin, valms& vout )
     case mtuncast: {
         // valms v;
         // v.t = mttuple;
-        // v.seti = vin ? vin->clone() : nullptr;
-        // vout.t = mttuple;
-        // mtconverttotuple(v,vout.seti);
+        // v.seti = vin ? vin.clone() : nullptr;
+        // vout->t = mttuple;
+        // mtconverttotuple(v,vout->seti);
         // break;
     }
     }
@@ -360,7 +357,7 @@ void mtconvertgraphto( neighborstype* vin, valms& vout )
                     valms v;
                     v.t = mtstring;
                     v.v.rv = new std::string(vin->g->vertexlabels[i]);
-                    out2.push_back(v);
+                    out2.push_back(std::move(v));
                 }
                 else
                 for (VERTEX_t i = 0; i < dim; ++i)
@@ -368,7 +365,7 @@ void mtconvertgraphto( neighborstype* vin, valms& vout )
                     valms v;
                     v.t = mtstring;
                     v.v.rv = new std::string(std::to_string(i));
-                    out2.push_back(v);
+                    out2.push_back(std::move(v));
                 }
             vout.seti = make_setitr<setitr>(out2);
             break;
@@ -440,7 +437,7 @@ void mtroundtodiscrete( const valms& vin, LONGINT& vout )
     }
 }
 
-void mtconverttoset( valms& vin, SETITR_ptr& vout )
+void mtconverttoset( const valms& vin, SETITR_ptr& vout )
 {
     switch (vin.t) {
         case mtbool: {vout = make_setitr<setitrint>(vin.v.bv ? 1 : 0); break;}
@@ -482,7 +479,7 @@ void mtconverttoset( valms& vin, SETITR_ptr& vout )
 
 
 
-setitr* mtconverttoset_view( valms& vin, SETITR_ptr& scratch )
+setitr* mtconverttoset_view( const valms& vin, SETITR_ptr& scratch )
 {
     switch (vin.t) {
     case mtbool: {scratch = make_setitr<setitrint>(vin.v.bv ? 1 : 0); return raw_ptr(scratch);}
@@ -507,9 +504,12 @@ SETITR_ptr mtconverttoset_own(valms&& vin)
     case mtdiscrete:   return make_setitr<setitrint>(vin.v.iv);
     case mtcontinuous: return make_setitr<setitrint>(static_cast<int>(vin.v.dv));
     case mtset:
-    case mttuple:      return std::move(vin.seti); // ZERO-COPY ownership transfer!
-    // case mtstring:     // ...
+    case mttuple:      return std::move(vin.seti);
+    case mtuncast:
+        return vin.uv ? mtconverttoset_own(std::move(*vin.uv)) : nullptr;
+        // case mtstring: ...
     }
+    // case mtstring:     // ...
     return nullptr;
 }
 
@@ -523,7 +523,7 @@ void mtconverttotuple( const valms& vin, SETITR_ptr& vout )
     case mtdiscrete: {vout = make_setitr<setitrint>(vin.v.iv); break;}
     case mtcontinuous: {vout = make_setitr<setitrint>(vin.v.dv); break;}
     case mtset:
-    case mttuple: {vout = vin.seti ? vin.seti->clone() : nullptr; break;}
+    case mttuple: {vout = vin.seti;} // ? vin.seti->clone() : nullptr; break;}
     case mtstring:
         {
             const std::regex r2 {"([[:alpha:]]\\w*)"};
@@ -549,6 +549,7 @@ void mtconverttotuple( const valms& vin, SETITR_ptr& vout )
         }
     }
 }
+
 void mtconverttostring( const valms& vin, std::string*& vout )
 {
     switch (vin.t) {
@@ -714,7 +715,7 @@ void mtconverttype1( const valms& vin, valms& vout )
     }
 
 }
-void mtconverttype2( valms& vin, valms& vout )
+void mtconverttype2( const valms& vin, valms& vout )
 {
     switch (vout.t)
     {
@@ -739,12 +740,12 @@ bool graphsequal( graphtype* g1, graphtype* g2 ) {
                 return false;
     return true;
 }
-bool mtareequal( const valms& v, const valms& w ) { // initially overloaded the == ops, but this seems more kosher
-    if (v.t == mtuncast || w.t == mtuncast) {
-        if (v.t == mtuncast || w.t == mtuncast) {
-            const valms* vp = &v;
-            const valms* wp = &w;
-            while (vp->t == mtuncast)
+bool mtareequal( const valms& vin, const valms& win ) { // initially overloaded the == ops, but this seems more kosher
+    if (vin.t == mtuncast || win.t == mtuncast) {
+        if (vin.t == mtuncast || win.t == mtuncast) {
+            const valms* vp = &vin;
+            const valms* wp = &win;
+            while (vp && vp->t == mtuncast)
                 vp = vp->uv;
             while (wp->t == mtuncast)
                 wp = wp->uv;
@@ -759,105 +760,113 @@ bool mtareequal( const valms& v, const valms& w ) { // initially overloaded the 
         // return mtareequal(vbase,wbase);
     }
 
-    if (v.t != w.t)
+    if (vin.t != win.t)
         return false;
-    switch (v.t) {
+    switch (vin.t) {
         case mtbool:
         case mtdiscrete:
-            return v == w;
+            return vin == win;
         case mtcontinuous:
-            return abs(v.v.dv - w.v.dv) < ABSCUTOFF;
+            return abs(vin.v.dv - win.v.dv) < ABSCUTOFF;
         case mtset: {
-            auto abstractsetops = getsetops( raw_ptr(v.seti), raw_ptr(w.seti) );
+            auto abstractsetops = getsetops( raw_ptr(vin.seti), raw_ptr(win.seti) );
             bool res = abstractsetops->boolsetops( formulaoperator::foe );
             // delete abstractsetops;
             return res; }
         case mttuple: {
-            auto abstracttupleops = gettupleops( raw_ptr(v.seti), raw_ptr(w.seti) );
+            auto abstracttupleops = gettupleops( raw_ptr(vin.seti), raw_ptr(win.seti) );
             bool res = abstracttupleops->boolsetops( formulaoperator::foe );
             // delete abstracttupleops;
             return res; }
         case mtstring:
-            return *v.v.rv == *w.v.rv;
+            return *vin.v.rv == *win.v.rv;
         case mtgraph:
-            return graphsequal( v.v.nsv->g, w.v.nsv->g );
-        default: std::cout << "Unsupported type " << v.t << " in mtareequal\n";
+            return graphsequal( vin.v.nsv->g, win.v.nsv->g );
+        default: std::cout << "Unsupported type " << vin.t << " in mtareequal\n";
         return false;
     }
 }
 
-bool mtareequalgenerous( const valms& v, const valms& w ) { // initially overloaded the == ops, but this seems more kosher
-    if (v.t == mtuncast || w.t == mtuncast) {
-        auto vbase = v;
-        auto wbase = w;
-        while (vbase.t == mtuncast)
-            vbase = *vbase.uv;
-        while (wbase.t == mtuncast)
-            wbase = *wbase.uv;
-        return mtareequalgenerous(vbase,wbase);
+bool mtareequalgenerous( const valms& vin, const valms& win ) { // initially overloaded the == ops, but this seems more kosher
+    if (vin.t == mtuncast || win.t == mtuncast) {
+        const valms* vp = &vin;
+        const valms* wp = &win;
+
+        while (vp && vp->t == mtuncast) {
+            vp = vp->uv;
+        }
+        while (wp && wp->t == mtuncast) {
+            wp = wp->uv;
+        }
+
+        if (!vp || !wp) {
+            return vp == wp;
+        }
+        return mtareequalgenerous(*vp, *wp);
     }
+
     // if (v.t != w.t)
     //    return false;
 
-    switch (v.t) {
+    switch (vin.t) {
     case mtbool:
         {
-            switch (w.t)
+            switch (win.t)
             {
-                case mtbool: return v.v.bv == w.v.bv;
-                case mtdiscrete: return (v.v.bv && w.v.iv != 0) || (!v.v.bv && w.v.iv == 0);
-                case mtcontinuous: return v.v.bv && w.v.dv != 0.0;
+                case mtbool: return vin.v.bv == win.v.bv;
+                case mtdiscrete: return (vin.v.bv && win.v.iv != 0) || (!vin.v.bv && win.v.iv == 0);
+                case mtcontinuous: return vin.v.bv && win.v.dv != 0.0;
             }
             return false;
         }
     case mtdiscrete:
         {
-            switch (w.t)
+            switch (win.t)
             {
-                case mtbool: return (w.v.bv && v.v.iv != 0) || (!w.v.bv && v.v.iv == 0);
-                case mtdiscrete: return v.v.iv == w.v.iv;
-                case mtcontinuous: return (double)v.v.iv == w.v.dv;
+                case mtbool: return (win.v.bv && vin.v.iv != 0) || (!win.v.bv && vin.v.iv == 0);
+                case mtdiscrete: return vin.v.iv == win.v.iv;
+                case mtcontinuous: return (double)vin.v.iv == win.v.dv;
             }
             return false;
         }
     case mtcontinuous:
         {
-            switch (w.t)
+            switch (win.t)
             {
-                case mtbool: return (w.v.bv && v.v.dv != 0.0) || (!w.v.bv && v.v.dv == 0.0);
-                case mtdiscrete: return (double)v.v.iv == w.v.dv;
-                case mtcontinuous: return v.v.dv == w.v.dv;
+                case mtbool: return (win.v.bv && vin.v.dv != 0.0) || (!win.v.bv && vin.v.dv == 0.0);
+                case mtdiscrete: return (double)vin.v.iv == win.v.dv;
+                case mtcontinuous: return vin.v.dv == win.v.dv;
             }
             return false;
         }
     case mtset: {
             // SETITR_ptr scratch{};
-            // mtconverttoset(w,scratch);
-            // // const setitr* w_ptr = mtconverttoset_view(w, scratch);
+            // mtconverttoset(win,scratch);
+            // const setitr* w_ptr = mtconverttoset_view(win, scratch);
             // mtconverttoset(w, scratch);
             // auto abstractsetops = getsetops( raw_ptr(v.seti), raw_ptr(w.seti) );
-            auto abstractsetops = getsetops( raw_ptr(v.seti), w.seti );
+            auto abstractsetops = getsetops( raw_ptr(vin.seti), raw_ptr(win.seti));
             bool res = abstractsetops->boolsetops( formulaoperator::foe );
             // delete abstractsetops;
             return res; }
     case mttuple: {
             SETITR_ptr temp;
-            mtconverttotuple(w,temp);
-            auto abstracttupleops = gettupleops( raw_ptr(v.seti), raw_ptr(temp) );
+            mtconverttotuple(win,temp);
+            auto abstracttupleops = gettupleops( raw_ptr(vin.seti), raw_ptr(temp) );
             bool res = abstracttupleops->boolsetops( formulaoperator::foe );
             // delete abstracttupleops;
             return res; }
     case mtstring:
-        if (w.t == mtstring)
-            return *v.v.rv == *w.v.rv;
+        if (win.t == mtstring)
+            return *vin.v.rv == *win.v.rv;
         return false;
     case mtgraph:
-        if (w.t == mtgraph)
-            return graphsequal( v.v.nsv->g, w.v.nsv->g );
+        if (win.t == mtgraph)
+            return graphsequal( vin.v.nsv->g, win.v.nsv->g );
         return false;
     }
     // for now, in view of need to compare non-equal types beyond those cast above, don't return this error msg
     // (that is, need to check two disparate sets, like V and E, for shared elements)
-    std::cerr << "Unsupported type " << v.t << " and " << w.t << " in mtareequalgenerous\n";
+    std::cerr << "Unsupported type " << vin.t << " and " << win.t << " in mtareequalgenerous\n";
     return false;
 }

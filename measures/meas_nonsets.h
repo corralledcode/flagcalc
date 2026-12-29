@@ -71,10 +71,10 @@ public:
 
     bool takemeas( neighborstype* ns, const params& ps) override {
         VERTEX_t mincnt;
-        if (ps.empty() || ps[0].t != mtdiscrete)
+        if (ps.empty() || ps[0]->t != mtdiscrete)
             mincnt = 1;
         else
-            mincnt = ps[0].v.iv;
+            mincnt = ps[0]->v.iv;
         if (n <= 0)
             return true;
         graphtype* g = ns->g;
@@ -99,9 +99,7 @@ public:
     }
     kncrit( mrecords* recin , const VERTEX_t nin) : crit(recin ,"kn"+std::to_string(nin),"embeds K_" + std::to_string(nin) + " criterion"), n{nin}
     {
-        valms p1;
-        p1.t = measuretype::mtdiscrete;
-        nps.emplace_back(std::pair{"n",p1});
+        nps.add_parameter(mtdiscrete, "n");
         bindnamedparams();
     }
 
@@ -133,11 +131,11 @@ public:
     bool takemeas( neighborstype* ns, const params& ps ) override {
         size_t mincnt = 1;
         VERTEX_t knsz = 1;
-        if (ps.size() >= 1 && ps[0].t == measuretype::mtdiscrete) {
-            knsz = ps[0].v.iv;
-            if (ps.size() == 2 && ps[1].t == measuretype::mtdiscrete)
+        if (ps.size() >= 1 && ps[0]->t == measuretype::mtdiscrete) {
+            knsz = ps[0]->v.iv;
+            if (ps.size() == 2 && ps[1]->t == measuretype::mtdiscrete)
             {
-                mincnt = ps[1].v.iv;
+                mincnt = ps[1]->v.iv;
             }
         }
         return embedskn(ns,knsz,mincnt) != negated;
@@ -149,8 +147,8 @@ public:
     knpcrit( mrecords* recin  ) : crit( recin ,"Knc","Parameterized K_n criterion (parameters are complete set size and min count)") {
         valms p1 {};
         p1.t = measuretype::mtdiscrete;
-        nps.emplace_back(std::pair{"n",p1});
-        nps.emplace_back(std::pair{"mincnt",p1});
+        nps.add_parameter(mtdiscrete,"n");
+        nps.add_parameter(mtdiscrete,"mincnt");
         bindnamedparams();
     }
 };
@@ -180,11 +178,11 @@ public:
     bool takemeas( neighborstype* ns, const params& ps ) override {
         size_t mincnt = 1;
         VERTEX_t knsz = 1;
-        if (ps.size() >= 1 && ps[0].t == measuretype::mtdiscrete) {
-            knsz = ps[0].v.iv;
-            if (ps.size() == 2 && ps[1].t == measuretype::mtdiscrete)
+        if (ps.size() >= 1 && ps[0]->t == measuretype::mtdiscrete) {
+            knsz = ps[0]->v.iv;
+            if (ps.size() == 2 && ps[1]->t == measuretype::mtdiscrete)
             {
-                mincnt = ps[1].v.iv;
+                mincnt = ps[1]->v.iv;
             }
         }
         return embedsindn(ns,knsz,mincnt) != negated;
@@ -197,8 +195,8 @@ public:
     indnpcrit( mrecords* recin  ) : crit( recin ,"indnc","Parameterized Ind_n criterion (parameters are independent set size and min count)") {
         valms p1 {};
         p1.t = measuretype::mtdiscrete;
-        nps.emplace_back(std::pair{"n",p1});
-        nps.emplace_back(std::pair{"mincnt",p1});
+        nps.add_parameter(p1.t, "n");
+        nps.add_parameter(p1.t, "mincnt");
         bindnamedparams();
     }
 };
@@ -209,9 +207,9 @@ public:
     LONGINT takemeas( neighborstype* ns, const params& ps ) override
     {
         VERTEX_t ksz = 0;
-        if (ps.size() >= 1 && ps[0].t == mtdiscrete)
+        if (ps.size() >= 1 && ps[0]->t == mtdiscrete)
         {
-            ksz = ps[0].v.iv;
+            ksz = ps[0]->v.iv;
         }
         if (ksz <= 0)
             return true;
@@ -244,7 +242,7 @@ public:
     {
         valms p1 {};
         p1.t = mtdiscrete;
-        nps.emplace_back(std::pair{"n",p1});
+        nps.add_parameter(p1.t, "n");
         bindnamedparams();
     }
 };
@@ -255,9 +253,9 @@ public:
     LONGINT takemeas( neighborstype* ns, const params& ps ) override
     {
         VERTEX_t ksz = 0;
-        if (ps.size() >= 1 && ps[0].t == mtdiscrete)
+        if (ps.size() >= 1 && ps[0]->t == mtdiscrete)
         {
-            ksz = ps[0].v.iv;
+            ksz = ps[0]->v.iv;
         }
 
         if (ksz <= 0)
@@ -294,7 +292,7 @@ public:
     {
         valms p1 {};
         p1.t = mtdiscrete;
-        nps.emplace_back(std::pair{"n",p1});
+        nps.add_parameter(p1.t, "n");
         bindnamedparams();
     }
 };
@@ -302,7 +300,7 @@ public:
 class embedscrit : public crit {
 public:
     bool takemeas( neighborstype* ns, const params& ps ) override {
-        neighbors* flagns = ps[0].v.nsv;
+        neighbors* flagns = ps[0]->v.nsv;
 
         VERTEX_t dim = flagns->g->dim;
         if (dim == 0)
@@ -332,7 +330,7 @@ public:
     {
         valms p1 {};
         p1.t = mtgraph;
-        nps.emplace_back(std::pair{"H",p1});
+        nps.add_parameter(p1.t, "H");
         bindnamedparams();
     }
     ~embedscrit() {}
@@ -343,7 +341,7 @@ public:
     // graphtype* flagg;
     // neighbors* flagns;
     bool takemeas( neighborstype* ns, const params& ps ) override {
-        auto flagns = ps[0].v.nsv;
+        auto flagns = ps[0]->v.nsv;
         auto flagg = flagns->g;
 
         /*
@@ -373,7 +371,7 @@ public:
     {
         valms p1 {};
         p1.t = mtgraph;
-        nps.emplace_back(std::pair{"H",p1});
+        nps.add_parameter(p1.t, "H");
         bindnamedparams();
     }
     ~embedsinducedcrit()
@@ -389,7 +387,7 @@ public:
 class hastopologicalminorcrit : public crit {
 public:
     bool takemeas( neighborstype* ns, const params& ps ) override {
-        neighbors* flagns = ps[0].v.nsv;
+        neighbors* flagns = ps[0]->v.nsv;
 
         auto r = negated != hastopologicalminorquick3(flagns, ns, 1);
         return r;
@@ -402,7 +400,7 @@ public:
     {
         valms p1 {};
         p1.t = mtgraph;
-        nps.emplace_back(std::pair{"H",p1});
+        nps.add_parameter(p1.t, "H");
         bindnamedparams();
     }
 
@@ -412,7 +410,7 @@ public:
 class hastopologicalminor4crit : public crit {
 public:
     bool takemeas( neighborstype* ns, const params& ps ) override {
-        neighbors* flagns = ps[0].v.nsv;
+        neighbors* flagns = ps[0]->v.nsv;
         auto r = negated != hastopologicalminorquick4(flagns, ns, 1);
         return r;
     }
@@ -425,7 +423,7 @@ public:
     {
         valms p1 {};
         p1.t = mtgraph;
-        nps.emplace_back(std::pair{"H",p1});
+        nps.add_parameter(p1.t, "H");
         bindnamedparams();
     }
 
@@ -436,7 +434,7 @@ public:
 class hasminorcrit : public crit {
 public:
     bool takemeas( neighborstype* ns, const params& ps ) override {
-        neighbors* flagns = ps[0].v.nsv;
+        neighbors* flagns = ps[0]->v.nsv;
         // auto r = negated != hasminorquick(flagns, ns, 1);
         auto r = negated != hasminor2(flagns,ns,1);
         return r;
@@ -450,7 +448,7 @@ public:
     {
         valms p1 {};
         p1.t = mtgraph;
-        nps.emplace_back(std::pair{"H",p1});
+        nps.add_parameter(p1.t, "H");
         bindnamedparams();
     }
     ~hasminorcrit() {}
@@ -740,7 +738,7 @@ public:
         std::mt19937 gen(rd());
 
         // 3. Define the inclusive range [min, max]
-        std::uniform_int_distribution<int> distr(0, ps[0].v.iv - 1);
+        std::uniform_int_distribution<int> distr(0, ps[0]->v.iv - 1);
 
         // 4. Generate the random number
         int random_num = distr(gen);
@@ -754,7 +752,7 @@ public:
     {
         valms p1;
         p1.t = measuretype::mtdiscrete;
-        nps.emplace_back(std::pair{"n",p1});
+        nps.add_parameter(p1.t, "n");
         bindnamedparams();
     }
 };
@@ -966,17 +964,17 @@ public:
     {
         valms p1;
         p1.t = measuretype::mtdiscrete;
-        nps.emplace_back(std::pair{"n",p1});
+        nps.add_parameter(p1.t, "n");
         bindnamedparams();
     }
     LONGINT takemeas(neighborstype* ns, const params& ps) override {
         auto g = ns->g;
         VERTEX_t p;
         if (ps.size() > 0)
-            switch (ps[0].t)
+            switch (ps[0]->t)
             {
-        case mtcontinuous: p = (int)ps[0].v.dv; break;
-        case mtdiscrete: p = ps[0].v.iv; break;
+        case mtcontinuous: p = (int)ps[0]->v.dv; break;
+        case mtdiscrete: p = ps[0]->v.iv; break;
             default: p = 0;
             }
         else
@@ -1053,7 +1051,7 @@ public:
         graphtype* g = ns->g;
         VERTEX_t breaksize = EMPTY_VERTEX; // by default wait until all connected components are counted
         if (ps.size() > 0)
-            breaksize = ps[0].v.iv;
+            breaksize = ps[0]->v.iv;
         return connectedcount( g, ns, breaksize );
     }
     double takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
@@ -1069,7 +1067,7 @@ public:
         // the parameter is "less than" cutoff
         valms p1;
         p1.t = measuretype::mtdiscrete;
-        nps.emplace_back(std::pair{"k",p1});
+        nps.add_parameter(p1.t, "k");
         bindnamedparams();
     }
     bool takemeas(neighborstype* ns, const params& ps) override
@@ -1077,10 +1075,10 @@ public:
         if (ps.size() < 1)
             return false;
         double p;
-        switch (ps[0].t)
+        switch (ps[0]->t)
         {
-        case mtcontinuous: p = ps[0].v.dv; break;
-        case mtdiscrete: p = (double)ps[0].v.iv; break;
+        case mtcontinuous: p = ps[0]->v.dv; break;
+        case mtdiscrete: p = (double)ps[0]->v.iv; break;
         default: p = 0;
         }
         auto cm = new connectedmeas( rec );
@@ -1093,10 +1091,10 @@ public:
         if (ps.size() < 1)
             return false;
         double p;
-        switch (ps[0].t)
+        switch (ps[0]->t)
         {
-        case mtcontinuous: p = ps[0].v.dv; break;
-        case mtdiscrete: p = (double)ps[0].v.iv; break;
+        case mtcontinuous: p = ps[0]->v.dv; break;
+        case mtdiscrete: p = (double)ps[0]->v.iv; break;
         default: p = 0;
         }
         auto cm = new connectedmeas( rec );
@@ -1116,7 +1114,7 @@ public:
         valms p1;
         p1.t = measuretype::mtdiscrete;
         p1.v.iv = 2;
-        pslocal.push_back(p1);
+        pslocal.push_back(&p1);
         bool res = cm->takemeas(ns,pslocal) < 2;
         delete cm;
         return res;
@@ -1128,7 +1126,7 @@ public:
         valms p1;
         p1.t = measuretype::mtdiscrete;
         p1.v.iv = 2;
-        pslocal.push_back(p1);
+        pslocal.push_back(&p1);
         bool res = cm->takemeas(idx,pslocal) < 2;
         delete cm;
         return res;
@@ -1143,7 +1141,7 @@ public:
         graphtype* g = ns->g;
         VERTEX_t breaksize = EMPTY_VERTEX; // by default wait until finding the actual (minimal) radius
         if (ps.size() > 0)
-            breaksize = ps[0].v.iv;
+            breaksize = ps[0]->v.iv;
         VERTEX_t dim = g->dim;
         if (dim <= 0)
             return 0;
@@ -1233,19 +1231,18 @@ public:
     radiuscrit( mrecords* recin ) : crit( recin, "radiusc", "Radius less than criterion" )
     {
         // the parameter is "less than" cutoff
-        valms p1;
-        p1.t = measuretype::mtdiscrete;
-        nps.push_back(std::pair{"max",p1});
+        nps.add_parameter(mtdiscrete,"max");
+        bindnamedparams();
     }
     bool takemeas(neighborstype* ns, const params& ps) override
     {
         if (ps.size() < 1)
             return false;
         double p;
-        switch (ps[0].t)
+        switch (ps[0]->t)
         {
-        case mtcontinuous: p = ps[0].v.dv; break;
-        case mtdiscrete: p = (double)ps[0].v.iv; break;
+        case mtcontinuous: p = ps[0]->v.dv; break;
+        case mtdiscrete: p = (double)ps[0]->v.iv; break;
         }
         auto rc = new radiusmeas( rec );
         bool res = rc->takemeas(ns,ps) < p;
@@ -1257,10 +1254,10 @@ public:
         if (ps.size() < 1)
             return false;
         double p;
-        switch (ps[0].t)
+        switch (ps[0]->t)
         {
-        case mtcontinuous: p = ps[0].v.dv; break;
-        case mtdiscrete: p = (double)ps[0].v.iv; break;
+        case mtcontinuous: p = ps[0]->v.dv; break;
+        case mtdiscrete: p = (double)ps[0]->v.iv; break;
         }
         auto rc = new radiusmeas( rec );
         bool res = rc->takemeas(idx,ps) < p;
@@ -1373,7 +1370,7 @@ public:
 
         VERTEX_t breaksize = EMPTY_VERTEX; // by default compute the largest circumference possible
         if (ps.size() > 0)
-            breaksize = ps[0].v.iv;
+            breaksize = ps[0]->v.iv;
 
         VERTEX_t dim = g->dim;
         if (dim <= 0)
@@ -1401,7 +1398,7 @@ public:
         neighborstype* ns = (*rec->nsptrs)[idx];
         VERTEX_t breaksize = EMPTY_VERTEX; // by default compute the largest circumference possible
         if (ps.size() > 0)
-            breaksize = ps[0].v.iv;
+            breaksize = ps[0]->v.iv;
         VERTEX_t dim = g->dim;
         if (dim <= 0)
             return 0;
@@ -1418,7 +1415,7 @@ public:
         // the parameter is "greater than" cutoff
         valms p1;
         p1.t = measuretype::mtdiscrete;
-        nps.emplace_back(std::pair{"min",p1});
+        nps.add_parameter(p1.t, "min");
         bindnamedparams();
     }
     bool takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
@@ -1428,10 +1425,10 @@ public:
         VERTEX_t breaksize = EMPTY_VERTEX; // by default compute the largest circumference possible
         double p;
         if (ps.size() > 0)
-            switch (ps[0].t)
+            switch (ps[0]->t)
          {
-         case mtcontinuous: p = ps[0].v.dv; break;
-         case mtdiscrete: p = static_cast<double>(ps[0].v.iv); break;
+         case mtcontinuous: p = ps[0]->v.dv; break;
+         case mtdiscrete: p = static_cast<double>(ps[0]->v.iv); break;
             default: p = 0;
             }
         else
@@ -1458,7 +1455,7 @@ public:
         graphtype* g = ns->g;
         VERTEX_t breaksize = EMPTY_VERTEX; // by default wait until finding the actual (maximal) diameter
         if (ps.size() > 0)
-            breaksize = ps[0].v.iv;
+            breaksize = ps[0]->v.iv;
         VERTEX_t dim = g->dim;
         if (dim <= 0)
             return 0;
@@ -1549,9 +1546,7 @@ public:
     diametercrit( mrecords* recin ) : crit( recin, "diamc", "Diameter greater than criterion")
     {
         // the parameter is "greater than" cutoff
-        valms p1 {};
-        p1.t = measuretype::mtdiscrete;
-        nps.push_back(std::pair{"min",p1});
+        nps.add_parameter(mtdiscrete,"min");
         bindnamedparams();
     }
     bool takemeas(neighborstype* ns, const params& ps) override
@@ -1560,10 +1555,10 @@ public:
             return false;
         double p;
         if (ps.size() > 0)
-            switch (ps[0].t)
+            switch (ps[0]->t)
             {
-        case mtcontinuous: p = ps[0].v.dv; break;
-        case mtdiscrete: p = (double)ps[0].v.iv; break;
+        case mtcontinuous: p = ps[0]->v.dv; break;
+        case mtdiscrete: p = (double)ps[0]->v.iv; break;
             }
         auto dm = new diametermeas( rec );
         bool res = dm->takemeas(ns,ps) > p;
@@ -1576,10 +1571,10 @@ public:
             return false;
         double p;
         if (ps.size() > 0)
-            switch (ps[0].t)
+            switch (ps[0]->t)
             {
-        case mtcontinuous: p = ps[0].v.dv; break;
-        case mtdiscrete: p = (double)ps[0].v.iv; break;
+        case mtcontinuous: p = ps[0]->v.dv; break;
+        case mtdiscrete: p = (double)ps[0]->v.iv; break;
             }
         auto dm = new diametermeas( rec );
         bool res = dm->takemeas(idx,ps) > p;
@@ -1595,12 +1590,12 @@ public:
     embedsinducedtally( mrecords* recin ) : tally {recin , "embedst","embeds induced type tally"} {
         valms p1 {};
         p1.t = measuretype::mtgraph;
-        nps.emplace_back(std::pair{"subgraph",p1});
+        nps.add_parameter(p1.t, "subgraph");
         bindnamedparams();
     }
     LONGINT takemeas( neighborstype* ns, const params& ps ) override {
 
-        neighborstype* subns = ps[0].v.nsv;
+        neighborstype* subns = ps[0]->v.nsv;
         VERTEX_t dim = subns->g->dim;
         FP* fp = (FP*)malloc(dim*sizeof(FP));
         for (VERTEX_t j = 0; j < dim; ++j) {
@@ -1628,12 +1623,12 @@ public:
     embedstally( mrecords* recin ) : tally {recin , "embedsgeneroust","embeds type tally"} {
         valms p1 {};
         p1.t = measuretype::mtgraph;
-        nps.emplace_back(std::pair{"subgraph",p1});
+        nps.add_parameter(p1.t, "subgraph");
         bindnamedparams();
     }
     LONGINT takemeas( neighborstype* ns, const params& ps ) override {
 
-        neighborstype* subns = ps[0].v.nsv;
+        neighborstype* subns = ps[0]->v.nsv;
         VERTEX_t dim = subns->g->dim;
         FP* fp = (FP*)malloc(dim*sizeof(FP));
         for (VERTEX_t j = 0; j < dim; ++j) {
@@ -1664,14 +1659,14 @@ class kconnectedcrit : public crit {
     {
         valms p1 {};
         p1.t = mtdiscrete;
-        nps.emplace_back(std::pair{"k",p1});
+        nps.add_parameter(p1.t, "k");
         bindnamedparams();
     }
     bool takemeas(neighborstype* ns, const params& ps) override
     {
         VERTEX_t k = 0;
-        // if (ps.size() > 0 && ps[0].t == mtdiscrete)
-        k = ps[0].v.iv;
+        // if (ps.size() > 0 && ps[0]->t == mtdiscrete)
+        k = ps[0]->v.iv;
         graphtype* g = ns->g;
         return kconnectedfn( g, ns, k);
     }
@@ -1709,14 +1704,14 @@ public:
     {
         valms p1;
         p1.t = mtdiscrete;
-        nps.emplace_back(std::pair{"l",p1});
+        nps.add_parameter(p1.t, "l");
         bindnamedparams();
     }
     bool takemeas(neighborstype* ns, const params& ps) override
     {
         int l = 0;
-        if (ps.size() > 0 && ps[0].t == mtdiscrete)
-            l = ps[0].v.iv;
+        if (ps.size() > 0 && ps[0]->t == mtdiscrete)
+            l = ps[0]->v.iv;
         graphtype* g = ns->g;
         return ledgeconnectedfn( g, ns, l);
     }
@@ -1754,14 +1749,14 @@ public:
     {
         valms p1;
         p1.t = mtdiscrete;
-        nps.emplace_back(std::pair{"v",p1});
+        nps.add_parameter(p1.t, "v");
         bindnamedparams();
     }
     LONGINT takemeas(neighborstype* ns, const params& ps) override
     {
         VERTEX_t v = 0;
         if (ps.size() > 0)
-            v = ps[0].v.iv;
+            v = ps[0]->v.iv;
         return ns->degrees[v];
     }
     LONGINT takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
@@ -1769,7 +1764,7 @@ public:
         neighborstype* ns = (*rec->nsptrs)[idx];
         VERTEX_t v = 0;
         if (ps.size() > 0)
-            v = ps[0].v.iv;
+            v = ps[0]->v.iv;
         return ns->degrees[v];
     }
 };
@@ -1778,10 +1773,8 @@ class acrit : public crit {
 public:
     acrit( mrecords* recin ) : crit( recin, "ac", "vertices adjacent")
     {
-        valms p1 {};
-        p1.t = mtdiscrete;
-        nps.push_back(std::pair{"v1",p1});
-        nps.push_back(std::pair{"v2",p1});
+        nps.add_parameter(mtdiscrete,"v1");
+        nps.add_parameter(mtdiscrete,"v2");
         bindnamedparams();
     }
     bool takemeas(neighborstype* ns, const params& ps) override
@@ -1791,8 +1784,8 @@ public:
         VERTEX_t v2;
 //        if (ps.size() == 2)
 //        {
-            v1 = ps[0].v.iv;
-            v2 = ps[1].v.iv;
+            v1 = ps[0]->v.iv;
+            v2 = ps[1]->v.iv;
             return g->am->view.get_edge(v1,v2);
 //        } else
 //        {
@@ -1808,8 +1801,8 @@ public:
         VERTEX_t v2;
 //        if (ps.size() == 2)
 //        {
-            v1 = ps[0].v.iv;
-            v2 = ps[1].v.iv;
+            v1 = ps[0]->v.iv;
+            v2 = ps[1]->v.iv;
             return g->am->view.get_edge(v1,v2);
 //        } else
 //        {
@@ -1825,23 +1818,21 @@ class eadjcrit : public crit {
 public:
     eadjcrit( mrecords* recin ) : crit( recin, "eadjc", "edges adjacent")
     {
-        valms p1 {};
-        p1.t = mtset;
-        nps.push_back(std::pair{"e1",p1});
-        nps.push_back(std::pair{"e2",p1});
+        nps.add_parameter(mtset,"e1");
+        nps.add_parameter(mtset,"e2");
         bindnamedparams();
     }
     bool takemeas(neighborstype* ns, const params& ps) override
     {
 //        if (ps.size() == 2) {
-//            if (ps[0].t != mtset || ps[1].t != mtset)
+//            if (ps[0]->t != mtset || ps[1]->t != mtset)
 //            {
 //                std::cout << "Non set types passed to eadjc\n";
 //                return false;
 //            }
             bool res;
-            auto itra = ps[0].seti->getitrpos(false);
-            auto itrb = ps[1].seti->getitrpos(false);
+            auto itra = ps[0]->seti->getitrpos(false);
+            auto itrb = ps[1]->seti->getitrpos(false);
             valms a1 = itra.getnext();
             valms b1 = itrb.getnext();
             valms a2 = itra.getnext();
@@ -1868,16 +1859,16 @@ public:
     {
         valms p1;
         p1.t = mtset;
-        nps.emplace_back(std::pair{"set",p1});
+        nps.add_parameter(p1.t, "set");
         bindnamedparams();
     }
     LONGINT takemeas(neighborstype* ns, const params& ps) override
     {
-        return ps[0].seti->getsize();
+        return ps[0]->seti->getsize();
     }
     LONGINT takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
-        return ps[0].seti->getsize();
+        return ps[0]->seti->getsize();
     }
 };
 
@@ -1887,13 +1878,13 @@ public:
     {
         valms p1;
         p1.t = mttuple;
-        nps.emplace_back(std::pair{"tuple",p1});
+        nps.add_parameter(p1.t, "tuple");
         bindnamedparams();
     }
     LONGINT takemeas(neighborstype* ns, const params& ps) override
     {
 //        if (ps.size() == 1) {
-            return ps[0].seti->getsize();
+            return ps[0]->seti->getsize();
 //        }
 //        std::cout << "Incorrect number of parameters passed to lengthtally\n";
 //        return 0;
@@ -1901,7 +1892,7 @@ public:
     LONGINT takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
 //        if (ps.size() == 1) {
-            return ps[0].seti->getsize();
+            return ps[0]->seti->getsize();
 //        }
 //        std::cout << "Incorrect number of parameters passed to lengthtally\n";
 //        return 0;
@@ -1916,8 +1907,8 @@ public:
         p1.t = mtdiscrete;
         valms p2;
         p2.t = mtdiscrete;
-        nps.emplace_back(std::pair{"v1",p1});
-        nps.emplace_back(std::pair{"v2",p2});
+        nps.add_parameter(p1.t, "v1");
+        nps.add_parameter(p2.t, "v2");
         bindnamedparams();
     }
     LONGINT takemeas(neighborstype* ns, const params& ps) override
@@ -1925,8 +1916,8 @@ public:
         graphtype* g = ns->g;
         //osadjacencymatrix(std::cout, g);
 //        if (ps.size() == 2) {
-            // std::cout << ps[0].v.iv << " iv " << ps[1].v.iv << "\n";
-            return pathsbetweencount(g,ns,ps[0].v.iv, ps[1].v.iv);
+            // std::cout << ps[0]->v.iv << " iv " << ps[1]->v.iv << "\n";
+            return pathsbetweencount(g,ns,ps[0]->v.iv, ps[1]->v.iv);
 //        }
 //        return 0;
     }
@@ -1943,7 +1934,7 @@ public:
     {
         valms p1;
         p1.t = mtdiscrete;
-        nps.emplace_back(std::pair{"v",p1});
+        nps.add_parameter(p1.t, "v");
         bindnamedparams();
     }
     LONGINT takemeas(neighborstype* ns, const params& ps) override
@@ -1951,8 +1942,8 @@ public:
         graphtype* g = ns->g;
         //osadjacencymatrix(std::cout, g);
 //        if (ps.size() == 1) {
-            // std::cout << ps[0].v.iv << " iv " << ps[1].v.iv << "\n";
-            return cyclesvcount(g,ns,ps[0].v.iv); // undirected (cf. Diestel p 6-10) is half of directed
+            // std::cout << ps[0]->v.iv << " iv " << ps[1]->v.iv << "\n";
+            return cyclesvcount(g,ns,ps[0]->v.iv); // undirected (cf. Diestel p 6-10) is half of directed
 //        } else
 //            std::cout << "Incorrect number of parameters passed to cyclesvtally\n";
 //        return 0;
@@ -1972,7 +1963,7 @@ public:
         graphtype* g = ns->g;
         //osadjacencymatrix(std::cout, g);
 //        if (ps.size() == 0) {
-            // std::cout << ps[0].v.iv << " iv " << ps[1].v.iv << "\n";
+            // std::cout << ps[0]->v.iv << " iv " << ps[1]->v.iv << "\n";
             return cyclescount(g,ns); // undirected (cf. Diestel p 6-10) is half of directed
 //        } else
 //            std::cout << "Incorrect number of parameters passed to cyclestally\n";
@@ -1992,7 +1983,7 @@ public:
     {
         valms p1;
         p1.t = mtset;
-        nps.emplace_back(std::pair{"e",p1});
+        nps.add_parameter(p1.t, "e");
         bindnamedparams();
     }
     bool takemeas( neighborstype* ns, const params& ps) override
@@ -2000,7 +1991,7 @@ public:
 //        if (ps.size() != 1)
 //            return false;
         graphtype* g = ns->g;
-        auto itr = ps[0].seti->getitrpos(false);
+        auto itr = ps[0]->seti->getitrpos(false);
         bool res = g->am->view.get_edge(itr.getnext().v.iv,itr.getnext().v.iv);
         // delete itr;
         return res;
@@ -2019,9 +2010,9 @@ public:
     {
         valms p1;
         p1.t = mtset;
-        nps.emplace_back(std::pair{"set",p1});
+        nps.add_parameter(p1.t, "set");
         p1.t = mtdiscrete;
-        nps.emplace_back(std::pair{"idx",p1});
+        nps.add_parameter(p1.t, "idx");
         bindnamedparams();
     }
     LONGINT takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
@@ -2030,14 +2021,14 @@ public:
 //        {
 //            std::cout << "Wrong number of parameters to idxt\n";
 //        }
-        auto itr = ps[0].seti->getitrpos(false);
+        auto itr = ps[0]->seti->getitrpos(false);
         if (itr.ended())
         {
             std::cout << "idxs called on empty set\n";
             return -1;  // better error-catching needed here
         }
         int res = itr.getnext().v.iv;
-        for (VERTEX_t i = 0; i < ps[1].v.iv && !itr.ended(); ++i)
+        for (VERTEX_t i = 0; i < ps[1]->v.iv && !itr.ended(); ++i)
         {
             res = itr.getnext().v.iv;
         }
@@ -2054,8 +2045,8 @@ public:
     {
         valms p1;
         p1.t = mtset;
-        nps.emplace_back(std::pair{"setA",p1});
-        nps.emplace_back(std::pair{"setB",p1});
+        nps.add_parameter(p1.t, "setA");
+        nps.add_parameter(p1.t, "setB");
         bindnamedparams();
     }
     bool takemeas( neighborstype* ns, const params& ps) override
@@ -2066,8 +2057,8 @@ public:
         setitrint* left = nullptr;
         setitrint* right = nullptr;
         bool all = true;
-        if (auto slparent = dynamic_cast<setitrint*>(raw_ptr(ps[0].seti)))
-            if (auto srparent = dynamic_cast<setitrint*>(raw_ptr(ps[1].seti)))
+        if (auto slparent = dynamic_cast<setitrint*>(raw_ptr(ps[0]->seti)))
+            if (auto srparent = dynamic_cast<setitrint*>(raw_ptr(ps[1]->seti)))
             {
                 left = slparent;
                 right = srparent;
@@ -2127,14 +2118,14 @@ public:
     {
         valms p1;
         p1.t = mtset;
-        nps.emplace_back(std::pair{"v",p1});
+        nps.add_parameter(p1.t, "v");
         bindnamedparams();
     }
     LONGINT takemeas(neighborstype* ns, const params& ps) override
     {
         graphtype* g = ns->g;
 //        if (ps.size() == 1) {
-            auto s = ps[0].seti->getitrpos(false);
+            auto s = ps[0]->seti->getitrpos(false);
             auto S = static_cast<bool*>(malloc(g->dim * sizeof(bool)));
             memset(S,false,g->dim*sizeof(bool));
             while (!s.ended())
@@ -2179,16 +2170,16 @@ public:
         valms p2;
         p1.t = mtset;
         p2.t = mtset;
-        nps.emplace_back(std::pair{"setA",p1});
-        nps.emplace_back(std::pair{"setB",p2});
+        nps.add_parameter(p1.t, "setA");
+        nps.add_parameter(p2.t, "setB");
         bindnamedparams();
     }
     bool takemeas(neighborstype* ns, const params& ps) override
     {
         graphtype* g = ns->g;
-//        if (ps.size() == 2 && (ps[0].t == mtset || ps[0].t == mttuple) && (ps[1].t == mtset || ps[1].t == mttuple) ) {
-            auto s1 = ps[0].seti->getitrpos(false);
-            auto s2 = ps[1].seti->getitrpos(false);
+//        if (ps.size() == 2 && (ps[0]->t == mtset || ps[0]->t == mttuple) && (ps[1]->t == mtset || ps[1]->t == mttuple) ) {
+            auto s1 = ps[0]->seti->getitrpos(false);
+            auto s2 = ps[1]->seti->getitrpos(false);
             bool res = false;
             while (!s1.ended() && !res)
             {
@@ -2224,16 +2215,16 @@ public:
         p1.t = mtset;
         valms p2;
         p2.t = mtset;
-        nps.emplace_back(std::pair{"setA",p1});
-        nps.emplace_back(std::pair{"setB",p2});
+        nps.add_parameter(p1.t, "setA");
+        nps.add_parameter(p2.t, "setB");
         bindnamedparams();
     }
     LONGINT takemeas(neighborstype* ns, const params& ps) override
     {
         graphtype* g = ns->g;
-//        if (ps.size() == 2 && (ps[0].t == mtset || ps[0].t == mttuple) && (ps[1].t == mtset || ps[1].t == mttuple) ) {
-            auto s1 = ps[0].seti->getitrpos(false);
-            auto s2 = ps[1].seti->getitrpos(false);
+//        if (ps.size() == 2 && (ps[0]->t == mtset || ps[0]->t == mttuple) && (ps[1]->t == mtset || ps[1]->t == mttuple) ) {
+            auto s1 = ps[0]->seti->getitrpos(false);
+            auto s2 = ps[1]->seti->getitrpos(false);
             VERTEX_t res = 0;
 
             auto vertices = static_cast<bool*>(malloc(g->dim * sizeof(bool)));
@@ -2868,9 +2859,9 @@ public:
     bool takemeas( neighborstype* ns, const params& ps) override
     {
         graphtype* g = ns->g;
-        auto itrA = ps[0].seti->getitrpos(false);
-        auto itrB = ps[1].seti->getitrpos(false);
-        auto itrC = ps[2].seti->getitrpos(false);
+        auto itrA = ps[0]->seti->getitrpos(false);
+        auto itrB = ps[1]->seti->getitrpos(false);
+        auto itrC = ps[2]->seti->getitrpos(false);
         auto C = static_cast<bool*>(malloc(g->dim * sizeof(bool)));
         memset (C, false, g->dim * sizeof(bool));
         while (!itrC.ended())
@@ -2917,13 +2908,13 @@ public:
     {
         valms v1;
         v1.t = mtset;
-        nps.emplace_back(std::pair{"A",v1});
+        nps.add_parameter(v1.t, "A");
         valms v2;
         v2.t = mtset;
-        nps.emplace_back(std::pair{"B",v2});
+        nps.add_parameter(v2.t, "B");
         valms v3;
         v3.t = mtset;
-        nps.emplace_back(std::pair{"X",v3});
+        nps.add_parameter(v3.t, "X");
         bindnamedparams();
     }
 };
@@ -2934,8 +2925,8 @@ class connvsscrit : public crit
     bool takemeas( neighborstype* ns, const params& ps) override
     {
         graphtype* g = ns->g;
-        auto itrA = ps[0].seti->getitrpos(false);
-        auto itrB = ps[1].seti->getitrpos(false);
+        auto itrA = ps[0]->seti->getitrpos(false);
+        auto itrB = ps[1]->seti->getitrpos(false);
         bool res = false;
         while (!itrA.ended() && !res)
         {
@@ -2961,8 +2952,8 @@ class connvsscrit : public crit
     {
         valms v;
         v.t = mtset;
-        nps.emplace_back(std::pair{"A",v});
-        nps.emplace_back(std::pair{"B",v});
+        nps.add_parameter(v.t, "A");
+        nps.add_parameter(v.t, "B");
         bindnamedparams();
     }
 };
@@ -2974,7 +2965,7 @@ public:
     bool takemeas( neighborstype* ns, const params& ps) override
     {
         graphtype* g = ns->g;
-        return pathsbetweenmin( g, ns, ps[0].v.iv, ps[1].v.iv, 1);
+        return pathsbetweenmin( g, ns, ps[0]->v.iv, ps[1]->v.iv, 1);
     }
     bool takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
     {
@@ -2985,8 +2976,8 @@ public:
     {
         valms v;
         v.t = mtdiscrete;
-        nps.emplace_back(std::pair{"v1",v});
-        nps.emplace_back(std::pair{"v2",v});
+        nps.add_parameter(v.t, "v1");
+        nps.add_parameter(v.t, "v2");
         bindnamedparams();
     }
 };
@@ -2997,14 +2988,14 @@ class connvusingsetcrit : public crit
 public:
     bool takemeas( neighborstype* ns, const params& ps) override
     {
-        auto vsitr = ps[2].seti->getitrpos(false);
+        auto vsitr = ps[2]->seti->getitrpos(false);
         std::vector<VERTEX_t> vs {};
-        vs.push_back(ps[0].v.iv);
-        vs.push_back(ps[1].v.iv);
+        vs.push_back(ps[0]->v.iv);
+        vs.push_back(ps[1]->v.iv);
         while (!vsitr.ended())
             vs.push_back(vsitr.getnext().v.iv);
         auto subns = new neighborstype(findedgesgivenvertexset(ns->g,vs));
-        auto res = pathsbetweenmin( subns->g, subns, ps[0].v.iv, ps[1].v.iv, 1);
+        auto res = pathsbetweenmin( subns->g, subns, ps[0]->v.iv, ps[1]->v.iv, 1);
         delete subns;
         // delete vsitr;
         return res;
@@ -3018,10 +3009,10 @@ public:
     {
         valms v;
         v.t = mtdiscrete;
-        nps.emplace_back(std::pair{"v1",v});
-        nps.emplace_back(std::pair{"v2",v});
+        nps.add_parameter(v.t, "v1");
+        nps.add_parameter(v.t, "v2");
         v.t = mtset;
-        nps.emplace_back(std::pair{"vertices",v});
+        nps.add_parameter(v.t, "vertices");
         bindnamedparams();
     }
 };
@@ -3031,7 +3022,7 @@ class connvusingedgescrit : public crit
 public:
     bool takemeas( neighborstype* ns, const params& ps) override
     {
-        auto esitr = ps[2].seti->getitrpos(false);
+        auto esitr = ps[2]->seti->getitrpos(false);
         std::vector<std::pair<VERTEX_t,VERTEX_t>> es {};
         while (!esitr.ended())
         {
@@ -3043,7 +3034,7 @@ public:
 
         // delete esitr;
 
-        auto res = pathsbetweenmin( subns->g, subns, ps[0].v.iv, ps[1].v.iv, 1);
+        auto res = pathsbetweenmin( subns->g, subns, ps[0]->v.iv, ps[1]->v.iv, 1);
         delete subns;
         return res;
     }
@@ -3056,10 +3047,10 @@ public:
     {
         valms v;
         v.t = mtdiscrete;
-        nps.emplace_back(std::pair{"v1",v});
-        nps.emplace_back(std::pair{"v2",v});
+        nps.add_parameter(v.t, "v1");
+        nps.add_parameter(v.t, "v2");
         v.t = mtset;
-        nps.emplace_back(std::pair{"edges",v});
+        nps.add_parameter(v.t, "edges");
         bindnamedparams();
     }
 };
@@ -3072,8 +3063,8 @@ public:
     bool takemeas( neighborstype* ns, const params& ps) override
     {
         graphtype* g = ns->g;
-        auto vitr = ps[0].seti->getitrpos(false);
-        auto edgeitr = ps[1].seti->getitrpos(false);
+        auto vitr = ps[0]->seti->getitrpos(false);
+        auto edgeitr = ps[1]->seti->getitrpos(false);
         auto vertices = static_cast<bool*>(malloc(g->dim * sizeof(bool)));
         memset (vertices, false, g->dim * sizeof(bool));
         while (!vitr.ended())
@@ -3111,8 +3102,8 @@ public:
     {
         valms v;
         v.t = mtset;
-        nps.emplace_back(std::pair{"vertexset",v});
-        nps.emplace_back(std::pair{"edgeset",v});
+        nps.add_parameter(v.t, "vertexset");
+        nps.add_parameter(v.t, "edgeset");
         bindnamedparams();
     }
 };
@@ -3249,8 +3240,8 @@ public:
 
     bool takemeas(neighborstype* ns, const params& ps ) override
     {
-        auto itr = ps[0].seti->getitrpos(false);
-        std::string op = *ps[1].v.rv;
+        auto itr = ps[0]->seti->getitrpos(false);
+        std::string op = *ps[1]->v.rv;
         formulaoperator fo = formulaoperator::fomeet;
         bool found = false;
         for (auto o : operatorsmap)
@@ -3264,12 +3255,12 @@ public:
         }
           VERTEX_t n = 2;
 //        if (found && fo == formulaoperator::fomeet) {
-            n = ps[2].v.iv;
+            n = ps[2]->v.iv;
 //        } else if (found && fo == formulaoperator::fodisjoint) {
 //            n = 2;
 //        } else
 //            std::cout << "Unknown op '"<< op << "' passed to nwisec\n";
-        const int min = ps[3].v.iv;
+        const int min = ps[3]->v.iv;
         const int max = -min;
 
         while (!itr.ended()) {
@@ -3314,18 +3305,10 @@ public:
         return takemeas(ns,ps);
     }
     nwisecrit( mrecords* recin ) : crit(recin, "nwisec", "n-wise set op holds/is nonempty") {
-        valms v;
-        v.t = mtset;
-        nps.push_back(std::pair{"set",v});
-        valms v2;
-        v2.t = mtstring;
-        nps.push_back(std::pair{"op",v2});
-        valms v3;
-        v3.t = mtdiscrete;
-        nps.push_back(std::pair{"n",v3});
-        valms v4;
-        v4.t = mtdiscrete;
-        nps.push_back(std::pair{"min/max",v4});
+        nps.add_parameter(mtset,"set");
+        nps.add_parameter(mtstring,"op");
+        nps.add_parameter(mtdiscrete,"n");
+        nps.add_parameter(mtdiscrete,"min/max");
         bindnamedparams();
     }
 };
@@ -3361,28 +3344,48 @@ public:
 };*/
 
 class toInttally : public tally
-{public: LONGINT takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
-{LONGINT out; mtconverttodiscrete(ps[0],out); return out;}
+{
+public: LONGINT takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+{LONGINT out; mtconverttodiscrete(*ps[0],out); return out;}
     toInttally( mrecords* recin ) : tally(recin, "toInt", "Converts a value to an int value")
-{valms v {}; v.t = mtcontinuous; nps.emplace_back("input",std::move(v)); bindnamedparams();}};
+{
+    nps.add_parameter(mtcontinuous,"input");
+    bindnamedparams();
+}
+};
 
 class toRealmeas : public meas
-{public: double takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
-{double out; mtconverttocontinuous(ps[0],out); return out;}
+{
+public: double takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+{double out; mtconverttocontinuous(*ps[0],out); return out;}
     toRealmeas( mrecords* recin ) : meas(recin, "toReal", "Converts a value to a real (continuous) value")
-{ valms v {}; v.t = mtdiscrete; nps.emplace_back("input",std::move(v)); bindnamedparams();}};
+{
+    nps.add_parameter(mtdiscrete,"input");
+    bindnamedparams();
+}
+};
 
 class toBoolcrit : public crit
-{public: bool takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
-{bool out; mtconverttobool(ps[0],out); return out;}
+{
+public: bool takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+{bool out; mtconverttobool(*ps[0],out); return out;}
     toBoolcrit( mrecords* recin ) : crit(recin, "toBool", "Converts a value to a boolean value")
-{valms v {}; v.t = mtdiscrete; nps.emplace_back("input",std::move(v)); bindnamedparams();}};
+{
+    nps.add_parameter(mtdiscrete,"input");
+    bindnamedparams();
+}
+};
 
 class roundtally : public tally
-{public: LONGINT takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
-{LONGINT out; mtroundtodiscrete(ps[0],out); return out;}
+{
+public: LONGINT takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+{LONGINT out; mtroundtodiscrete(*ps[0],out); return out;}
     roundtally( mrecords* recin ) : tally(recin, "round", "Rounds a value to nearest int")
-{valms v {}; v.t = mtcontinuous; nps.emplace_back("input",std::move(v)); bindnamedparams();}};
+{
+    nps.add_parameter(mtcontinuous,"input");
+    bindnamedparams();
+}
+};
 
 
 

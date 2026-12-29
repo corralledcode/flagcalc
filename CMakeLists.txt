@@ -66,7 +66,7 @@ set (CORE_LIBRARY_SOURCES
         types/types.cpp
         setitr/setitr.h
         mathfn.cpp
-        eval_formulaclass.cpp
+        evaluate/eval_formulaclass.cpp
         meas.cpp
         types/graphs.cpp
         measures/sdp.h
@@ -113,6 +113,9 @@ set(CORE_SOURCES
         mathfn.h
         probsub.cpp
         probsub.h
+        evaluate/eval_quantifiers_factory.cpp
+        evaluate/eval_quantifiers_factory.h
+        evaluate/eval_quantifiers0.cpp
         # ... other essential core files
 )
 

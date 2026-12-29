@@ -14,7 +14,11 @@
 
 class setitr;
 class setitrint;
+struct valms;
 
+using VALMS_t = valms*;
+
+using CONSTVALMS_t = const valms*;
 
 #include <memory>
 #include <utility>
@@ -155,6 +159,21 @@ struct valms
     valms& operator=(valms&&) noexcept;
 };
 
+inline const valms TRUE_VALMS = [] {
+    valms v{};
+    v.t = mtbool;
+    v.v.bv = true;
+    return v;
+}();
+
+inline const valms FALSE_VALMS = [] {
+    valms v{};
+    v.t = mtbool;
+    v.v.bv = false;
+    return v;
+}();
+
+
 
 // measuretype t = mtbool;
 // vals v{};
@@ -162,26 +181,26 @@ struct valms
 // valms* uv = nullptr;
 // };
 
-valms to_mtbool( const valms v );
+valms to_mtbool( const valms& vin );
 
 
-valms to_mtdiscrete( const valms v );
+valms to_mtdiscrete( const valms& vin );
 
-valms to_mtcontinuous( const valms v );
+valms to_mtcontinuous( const valms& vin );
 
-void mtconvertboolto( const bool vin, valms& vout );
-void mtconvertdiscreteto( const int vin, valms& vout );
-void mtconvertcontinuousto( const double vin, valms& vout );
-void mtconvertsetto( const SETITR_ptr& vin, valms& vout );
-void mtconverttupleto( const SETITR_ptr& vin, valms& vout );
-void mtconvertstringto( std::string* vin, valms& vout );
-void mtconvertgraphto( neighborstype* vin, valms& vout );
+void mtconvertboolto( const bool vin, VALMS_t& vout );
+void mtconvertdiscreteto( const int vin, VALMS_t& vout );
+void mtconvertcontinuousto( const double vin, VALMS_t& vout );
+void mtconvertsetto( const SETITR_ptr& vin, VALMS_t& vout );
+void mtconverttupleto( const SETITR_ptr& vin, VALMS_t& vout );
+void mtconvertstringto( std::string* vin, VALMS_t& vout );
+void mtconvertgraphto( neighborstype* vin, VALMS_t& vout );
 void mtconverttobool( const valms& vin, bool& vout );
 void mtconverttodiscrete( const valms& vin, LONGINT& vout );
 void mtconverttocontinuous( const valms& vin, double& vout );
-void mtconverttoset( valms& vin, SETITR_ptr& vout );
+void mtconverttoset( const valms& vin, SETITR_ptr& vout );
 
-setitr* mtconverttoset_view( valms& vin, SETITR_ptr& scratch );
+setitr* mtconverttoset_view( VALMS_t& vin, SETITR_ptr& scratch );
 SETITR_ptr mtconverttoset_own(valms&& vin);
 
 void mtconverttotuple( const valms& vin, SETITR_ptr& vout );

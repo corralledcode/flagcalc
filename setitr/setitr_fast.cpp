@@ -1355,7 +1355,7 @@ std::unique_ptr<abstractops> gettupleopshelper(  setitr* setA,  setitr* setB)
     if (auto castA = dynamic_cast<const setitrtuple<T>*>(setA))
         if (auto castB = dynamic_cast<const setitrtuple<T>*>(setB))
         {
-            return make_unique<setitrtuplefastops<T>>( castA, castB );
+            return std::make_unique<setitrtuplefastops<T>>( castA, castB );
         }
     return nullptr;
 }
@@ -1367,7 +1367,7 @@ std::unique_ptr<abstractops> gettupleops(  setitr* setA,  setitr* setB ) {
         return r;
     if (auto r = gettupleopshelper<double>(setA,setB))
         return r;
-    return make_unique<setitrtupleslowops>( setA, setB );
+    return std::make_unique<setitrtupleslowops>( setA, setB );
 }
 
 std::unique_ptr<abstractops> gettupleops(  std::vector< setitr*> sets ) {
