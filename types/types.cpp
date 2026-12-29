@@ -442,7 +442,7 @@ void mtconverttoset( const valms& vin, SETITR_ptr& vout )
     switch (vin.t) {
         case mtbool: {vout = make_setitr<setitrint>(vin.v.bv ? 1 : 0); break;}
         case mtdiscrete: {
-            vout = make_setitr<setitrint>(vin.v.iv); break; // verify works with any negative not just -1
+            vout = make_setitr<setitrint>(vin.v.iv,true); break; // verify works with any negative not just -1
         }
         case mtcontinuous: {vout = make_setitr<setitrint>((int)vin.v.dv); break;}
         case mtset:

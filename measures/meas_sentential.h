@@ -247,6 +247,7 @@ public:
 
 class formset : public set
 {
+    setitr* out = nullptr;
 public:
     std::unique_ptr<formulaclass> fc;
     SETITR_ptr takemeas( neighborstype* ns, const params& ps ) override {
@@ -263,7 +264,11 @@ public:
 
         const valms *r = ef->eval(*fc, context);
         delete ef;
-        return r->seti;
+
+        mtconverttoset(*r,out);
+        // return std::move(r.seti);
+        // return r->seti;
+        return out;
     }
 
     formset( mrecords* recin , const std::vector<int>& litnumpsin,

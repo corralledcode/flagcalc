@@ -15,7 +15,14 @@
 #define THREADED2
 #include "graphs.h"
 
+#include <algorithm>
+#include <bit>
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
 #include <variant>
+
 #ifdef MSVC
 #include <execution>
 #include <algorithm>
@@ -1946,9 +1953,24 @@ bool embeds( const neighbors* ns1, FP* fp, const neighbors* ns2, const AUTCOUNT_
     return cnt >= mincnt;
 }
 
-class quicktest {
+class quicktest
+{
 public:
-    virtual bool test(VERTEX_t* testseq) {return false;}
+    virtual ~quicktest() = default;
+
+    // Multi-word bit-packed test (overridden by subclasses like kconnectedtest)
+
+    virtual bool test(VERTEX_t* testseq) {return false;};
+
+    // Default fallback unpacks bitset -> VERTEX_t[] and calls legacy test(VERTEX_t*)
+    virtual bool test_bits(const uint64_t* __restrict subset_bits) const {
+        return false;
+    }
+
+    // Single-word convenience wrapper for dim <= 64 (used by enumsizedsubsets64)
+    bool test_mask(uint64_t mask) const {
+        return test_bits(&mask);
+    }
 };
 
 class embedsinducedquicktest : public quicktest {
@@ -2014,7 +2036,9 @@ public:
 
 };
 
-bool enumsizedsubsetsquick(VERTEX_t sizestart, VERTEX_t sizeend, VERTEX_t* seq, VERTEX_t start, VERTEX_t stop, AUTCOUNT_t* cnt, const AUTCOUNT_t mincnt, quicktest* test) {
+
+
+bool enumsizedsubsetsquick(VERTEX_t sizestart, VERTEX_t sizeend, VERTEX_t* seq, VERTEX_t start, VERTEX_t stop, size_t* cnt, const size_t mincnt, quicktest* test) {
     if (start > stop)
         return false;
     if (sizestart >= sizeend) {
@@ -2048,6 +2072,95 @@ bool enumsizedsubsetsquick(VERTEX_t sizestart, VERTEX_t sizeend, VERTEX_t* seq, 
     delete[] newseq;
     return false;
 }
+
+
+
+
+// Iterates all k-subsets of {0 .. stop - 1} in a single 64-bit register (requires stop <= 64)
+bool enumsizedsubsets64(VERTEX_t k,
+                        VERTEX_t stop,
+                        size_t* cnt,
+                        const size_t mincnt,
+                        quicktest* test)
+{
+    if (k == 0) {
+        if (test->test_mask(0ULL)) {
+            ++(*cnt);
+            return *cnt >= mincnt;
+        }
+        return false;
+    }
+    if (k > stop || stop > 64) {
+        return false;
+    }
+
+    // Initial k-bit mask: lowest k bits set to 1
+    uint64_t mask = (k == 64) ? ~0ULL : ((1ULL << k) - 1);
+    const uint64_t limit = (stop == 64) ? ~0ULL : ((1ULL << stop) - 1);
+
+    while (mask != 0 && mask <= limit) {
+        if (test->test_mask(mask)) {
+            ++(*cnt);
+            if (*cnt >= mincnt) {
+                return true;
+            }
+        }
+        if (k == 64) break;
+
+        // Gosper's hack: advances `mask` to the next 64-bit integer with `k` set bits
+        uint64_t c = mask & -mask;
+        uint64_t r = mask + c;
+        if (r == 0) break; // Overflowed 64 bits
+        mask = (((r ^ mask) >> 2) / c) | r;
+    }
+    return false;
+}
+
+#include <cstddef>
+#include <cstdint>
+
+// Assumes `subset_bits` is a zero-initialized array of `words_for_size(stop)` uint64_t words
+// and `test->test_bits(subset_bits, num_words)` tests the bit-packed subset directly.
+bool enumsizedsubsetsquick_bits(VERTEX_t sizestart,
+                                VERTEX_t sizeend,
+                                uint64_t* __restrict subset_bits,
+                                VERTEX_t start,
+                                VERTEX_t stop,
+                                size_t* cnt,
+                                const size_t mincnt,
+                                quicktest* test)
+{
+    if (sizestart >= sizeend) {
+        if (test->test_bits(subset_bits)) {
+            ++(*cnt);
+            if (*cnt >= mincnt) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Prune: not enough remaining elements in [start, stop) to reach sizeend
+    if (start >= stop || (stop - start) < (sizeend - sizestart)) {
+        return false;
+    }
+
+    const size_t w_idx = start >> 6;
+    const uint64_t mask = 1ULL << (start & 63);
+
+    // 1. Include `start` in the bit-packed subset
+    subset_bits[w_idx] |= mask;
+    if (enumsizedsubsetsquick_bits(sizestart + 1, sizeend, subset_bits, start + 1, stop, cnt, mincnt, test)) {
+        subset_bits[w_idx] &= ~mask; // Clean up bit before returning
+        return true;
+    }
+    subset_bits[w_idx] &= ~mask; // Backtrack: clear `start`
+
+    // 2. Exclude `start` from the bit-packed subset
+    return enumsizedsubsetsquick_bits(sizestart, sizeend, subset_bits, start + 1, stop, cnt, mincnt, test);
+}
+
+
 
 
 bool embedsquick( const neighbors* ns1, FP* fp, const neighbors* ns2, const AUTCOUNT_t mincnt ) {
@@ -3601,8 +3714,109 @@ int embedsgenerouscount( const neighbors* ns1, FP* fp, const neighbors* ns2) {
 }
 
 
+class kconnectedtest : public quicktest {
+public:
+    graphtype* gtemp;
+    neighborstype* nstemp;
+    const VERTEX_t seqsize;
+
+    // Reusable scratch buffers (allocated once in constructor, zero allocs per test!)
+    size_t num_words;
+    uint64_t last_word_mask;
+    mutable std::vector<uint64_t> active;
+    mutable std::vector<uint64_t> visited;
+    mutable std::vector<uint64_t> frontier;
+    mutable std::vector<uint64_t> next_frontier;
+
+    kconnectedtest(graphtype* gtempin, neighborstype* nsin, const VERTEX_t seqsizein)
+        : gtemp{gtempin},
+          nstemp{nsin},
+          seqsize{seqsizein},
+          num_words((static_cast<size_t>(gtempin->dim) + 63) / 64),
+          last_word_mask((gtempin->dim == 0) ? 0ULL
+                         : ((gtempin->dim & 63) == 0 ? ~0ULL : ((1ULL << (gtempin->dim & 63)) - 1))),
+          active(num_words, 0ULL),
+          visited(num_words, 0ULL),
+          frontier(num_words, 0ULL),
+          next_frontier(num_words, 0ULL) {}
+
+     // Returns TRUE if G \ cut_bits is DISCONNECTED (a witness that G is NOT k-connected)
+    bool test_bits(const uint64_t* __restrict cut_bits) const override {
+        const VERTEX_t dim = gtemp->dim;
+        if (dim <= seqsize + 1) {
+            return false; // 0 or 1 remaining vertices is trivially connected (NOT disconnected)
+        }
+
+        const size_t words_per_row = gtemp->am->view.words_per_row;
+        const uint64_t* __restrict adj = gtemp->am->view.data;
+
+        size_t total_active = 0;
+        VERTEX_t seed = dim;
+
+        for (size_t w = 0; w < num_words; ++w) {
+            uint64_t mask = (w == num_words - 1) ? last_word_mask : ~0ULL;
+            uint64_t act = (~cut_bits[w]) & mask;
+            active[w] = act;
+            visited[w] = 0ULL;
+            frontier[w] = 0ULL;
+
+            if (act != 0) {
+                if (seed == dim) {
+                    seed = static_cast<VERTEX_t>((w << 6) + std::countr_zero(act));
+                }
+                total_active += static_cast<size_t>(std::popcount(act));
+            }
+        }
+
+        if (total_active <= 1) {
+            return false; // Connected
+        }
+
+        visited[seed >> 6] = 1ULL << (seed & 63);
+        frontier[seed >> 6] = 1ULL << (seed & 63);
+        size_t reached = 1;
+
+        while (true) {
+            std::fill(next_frontier.begin(), next_frontier.end(), 0ULL);
+            bool any_next = false;
+
+            for (size_t w = 0; w < num_words; ++w) {
+                uint64_t fword = frontier[w];
+                while (fword != 0) {
+                    const VERTEX_t u = static_cast<VERTEX_t>((w << 6) + std::countr_zero(fword));
+                    const uint64_t* __restrict row = adj + static_cast<size_t>(u) * words_per_row;
+
+                    for (size_t nw = 0; nw < num_words; ++nw) {
+                        uint64_t unvisited_active = active[nw] & ~visited[nw];
+                        uint64_t newly_reached = row[nw] & unvisited_active;
+                        if (newly_reached != 0) {
+                            visited[nw] |= newly_reached;
+                            next_frontier[nw] |= newly_reached;
+                            reached += static_cast<size_t>(std::popcount(newly_reached));
+                            any_next = true;
+                        }
+                    }
+                    fword &= (fword - 1);
+                }
+            }
+
+            if (reached == total_active) {
+                return false; // All active vertices reached -> Connected
+            }
+            if (!any_next) {
+                return true;  // Frontier stalled early -> DISCONNECTED!
+            }
+            frontier.swap(next_frontier);
+        }
+    }
+
+};
 
 
+
+
+
+/*
 class kconnectedtest : public quicktest {
 public:
     graphtype* gtemp;
@@ -3658,6 +3872,8 @@ public:
         : gtemp{gtempin},  nstemp{nsin}, seqsize{seqsizein} {}
 
 };
+
+*/
 
 class ledgeconnectedtest : public quicktest {
 public:
@@ -4232,20 +4448,38 @@ VERTEX_t connectedsubsetcount(graphtype *g, neighborstype *ns, bool* vertices, c
     return res;
 }
 
-bool kconnectedfn( graphtype* g, neighborstype* ns, const VERTEX_t k ) {
-// Diestel p. 12
-    bool res = g->dim > k;
-    for (VERTEX_t i = 0; res && i < k; ++i) {
-        AUTCOUNT_t cnt = 0;
-        auto test = new kconnectedtest(g,ns,i);
-        AUTCOUNT_t c = nchoosek(g->dim,i);
-        res = res && enumsizedsubsetsquick(0,i,nullptr, 0,g->dim,&cnt,c, test);
-        delete test;
+bool kconnectedfn(graphtype* g, neighborstype* ns, const VERTEX_t k)
+{
+    // Diestel p. 12: G is k-connected iff |G| > k and removing fewer than k vertices never disconnects G
+    if (!g || g->dim <= k) {
+        return false;
     }
 
-    return res;
+    const VERTEX_t dim = g->dim;
 
+    for (VERTEX_t i = 0; i < k; ++i) {
+        size_t cnt = 0;
+        kconnectedtest test(g, ns, i); // Stack-allocated
+
+        if (dim <= 64) {
+            // Fast single-register path (Gosper's hack)
+            // Note: pass &cut_mask into test.test_bits(&cut_mask)
+            enumsizedsubsets64(i, dim, &cnt, 1, &test);
+        } else {
+            // Multi-word bit-packed path for graphs > 64 vertices
+            std::vector<uint64_t> subset_bits((static_cast<size_t>(dim) + 63) / 64, 0ULL);
+            enumsizedsubsetsquick_bits(0, i, subset_bits.data(), 0, dim, &cnt, 1, &test);
+        }
+
+        // If `test` counts disconnecting cuts (mincnt = 1), any cnt > 0 means G is NOT k-connected
+        if (cnt > 0) {
+            return false;
+        }
+    }
+
+    return true;
 }
+
 
 bool ledgeconnectedfn( graphtype* g, neighborstype* ns, const VERTEX_t l ) {
 // Diestel p. 12

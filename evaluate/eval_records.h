@@ -471,7 +471,7 @@ public:
     thrrecords<neighborstype*> graphrecs;
     thrrecords<valms> uncastrecs;
     std::map<int,std::pair<measuretype,int>> m;
-    std::vector<evalmformula*> efv {};
+    // std::vector<evalmformula*> efv {};
     std::vector<std::vector<valms>> literals {};
     std::vector<SETITR_ptr> duplicatedSmartPtr {};
 
@@ -623,9 +623,9 @@ public:
         stringrecs.setsize(sz);
         graphrecs.setsize(sz);
         uncastrecs.setsize(sz);
-        efv.resize(sz);
-        for (WORKSPACEINDEX_t i = 0; i < sz; ++i)
-            efv[i] = new evalmformula(this, i);
+        // efv.resize(sz);
+        // for (WORKSPACEINDEX_t i = 0; i < sz; ++i)
+            // efv[i] = new evalmformula(this, i);
     }
 
     void setmsize( const int mszin )
@@ -647,12 +647,11 @@ public:
     }
 
     virtual void clear() {
-        for (size_t i = 0; i < sz; ++i)
-            delete
-        efv[i];
+        // for (size_t i = 0; i < sz; ++i)
+            // delete efv[i];
 
 
-        efv.clear();
+        // efv.clear();
         for (size_t i = 0; i < msz; ++i)
         {
             for (size_t j = 0; j < literals[i].size(); ++j)
@@ -771,15 +770,18 @@ inline const valms* evalmformula::evalpslit( const int l, namedparams& context, 
 //    if (psin.size() != tmpps.size())
 //        std::cout << "ps l == " << l << ", psin.size == " << psin.size() << ", tmpps.size() == " << tmpps.size() << std::endl;
 
-    std::vector<valms> converted_ps(tmpps.size());
+    // std::vector<valms> converted_ps(tmpps.size());
     for (VERTEX_t i = 0; i < tmpps.size(); ++i)
     {
         if (!ps[i] || !tmpps[i].second) {
             continue;
         }
-        converted_ps[i].t = tmpps[i].second->t;
-        mtconverttype1(*ps[i], converted_ps[i]);
-        ps[i] = &converted_ps[i];
+        valms& vout = alloc_valms(tmpps[i].second->t);
+        // converted_ps[i].t = tmpps[i].second->t;
+        mtconverttype1(*ps[i], vout);
+        // mtconverttype1(*ps[i], converted_ps[i]);
+        // ps[i] = &converted_ps[i];
+        ps[i] = &vout;
     }
     valms& r = alloc_valms(a.t);
     if (subgraph)
