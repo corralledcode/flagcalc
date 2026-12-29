@@ -155,7 +155,7 @@ public:
         : TypedAbstractMeas<double>(recin,  shortnamein, name) {}
 };
 
-class crit : public TypedAbstractMeas<bool>
+class crit : public TypedAbstractMeas<uint8_t>
 {
 public:
     bool negated = false;
@@ -165,7 +165,7 @@ public:
         return (negated ? "NOT " : "") + name;
     }
     crit( mrecords* recin , const std::string shortnamein, const std::string name)
-        : TypedAbstractMeas<bool>(recin,  shortnamein, name) {}
+        : TypedAbstractMeas<uint8_t>(recin,  shortnamein, name) {}
 };
 
 class tally : public TypedAbstractMeas<LONGINT>

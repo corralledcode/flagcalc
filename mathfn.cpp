@@ -13,7 +13,7 @@
 
 #include "evaluate/eval_formulaclass.h"
 
-AUTCOUNT_t nchoosek( const VERTEX_t n, const VERTEX_t k) {
+size_t nchoosek( const VERTEX_t n, const VERTEX_t k) {
     if (k == 0)
         return 1;
     return (n* nchoosek(n-1,k-1))/k;
@@ -21,7 +21,7 @@ AUTCOUNT_t nchoosek( const VERTEX_t n, const VERTEX_t k) {
 
 // Function to compute Stirling numbers of
 // the second kind S(n, k) with memoization
-AUTCOUNT_t stirling(VERTEX_t n, VERTEX_t k) {
+size_t stirling(VERTEX_t n, VERTEX_t k) {
 
     // Base cases
     if (n == 0 && k == 0) return 1;
@@ -36,9 +36,9 @@ AUTCOUNT_t stirling(VERTEX_t n, VERTEX_t k) {
 
 // Function to calculate the total number of
 // ways to partition a set of `n` elements
-AUTCOUNT_t bellNumber(uint8_t n) {
+size_t bellNumber(uint8_t n) {
 
-    AUTCOUNT_t result = 0;
+    size_t result = 0;
 
     // Sum up Stirling numbers S(n, k) for all
     // k from 1 to n
@@ -77,7 +77,7 @@ double sinfn( std::vector<double>& din) {return sin(din[0]);}
 double cosfn( std::vector<double>& din) {return cos(din[0]);}
 double tanfn( std::vector<double>& din) {return tan(din[0]);}
 double gammafn( std::vector<double>& din) {return tgamma(din[0]);}
-double nchoosekfn( std::vector<double>& din ) {return (double)nchoosek((int)din[0],(int)din[1]);}
+double nchoosekfn( std::vector<double>& din ) {return static_cast<double>(nchoosek(static_cast<VERTEX_t>(din[0]), static_cast<VERTEX_t>(din[1])));}
 double expfn(std::vector<double>& din) {return exp(din[0]);}
 double absfn(std::vector<double>& din) {return abs(din[0]);}
 double modfn(std::vector<double>& din) {return (int)(din[0]) % (int)(din[1]);}

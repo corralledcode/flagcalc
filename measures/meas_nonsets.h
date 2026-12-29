@@ -20,10 +20,10 @@ public:
     legacyembedscrit( mrecords* recin , neighbors* flagnsin,FP* fpin)
         : crit(recin , "embedsc","embeds type criterion"),
         flagg{flagnsin->g},flagns{flagnsin},fp{fpin} {}
-    bool takemeas( neighborstype* ns, const params& ps ) override {
+    BOOL_t takemeas( neighborstype* ns, const params& ps ) override {
         return negated != (embedsquick(flagns, fp, ns, 1));
     }
-    bool takemeas( const WORKSPACEINDEX_t idx) override {
+    BOOL_t takemeas( const WORKSPACEINDEX_t idx) override {
         return negated != (embedsquick(flagns, fp, (*this->rec->nsptrs)[idx], 1));
     }
     ~legacyembedscrit()
@@ -69,7 +69,7 @@ class kncrit : public crit
 public:
     const VERTEX_t n;
 
-    bool takemeas( neighborstype* ns, const params& ps) override {
+    BOOL_t takemeas( neighborstype* ns, const params& ps) override {
         VERTEX_t mincnt;
         if (ps.empty() || ps[0]->t != mtdiscrete)
             mincnt = 1;
@@ -93,7 +93,7 @@ public:
         auto res = test_k_subsets_perm(range_to_n(dim),n,test_fn );
         return negated != res;
     }
-    bool takemeas( const WORKSPACEINDEX_t idx, const params& ps) override {
+    BOOL_t takemeas( const WORKSPACEINDEX_t idx, const params& ps) override {
         auto ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
     }
@@ -128,7 +128,7 @@ inline bool embedskn(neighborstype* ns, const VERTEX_t n, const size_t mincnt)
 
 class knpcrit : public crit {
 public:
-    bool takemeas( neighborstype* ns, const params& ps ) override {
+    BOOL_t takemeas( neighborstype* ns, const params& ps ) override {
         size_t mincnt = 1;
         VERTEX_t knsz = 1;
         if (ps.size() >= 1 && ps[0]->t == measuretype::mtdiscrete) {
@@ -140,7 +140,7 @@ public:
         }
         return embedskn(ns,knsz,mincnt) != negated;
     }
-    bool takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
+    BOOL_t takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
         auto ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
     }
@@ -175,7 +175,7 @@ inline bool embedsindn(neighborstype* ns, const VERTEX_t n, const size_t mincnt)
 
 class indnpcrit : public crit {
 public:
-    bool takemeas( neighborstype* ns, const params& ps ) override {
+    BOOL_t takemeas( neighborstype* ns, const params& ps ) override {
         size_t mincnt = 1;
         VERTEX_t knsz = 1;
         if (ps.size() >= 1 && ps[0]->t == measuretype::mtdiscrete) {
@@ -187,7 +187,7 @@ public:
         }
         return embedsindn(ns,knsz,mincnt) != negated;
     }
-    bool takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
+    BOOL_t takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
         auto ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
     }
@@ -299,7 +299,7 @@ public:
 
 class embedscrit : public crit {
 public:
-    bool takemeas( neighborstype* ns, const params& ps ) override {
+    BOOL_t takemeas( neighborstype* ns, const params& ps ) override {
         neighbors* flagns = ps[0]->v.nsv;
 
         VERTEX_t dim = flagns->g->dim;
@@ -321,7 +321,7 @@ public:
         freefps(fp,dim);
         return r;*/
     }
-    bool takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
+    BOOL_t takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
         auto ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
     }
@@ -340,7 +340,7 @@ class embedsinducedcrit : public crit {
 public:
     // graphtype* flagg;
     // neighbors* flagns;
-    bool takemeas( neighborstype* ns, const params& ps ) override {
+    BOOL_t takemeas( neighborstype* ns, const params& ps ) override {
         auto flagns = ps[0]->v.nsv;
         auto flagg = flagns->g;
 
@@ -362,7 +362,7 @@ public:
         freefps(fp,flagns->dim);
         return r;
     }
-    bool takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
+    BOOL_t takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
         auto ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
     }
@@ -386,13 +386,13 @@ public:
 
 class hastopologicalminorcrit : public crit {
 public:
-    bool takemeas( neighborstype* ns, const params& ps ) override {
+    BOOL_t takemeas( neighborstype* ns, const params& ps ) override {
         neighbors* flagns = ps[0]->v.nsv;
 
         auto r = negated != hastopologicalminorquick3(flagns, ns, 1);
         return r;
     }
-    bool takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
+    BOOL_t takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
         auto ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
     }
@@ -409,12 +409,12 @@ public:
 
 class hastopologicalminor4crit : public crit {
 public:
-    bool takemeas( neighborstype* ns, const params& ps ) override {
+    BOOL_t takemeas( neighborstype* ns, const params& ps ) override {
         neighbors* flagns = ps[0]->v.nsv;
         auto r = negated != hastopologicalminorquick4(flagns, ns, 1);
         return r;
     }
-    bool takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
+    BOOL_t takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
         auto ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
     }
@@ -433,13 +433,13 @@ public:
 
 class hasminorcrit : public crit {
 public:
-    bool takemeas( neighborstype* ns, const params& ps ) override {
+    BOOL_t takemeas( neighborstype* ns, const params& ps ) override {
         neighbors* flagns = ps[0]->v.nsv;
         // auto r = negated != hasminorquick(flagns, ns, 1);
         auto r = negated != hasminor2(flagns,ns,1);
         return r;
     }
-    bool takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
+    BOOL_t takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
         auto ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
     }
@@ -458,7 +458,7 @@ public:
 class forestcrit : public crit {
 public:
     forestcrit( mrecords* recin  ) : crit(recin ,"forestc","Forest criterion") {}
-    bool takemeas( neighborstype* ns, const params& ps ) override
+    BOOL_t takemeas( neighborstype* ns, const params& ps ) override
     {
         auto g = ns->g;
         VERTEX_t dim = g->dim;
@@ -520,7 +520,7 @@ public:
             }
         }
     }
-    bool takemeas( const WORKSPACEINDEX_t idx) override
+    BOOL_t takemeas( const WORKSPACEINDEX_t idx) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         params ps {};
@@ -533,7 +533,7 @@ class treecrit : public crit
 public:
     treecrit(mrecords* recin ) : crit(recin,"treec","Tree criterion") {}
 
-    bool takemeas( neighborstype* ns, const params& ps ) override
+    BOOL_t takemeas( neighborstype* ns, const params& ps ) override
     {
         auto g = ns->g;
         VERTEX_t dim = g->dim;
@@ -598,7 +598,7 @@ public:
             }
         }
     }
-    bool takemeas( const WORKSPACEINDEX_t idx) override
+    BOOL_t takemeas( const WORKSPACEINDEX_t idx) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         params ps {};
@@ -610,7 +610,7 @@ public:
 class truecrit : public crit{
 protected:
 public:
-    bool takemeas(const WORKSPACEINDEX_t idx) override {
+    BOOL_t takemeas(const WORKSPACEINDEX_t idx) override {
         return negated != true;
     }
     truecrit(mrecords* recin ) : crit(recin ,"truec","Always true") {}
@@ -618,7 +618,7 @@ public:
 
 class trianglefreecrit : public crit {
 public:
-    bool takemeas( neighborstype* ns, const params& ps ) override {
+    BOOL_t takemeas( neighborstype* ns, const params& ps ) override {
         auto g = ns->g;
         VERTEX_t dim = g->dim;
         for (VERTEX_t n = 0; n < dim-2; ++n) {
@@ -636,12 +636,12 @@ public:
         //std::cout << "\n";
         return negated != true;
     }
-    bool takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
+    BOOL_t takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas( ns, ps );
     }
-    bool takemeas( const WORKSPACEINDEX_t idx) override {
+    BOOL_t takemeas( const WORKSPACEINDEX_t idx) override {
         neighborstype* ns = (*rec->nsptrs)[idx];
         params ps {};
         return takemeas( ns, ps );
@@ -652,7 +652,7 @@ public:
 /* antiquated: use truec
 class boolcrit : public crit {
 public:
-    bool takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
+    BOOL_t takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
         return (double)true;
     }
     boolcrit(mrecords* recin) : crit( recin, "truem", "Always True measure") {}
@@ -1070,7 +1070,7 @@ public:
         nps.add_parameter(p1.t, "k");
         bindnamedparams();
     }
-    bool takemeas(neighborstype* ns, const params& ps) override
+    BOOL_t takemeas(neighborstype* ns, const params& ps) override
     {
         if (ps.size() < 1)
             return false;
@@ -1086,7 +1086,7 @@ public:
         delete cm;
         return res;
     }
-    bool takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+    BOOL_t takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
         if (ps.size() < 1)
             return false;
@@ -1107,7 +1107,7 @@ public:
 class connected1crit : public crit {
 public:
     connected1crit( mrecords* recin ) : crit( recin, "conn1c", "Graph 1-connected ") {}
-    bool takemeas(neighborstype* ns, const params& ps) override
+    BOOL_t takemeas(neighborstype* ns, const params& ps) override
     {
         auto cm = new connectedmeas( rec );
         params pslocal {};
@@ -1119,7 +1119,7 @@ public:
         delete cm;
         return res;
     }
-    bool takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+    BOOL_t takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
         auto cm = new connectedmeas( rec );
         params pslocal {};
@@ -1234,7 +1234,7 @@ public:
         nps.add_parameter(mtdiscrete,"max");
         bindnamedparams();
     }
-    bool takemeas(neighborstype* ns, const params& ps) override
+    BOOL_t takemeas(neighborstype* ns, const params& ps) override
     {
         if (ps.size() < 1)
             return false;
@@ -1249,7 +1249,7 @@ public:
         delete rc;
         return res;
     }
-    bool takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+    BOOL_t takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
         if (ps.size() < 1)
             return false;
@@ -1418,7 +1418,7 @@ public:
         nps.add_parameter(p1.t, "min");
         bindnamedparams();
     }
-    bool takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+    BOOL_t takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
         graphtype* g = (*rec->gptrs)[idx];
         neighborstype* ns = (*rec->nsptrs)[idx];
@@ -1549,7 +1549,7 @@ public:
         nps.add_parameter(mtdiscrete,"min");
         bindnamedparams();
     }
-    bool takemeas(neighborstype* ns, const params& ps) override
+    BOOL_t takemeas(neighborstype* ns, const params& ps) override
     {
         if (ps.size() < 1)
             return false;
@@ -1565,7 +1565,7 @@ public:
         delete dm;
         return res;
     }
-    bool takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+    BOOL_t takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
         if (ps.size() < 1)
             return false;
@@ -1662,7 +1662,7 @@ class kconnectedcrit : public crit {
         nps.add_parameter(p1.t, "k");
         bindnamedparams();
     }
-    bool takemeas(neighborstype* ns, const params& ps) override
+    BOOL_t takemeas(neighborstype* ns, const params& ps) override
     {
         VERTEX_t k = 0;
         // if (ps.size() > 0 && ps[0]->t == mtdiscrete)
@@ -1670,7 +1670,7 @@ class kconnectedcrit : public crit {
         graphtype* g = ns->g;
         return kconnectedfn( g, ns, k);
     }
-    bool takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+    BOOL_t takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -1707,7 +1707,7 @@ public:
         nps.add_parameter(p1.t, "l");
         bindnamedparams();
     }
-    bool takemeas(neighborstype* ns, const params& ps) override
+    BOOL_t takemeas(neighborstype* ns, const params& ps) override
     {
         int l = 0;
         if (ps.size() > 0 && ps[0]->t == mtdiscrete)
@@ -1716,7 +1716,7 @@ public:
         return ledgeconnectedfn( g, ns, l);
     }
 
-    bool takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+    BOOL_t takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -1777,7 +1777,7 @@ public:
         nps.add_parameter(mtdiscrete,"v2");
         bindnamedparams();
     }
-    bool takemeas(neighborstype* ns, const params& ps) override
+    BOOL_t takemeas(neighborstype* ns, const params& ps) override
     {
         graphtype* g = ns->g;
         VERTEX_t v1;
@@ -1793,7 +1793,7 @@ public:
 //            exit(-1);
 //        }
     }
-    bool takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+    BOOL_t takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
         graphtype* g = (*rec->gptrs)[idx];
         // neighborstype* ns = (*rec->nsptrs)[idx];
@@ -1822,7 +1822,7 @@ public:
         nps.add_parameter(mtset,"e2");
         bindnamedparams();
     }
-    bool takemeas(neighborstype* ns, const params& ps) override
+    BOOL_t takemeas(neighborstype* ns, const params& ps) override
     {
 //        if (ps.size() == 2) {
 //            if (ps[0]->t != mtset || ps[1]->t != mtset)
@@ -1845,7 +1845,7 @@ public:
 //        std::cout << "Incorrect number of parameters passed to eadjc\n";
 //        return false;
     }
-    bool takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+    BOOL_t takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
         return takemeas(nullptr,ps);
     }
@@ -1986,7 +1986,7 @@ public:
         nps.add_parameter(p1.t, "e");
         bindnamedparams();
     }
-    bool takemeas( neighborstype* ns, const params& ps) override
+    BOOL_t takemeas( neighborstype* ns, const params& ps) override
     {
 //        if (ps.size() != 1)
 //            return false;
@@ -1996,7 +1996,7 @@ public:
         // delete itr;
         return res;
     }
-    bool takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
+    BOOL_t takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -2049,7 +2049,7 @@ public:
         nps.add_parameter(p1.t, "setB");
         bindnamedparams();
     }
-    bool takemeas( neighborstype* ns, const params& ps) override
+    BOOL_t takemeas( neighborstype* ns, const params& ps) override
     {
 //        if (ps.size() != 2)
 //            return false;
@@ -2104,7 +2104,7 @@ public:
         std::cout << "Non-integer (non-vertex) set passed to bipcrit\n";
         return false;
     }
-    bool takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
+    BOOL_t takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -2174,7 +2174,7 @@ public:
         nps.add_parameter(p2.t, "setB");
         bindnamedparams();
     }
-    bool takemeas(neighborstype* ns, const params& ps) override
+    BOOL_t takemeas(neighborstype* ns, const params& ps) override
     {
         graphtype* g = ns->g;
 //        if (ps.size() == 2 && (ps[0]->t == mtset || ps[0]->t == mttuple) && (ps[1]->t == mtset || ps[1]->t == mttuple) ) {
@@ -2198,7 +2198,7 @@ public:
 //        std::cout << "Wrong number or types of parameters passed to Nssc\n";
 //        return false;
     }
-    bool takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+    BOOL_t takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns, ps);
@@ -2856,7 +2856,7 @@ class Separatescrit : public crit
 // in the text, X is allowed a mix of edges and vertices
 {
 public:
-    bool takemeas( neighborstype* ns, const params& ps) override
+    BOOL_t takemeas( neighborstype* ns, const params& ps) override
     {
         graphtype* g = ns->g;
         auto itrA = ps[0]->seti->getitrpos(false);
@@ -2899,7 +2899,7 @@ public:
         return res;
     }
 
-    bool takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
+    BOOL_t takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -2922,7 +2922,7 @@ public:
 class connvsscrit : public crit
 {
     public:
-    bool takemeas( neighborstype* ns, const params& ps) override
+    BOOL_t takemeas( neighborstype* ns, const params& ps) override
     {
         graphtype* g = ns->g;
         auto itrA = ps[0]->seti->getitrpos(false);
@@ -2944,7 +2944,7 @@ class connvsscrit : public crit
         // delete itrB;
         return res;
     }
-    bool takemeas( const WORKSPACEINDEX_t idx, const params& ps) override {
+    BOOL_t takemeas( const WORKSPACEINDEX_t idx, const params& ps) override {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns, ps);
     }
@@ -2962,12 +2962,12 @@ class connvsscrit : public crit
 class connvcrit : public crit
 {
 public:
-    bool takemeas( neighborstype* ns, const params& ps) override
+    BOOL_t takemeas( neighborstype* ns, const params& ps) override
     {
         graphtype* g = ns->g;
         return pathsbetweenmin( g, ns, ps[0]->v.iv, ps[1]->v.iv, 1);
     }
-    bool takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
+    BOOL_t takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -2986,7 +2986,7 @@ public:
 class connvusingsetcrit : public crit
 {
 public:
-    bool takemeas( neighborstype* ns, const params& ps) override
+    BOOL_t takemeas( neighborstype* ns, const params& ps) override
     {
         auto vsitr = ps[2]->seti->getitrpos(false);
         std::vector<VERTEX_t> vs {};
@@ -3000,7 +3000,7 @@ public:
         // delete vsitr;
         return res;
     }
-    bool takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
+    BOOL_t takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -3020,7 +3020,7 @@ public:
 class connvusingedgescrit : public crit
 {
 public:
-    bool takemeas( neighborstype* ns, const params& ps) override
+    BOOL_t takemeas( neighborstype* ns, const params& ps) override
     {
         auto esitr = ps[2]->seti->getitrpos(false);
         std::vector<std::pair<VERTEX_t,VERTEX_t>> es {};
@@ -3038,7 +3038,7 @@ public:
         delete subns;
         return res;
     }
-    bool takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
+    BOOL_t takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -3060,7 +3060,7 @@ public:
 class connvscrit : public crit
 {
 public:
-    bool takemeas( neighborstype* ns, const params& ps) override
+    BOOL_t takemeas( neighborstype* ns, const params& ps) override
     {
         graphtype* g = ns->g;
         auto vitr = ps[0]->seti->getitrpos(false);
@@ -3093,7 +3093,7 @@ public:
         delete nssub;
         return res;
     }
-    bool takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
+    BOOL_t takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
@@ -3238,7 +3238,7 @@ class nwisecrit : public crit {
 public:
     bool combine( bool b1, bool b2 ) {return b1 && b2;}
 
-    bool takemeas(neighborstype* ns, const params& ps ) override
+    BOOL_t takemeas(neighborstype* ns, const params& ps ) override
     {
         auto itr = ps[0]->seti->getitrpos(false);
         std::string op = *ps[1]->v.rv;
@@ -3300,7 +3300,7 @@ public:
         // delete itr;
         return res;
     }
-    bool takemeas( const WORKSPACEINDEX_t idx, const params& ps ) {
+    BOOL_t takemeas( const WORKSPACEINDEX_t idx, const params& ps ) {
         auto ns = (*rec->nsptrs)[idx];
         return takemeas(ns,ps);
     }
@@ -3318,7 +3318,7 @@ class pairwisecrit : public nwisecrit
 {
 public:
 
-    bool takemeas( neighborstype* ns, const params& ps ) override {
+    BOOL_t takemeas( neighborstype* ns, const params& ps ) override {
         valms v3;
         valms v4;
         v3.t = mtdiscrete;
@@ -3367,7 +3367,7 @@ public: double takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
 
 class toBoolcrit : public crit
 {
-public: bool takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+public: BOOL_t takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
 {bool out; mtconverttobool(*ps[0],out); return out;}
     toBoolcrit( mrecords* recin ) : crit(recin, "toBool", "Converts a value to a boolean value")
 {

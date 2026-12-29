@@ -14,10 +14,10 @@
 #pragma once
 
 
-AUTCOUNT_t nchoosek( const VERTEX_t n, const VERTEX_t k);
-AUTCOUNT_t stirling(VERTEX_t n, VERTEX_t k);
+size_t nchoosek( const VERTEX_t n, const VERTEX_t k);
+size_t stirling(VERTEX_t n, VERTEX_t k);
 
-AUTCOUNT_t bellNumber(uint8_t n);
+size_t bellNumber(uint8_t n);
 
 double isinffn( std::vector<double>& din );
 

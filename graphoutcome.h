@@ -16,7 +16,7 @@ class graphoutcome;
 class graphitem : public abstractgraphitem {
 public:
     std::vector<graphoutcome<LONGINT>*> intitems {};
-    std::vector<graphoutcome<bool>*> boolitems {};
+    std::vector<graphoutcome<BOOL_t>*> boolitems {};
     std::vector<graphoutcome<double>*> doubleitems {};
     std::vector<graphoutcome<SETITR_ptr>*> setitems {};
     std::vector<graphoutcome<SETITR_ptr>*> tupleitems {};

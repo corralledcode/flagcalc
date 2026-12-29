@@ -600,7 +600,7 @@ public:
         }
 
         for (VERTEX_t i = 0; i < count.size(); ++i)
-            os << "result == " << count[i].first << ": " << count[i].second << " out of " << sorted.size() << ", " << (double)count[i].second / (double)sorted.size() << "\n";
+            os << "result == " << +count[i].first << ": " << count[i].second << " out of " << sorted.size() << ", " << (double)count[i].second / (double)sorted.size() << "\n";
 
         Tm sum = 0;
         int cnt = 0;
@@ -856,7 +856,7 @@ public:
         }
 
         for (VERTEX_t i = 0; i < count.size(); ++i)
-            os << "result == " << count[i].first << ": " << count[i].second << " out of " << this->parentboolcnt << ", " << (double)count[i].second / (double)this->parentboolcnt << "\n";
+            os << "result == " << +count[i].first << ": " << count[i].second << " out of " << this->parentboolcnt << ", " << (double)count[i].second / (double)this->parentboolcnt << "\n";
 
 
         return true;

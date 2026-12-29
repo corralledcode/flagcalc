@@ -174,24 +174,24 @@ public:
 };
 
 
-class criterion : public abstractmemorymeasure<bool>
+class criterion : public abstractmemorymeasure<BOOL_t>
 {
 public:
     bool negated;
 
     virtual std::string shortname() {return "_c";}
 
-    bool takemeasureidxed(const WORKSPACEINDEX_t idx) override
+    BOOL_t takemeasureidxed(const WORKSPACEINDEX_t idx) override
     {
-        return negated != abstractmemorymeasure<bool>::takemeasureidxed(idx);
+        return negated != abstractmemorymeasure<BOOL_t>::takemeasureidxed(idx);
     }
-    bool takemeasure(const graphtype* g, const neighbors* ns) override
+    BOOL_t takemeasure(const graphtype* g, const neighbors* ns) override
     {
-        return negated != abstractmemorymeasure<bool>::takemeasure(g,ns);
+        return negated != abstractmemorymeasure<BOOL_t>::takemeasure(g,ns);
     }
 
     criterion( const std::string namein )
-        : abstractmemorymeasure<bool>(namein) {}
+        : abstractmemorymeasure<BOOL_t>(namein) {}
 
 };
 
@@ -205,11 +205,11 @@ public:
 
     virtual std::string shortname() {return "truec";}
 
-    bool takemeasure(const graphtype *g, const neighbors *ns) override {
+    BOOL_t takemeasure(const graphtype *g, const neighbors *ns) override {
         //std::cout << "returning TRUE\n";
         return true;
     }
-//    bool takemeasureidxed( const WORKSPACEINDEX_t idx) override {
+//    BOOL_t takemeasureidxed( const WORKSPACEINDEX_t idx) override {
 //        res[idx] = true;
 //        computed[idx] = true;
 //        return true;
@@ -220,7 +220,7 @@ public:
 
 class trianglefreecriterion : public criterion {
 public:
-    bool takemeasure( const graphtype* g, const neighbors* ns) override {
+    BOOL_t takemeasure( const graphtype* g, const neighbors* ns) override {
         VERTEX_t dim = g->dim;
         for (VERTEX_t n = 0; n < dim; ++n) {
             for (VERTEX_t i = n+1; i < dim; ++i) {
@@ -247,7 +247,7 @@ public:
 class kncriterion : public criterion {
 public:
     const VERTEX_t n;
-    bool takemeasure( const graphtype* g, const neighbors* ns, const int mincnt = 1)  {
+    BOOL_t takemeasure( const graphtype* g, const neighbors* ns, const int mincnt = 1)  {
         if (n <= 0)
             return true;
         int dim = g->dim;

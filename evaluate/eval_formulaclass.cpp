@@ -22,7 +22,7 @@
 // #include "cudaengine.cuh"
 // #include "cudaengine.cu"
 #endif
-#include "../feature.h"
+#include "../features/feature.h"
 #include "../types/graphs.h"
 
 #define QUANTIFIERMODE_PRECEDING
@@ -1898,12 +1898,12 @@ const valms* evalmformula::evalinternal( formulaclass& fc, namedparams& context,
             ps.clear();
             for (auto f : fc.v.fns.ps) {
                 auto a = evalinternal(*f,context,threadnumber);
-                valms r;
-                mtconverttocontinuous(*a,r.v.dv);
-                ps.push_back(r.v.dv);
+                double r;
+                mtconverttocontinuous(*a,r);
+                ps.push_back(r);
             }
             valms& res = alloc_valms(mtcontinuous);
-            res.v.bv = fn(ps);
+            res.v.dv = fn(ps);
             return &res;
     }
 
@@ -4897,10 +4897,7 @@ bool is_function(std::string tok) {
 }
 
 bool is_literal(std::string tok) {
-    // if ((tok.size() > 2 && tok[0] == '[' && tok[tok.size()-1] == ']'))
-        // return true;
-    // else
-        return is_function(tok);
+    return is_function(tok);
 }
 
 bool is_variable(std::string tok) {

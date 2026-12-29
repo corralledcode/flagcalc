@@ -25,6 +25,7 @@ using CONSTVALMS_t = const valms*;
 
 #define USE_SMART_SETITR 0
 
+using BOOL_t = uint8_t;
 
 #if USE_SMART_SETITR
 template <typename T>

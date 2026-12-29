@@ -103,7 +103,7 @@ set(CORE_SOURCES
         verboseio.cpp
         verboseio.h
         asymp.h
-        feature.h
+        features/feature.h
         workspace.cpp
         workspace.h
         thread_pool.cpp
@@ -116,6 +116,23 @@ set(CORE_SOURCES
         evaluate/eval_quantifiers_factory.cpp
         evaluate/eval_quantifiers_factory.h
         evaluate/eval_quantifiers0.cpp
+        features/feature_h.h
+        features/feature_+.h
+        features/feature_P.h
+        features/feature_c.h
+        features/feature_j.h
+        features/feature_Lr.h
+        features/feature_v.h
+        features/feature_g.h
+        features/feature_d.h
+        features/feature_w.h
+        features/feature_f.h
+        features/feature_i.h
+        features/feature_a.h
+        features/feature_p.h
+        features/feature_u.h
+        features/feature_R.h
+        features/feature_C.h
         # ... other essential core files
 )
 

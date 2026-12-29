@@ -6,6 +6,25 @@
 #include "types/graphs.h"
 #include <fstream>
 
+#include "features/feature_P.h"
+#include "features/feature_j.h"
+#include "features/feature_C.h"
+#include "features/feature_+.h"
+#include "features/feature_a.h"
+#include "features/feature_c.h"
+#include "features/feature_d.h"
+#include "features/feature_f.h"
+#include "features/feature_g.h"
+#include "features/feature_h.h"
+#include "features/feature_i.h"
+#include "features/feature_Lr.h"
+#include "features/feature_p.h"
+#include "features/feature_R.h"
+#include "features/feature_u.h"
+#include "features/feature_v.h"
+#include "features/feature_w.h"
+
+
 #ifdef FLAGCALC_CUDA
 #include <cuda_runtime.h>
 #endif
@@ -13,9 +32,10 @@
 #include "asymp.h"
 #include "prob.h"
 #include "verboseio.h"
-#include "feature.h"
+#include "features/feature.h"
 #include "workspace.h"
 #include <cstring>
+
 
 int main(int argc, char* argv[]) {
 

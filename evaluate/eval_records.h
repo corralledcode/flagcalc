@@ -299,7 +299,50 @@ public:
         ps.clear();
         return this->fetch(idx,iidx,ps);
     }
-    T& fetch( const WORKSPACEINDEX_t idx, const int iidx, const params& ps)
+
+
+
+    /////////////////////////////////////////////////////////////////////////////////////////
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    virtual T& fetch( const WORKSPACEINDEX_t idx, const int iidx, const params& ps)
     {
 
         EDGE_t i = 0;
@@ -434,22 +477,168 @@ class thrrecords : public precords<T>
 {
 public:
 
-    virtual void threadfetch( const WORKSPACEINDEX_t startidx, const WORKSPACEINDEX_t stopidx, const int iidx, const params& ps )
-    {
-        for (WORKSPACEINDEX_t i = startidx; i < stopidx; ++i)
-        {
-            this->fetch( i, iidx, ps);
+
+
+    std::atomic<size_t> completed{0};
+    std::atomic<bool> cancel_requested{false};
+
+    void reset_progress() noexcept {
+        completed.store(0, std::memory_order_relaxed);
+        cancel_requested.store(false, std::memory_order_relaxed);
+    }
+
+    bool is_cancelled() const noexcept {
+        return cancel_requested.load(std::memory_order_relaxed);
+    }
+
+    virtual void threadfetch( const WORKSPACEINDEX_t startidx, const WORKSPACEINDEX_t stopidx, const int iidx, const params& ps );
+    virtual void threadfetchpartial( WORKSPACEINDEX_t startidx, WORKSPACEINDEX_t stopidx, const int iidx, const params& ps,
+        const std::vector<BOOL_t>* todo);
+
+
+
+
+// T& fetch(const WORKSPACEINDEX_t idx, const int iidx, const params& ps) override
+// {
+//     const size_t cell = static_cast<size_t>(iidx) * this->sz + idx;
+//     EDGE_t slot = 0;
+//     bool found = false;
+//
+//     if (!ps.empty()) {
+//         const EDGE_t max_slot = this->maxplookup[cell];
+//         for (EDGE_t k = 1; k <= max_slot; ++k) {
+//             if (this->plookup[cell][k] == ps) {
+//                 slot = k;
+//                 found = true;
+//                 break; // Keep `slot` at the matching index (do not ++k past it!)
+//             }
+//         }
+//     } else {
+//         slot = 0;
+//         found = true;
+//     }
+//
+//     if (slot > 0) {
+//         if (!found) {
+//             slot = this->maxplookup[cell]++;
+//             if (slot >= this->blocksize) {
+//                 std::cerr << "Increase block size\n";
+//                 static T fallback{};
+//                 return fallback;
+//             }
+//             this->plookup[cell][slot] = ps;
+//             auto* typedMeas = static_cast<TypedAbstractMeas<T>*>(raw_ptr(this->pmsv[iidx]));
+//             this->pres[static_cast<size_t>(iidx) * this->blocksize + slot].r[idx] = typedMeas->takemeas(idx, ps);
+//             this->pres[static_cast<size_t>(iidx) * this->blocksize + slot].b[idx] = 1;
+//         } else if (!this->pres[static_cast<size_t>(iidx) * this->blocksize + slot].b[idx]) {
+//             auto* typedMeas = static_cast<TypedAbstractMeas<T>*>(raw_ptr(this->pmsv[iidx]));
+//             this->pres[static_cast<size_t>(iidx) * this->blocksize + slot].r[idx] = typedMeas->takemeas(idx, ps);
+//             this->pres[static_cast<size_t>(iidx) * this->blocksize + slot].b[idx] = 1;
+//         }
+//         return this->pres[static_cast<size_t>(iidx) * this->blocksize + slot].r[idx];
+//     } else {
+//         const size_t base = static_cast<size_t>(iidx) * this->blocksize;
+//         if (!this->pres[base].b[idx]) {
+//             auto* typedMeas = static_cast<TypedAbstractMeas<T>*>(raw_ptr(this->pmsv[iidx]));
+//             this->pres[base].r[idx] = typedMeas->takemeas(idx, ps);
+//             this->pres[base].b[idx] = 1;
+//         }
+//         return this->pres[base].r[idx];
+//     }
+// }
+
+// Batch-evaluates fetch(idx, iidx, ps) across all workspace indices 0 .. sz - 1 in parallel
+// with live progress reporting and Ctrl+C early termination.
+// bool fetch_all(const int iidx, const params& ps)
+// {
+//     return runthreads_impl(*this, this->sz, [&](WORKSPACEINDEX_t startidx, WORKSPACEINDEX_t stopidx) {
+//         constexpr size_t BATCH_SIZE = 16; // Small batch size since takemeas (e.g. kconnc) is heavy
+//         size_t local_done = 0;
+//
+//         for (WORKSPACEINDEX_t idx = startidx; idx < stopidx; ++idx) {
+//             (void)fetch(idx, iidx, ps);
+//
+//             if (++local_done == BATCH_SIZE) {
+//                 completed.fetch_add(local_done, std::memory_order_relaxed);
+//                 local_done = 0;
+//
+//                 if (is_cancelled()) {
+//                     return; // Exit worker early on Ctrl+C
+//                 }
+//             }
+//         }
+//
+//         if (local_done > 0) {
+//             completed.fetch_add(local_done, std::memory_order_relaxed);
+//         }
+//     });
+// }
+
+
+
+
+
+
+};
+
+
+template<typename T>
+void thrrecords<T>::threadfetch(WORKSPACEINDEX_t startidx, WORKSPACEINDEX_t stopidx,
+                                const int iidx, const params& ps)
+{
+    constexpr size_t BATCH_SIZE = 64;
+    size_t local_done = 0;
+
+    for (WORKSPACEINDEX_t idx = startidx; idx < stopidx; ++idx) {
+        // --- Process item `idx` here ---
+
+        if (++local_done == BATCH_SIZE) {
+            completed.fetch_add(local_done, std::memory_order_relaxed);
+            local_done = 0;
+
+            if (is_cancelled()) {
+                return; // Exit worker thread early
+            }
         }
     }
 
-    virtual void threadfetchpartial( const WORKSPACEINDEX_t startidx, const WORKSPACEINDEX_t stopidx, const int iidx, const params& ps,
-        std::vector<bool>* todo)
-    {
-        for (WORKSPACEINDEX_t i = startidx; i < stopidx; ++i)
-            if ((*todo)[i])
-                this->fetch( i, iidx, ps);
+    if (local_done > 0) {
+        completed.fetch_add(local_done, std::memory_order_relaxed);
     }
-};
+}
+
+
+
+template<typename T>
+void thrrecords<T>::threadfetchpartial(WORKSPACEINDEX_t startidx, WORKSPACEINDEX_t stopidx,
+                                       const int iidx, const params& ps,
+                                       const std::vector<BOOL_t>* todo)
+{
+    constexpr size_t BATCH_SIZE = 64;
+    size_t local_done = 0;
+
+    for (WORKSPACEINDEX_t idx = startidx; idx < stopidx; ++idx) {
+        if (todo && !(*todo)[idx]) {
+            continue; // Skip items not marked todo
+        }
+
+        // --- Process item `idx` here ---
+
+        if (++local_done == BATCH_SIZE) {
+            completed.fetch_add(local_done, std::memory_order_relaxed);
+            local_done = 0;
+
+            if (is_cancelled()) {
+                return; // Exit worker thread early
+            }
+        }
+    }
+
+    if (local_done > 0) {
+        completed.fetch_add(local_done, std::memory_order_relaxed);
+    }
+}
+
 
 
 class mrecords
@@ -462,7 +651,7 @@ public:
     std::vector<graphtype*>* gptrs;
     std::vector<neighborstype*>* nsptrs;
 
-    thrrecords<bool> boolrecs;
+    thrrecords<BOOL_t> boolrecs;
     thrrecords<LONGINT> intrecs;
     thrrecords<double> doublerecs;
     thrrecords<SETITR_ptr> setrecs;

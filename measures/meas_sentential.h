@@ -133,11 +133,11 @@ class sentofcrit : public crit
 public:
     std::unique_ptr<formulaclass> formulae;
 
-    bool takemeas( neighborstype* ns, const params& ps ) override {
+    BOOL_t takemeas( neighborstype* ns, const params& ps ) override {
         // not needed/implemented
     }
 
-    bool takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
+    BOOL_t takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
         auto ef = new evalmformula(rec,idx);
         namedparams context {};
         int i = 0;

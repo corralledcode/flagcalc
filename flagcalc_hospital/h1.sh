@@ -1,6 +1,6 @@
 PTH=${PTH:-'../bin'}
 
-$PTH/flagcalc -r 100 p=0.5 24
+# $PTH/flagcalc -r 100 p=0.5 24
 
 # $PTH/flagcalc -r 25 p=0.5 1 -a s="EXISTS (k IN dimm, kconnc(k) AND NOT kconnc(k+1))"
 
@@ -49,8 +49,33 @@ $PTH/flagcalc -r 100 p=0.5 24
 
 # $PTH/flagcalc -r 48 p=0.5 50 -a a=Chigreedyt -a a=Chit -a z="Chigreedyt - Chit" -v rt crit i=minimal3.cfg
 
-$PTH/flagcalc -r 96 p=0.5 128 -a a="st(E CAP SET (e IN E, st(e) == 2, e CUP {}))" -v rt crit i=minimal3.cfg
+# $PTH/flagcalc -r 96 p=0.5 256 -a a="st(E CAP SET (e IN E, st(e) == 2, e CUP {}))" -v rt crit i=minimal3.cfg
 
 # $PTH/flagcalc -r 128 p=0.5 128 -a a="st(SET (e IN E, st(e) == 2, e CUP {}))" -v rt crit i=minimal3.cfg
 # $PTH/flagcalc -r 128 p=0.5 1 -a "a=SETD (e IN E, st(e) == 2, e CUP {}) CAP E" -v rt crit i=minimal3.cfg
 # $PTH/flagcalc -r 256 p=0.5 128 -a "e=SETD (e IN E, st(e) == 2, e) CAP SETD (e IN E, st(e) == 2, e)" -v rt crit i=minimal3.cfg
+
+# $PTH/flagcalc -r 64 p=0.5 256 -a a="st(SET (e IN E, st(e) == 2, e CUP {}))" -v rt crit i=minimal3.cfg
+
+# $PTH/flagcalc -r 64 p=0.5 512 -a a="st(SET (e IN E, st(e) == 2, e CUP {}))" -v rt crit i=minimal3.cfg
+# $PTH/flagcalc -r 128 p=0.5 256 -a a="st(SET (e IN E, st(e) == 2, e CUP {}))" -v rt crit i=minimal3.cfg
+
+# $PTH/flagcalc -r 128 p=0.5 256 -a a="st(SET (e IN NN(10240), e < 10240, e - 1))" -v rt crit i=minimal3.cfg
+
+# $PTH/flagcalc -r 32 p=0.5 4096 -a "a=st(E CAP SET (e IN E, 1 == 1, e CUP {} ))" -v rt crit i=minimal3.cfg
+
+# $PTH/flagcalc -r 62 p=0.5 1280 -a "a=st(E CAP SET (e IN E, 1 == 1, e CUP {} ))" -v rt crit i=minimal3.cfg
+
+# $PTH/flagcalc -r 60 p=0.75 1280 -a e="E CAP SET (e IN E, 1 == 1, e CUP {} ))" -v rt crit i=minimal3.cfg
+
+# $PTH/flagcalc -r 128 p=0.5 256 -a a="st(SET (e IN NN(10240), e < 10240, e))" -v rt crit i=minimal3.cfg
+# $PTH/flagcalc -r 128 p=0.5 256 -a "z=MIN (x IN SET (v IN 10240, v < 100000, v - 1), x)" -v rt crit i=minimal3.cfg
+
+# $PTH/flagcalc -r 128 p=0.5 1 -a a="st(SET (e IN 10240, e < 100000, e))" -v rt crit i=minimal3.cfg
+
+# $PTH/flagcalc -r 25 p=0.5 1000 -a s="EXISTS (k IN dimm, kconnc(k) AND NOT kconnc(k+1))"
+
+# $PTH/flagcalc -r 256 p=0.5 10000 -a s="st(E) > nchoosek(dimm,2)/2" s2="st(E) == edgecm" -v i=minimal3.cfg vrunt
+
+# !!! huge memory overrun, but in new code this runs in a fraction of a second
+# $PTH/flagcalc -r 128 p=0.1 10000 -a s="kconnc(3)" -v i=minimal3.cfg vrunt
