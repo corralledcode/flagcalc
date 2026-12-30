@@ -15,7 +15,7 @@
 class abstractops
 {
 public:
-    std::vector<SETITR_ptr> casts;
+    std::vector<const setitr*> casts;
     public:
     virtual size_t setopcount( const size_t cutoff, const formulaoperator fo ) {std::cout << "Error: abstract empty method called (1)\n"; return -1;}
     virtual SETITR_ptr setops( const formulaoperator fo ) = 0;
@@ -45,7 +45,7 @@ public:
         }
         return false;
     }
-    abstractops( std::vector<SETITR_ptr> castsin ) : casts(castsin) {}
+    abstractops( std::vector<const setitr*> castsin ) : casts(castsin) {}
     virtual ~abstractops() = default;
 };
 
@@ -90,13 +90,13 @@ public:
 ///////////////////////////////////////////////////////////////////////////////////////////////
 
 
-abstractmakesubset* getsubsetmaker(  SETITR_ptr superset );
-abstractmakesubsegment* getsubsegmentmaker(  SETITR_ptr superset );
-abstractmakereverse* getreversemaker(  SETITR_ptr superset );
-std::unique_ptr<abstractops> getsetops( std::vector< SETITR_ptr> sets );
-std::unique_ptr<abstractops> gettupleops(  std::vector< SETITR_ptr> sets );
-std::unique_ptr<abstractops> getsetops(  SETITR_ptr setA,  SETITR_ptr setB );
-std::unique_ptr<abstractops> gettupleops(  SETITR_ptr setA,  SETITR_ptr setB );
-std::unique_ptr<abstractops> getsetop(  SETITR_ptr set );
+abstractmakesubset* getsubsetmaker(  const setitr* superset );
+abstractmakesubsegment* getsubsegmentmaker(  const setitr* superset );
+abstractmakereverse* getreversemaker(  const setitr* superset );
+std::unique_ptr<abstractops> getsetops( std::vector< const setitr*> sets );
+std::unique_ptr<abstractops> gettupleops(  std::vector< const setitr*> sets );
+std::unique_ptr<abstractops> getsetops(  const setitr* setA,  const setitr* setB );
+std::unique_ptr<abstractops> gettupleops(  const setitr* setA,  const setitr* setB );
+std::unique_ptr<abstractops> getsetop(  const setitr* set );
 
 #endif //FLAGCALC_FASTSETOPS_H

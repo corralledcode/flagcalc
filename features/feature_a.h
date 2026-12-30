@@ -317,6 +317,37 @@ bool runthreads_impl(thrrecords<T>& r, size_t total_work, LaunchFn&& launch_work
     g_cancel_ptr.store(&r.cancel_requested, std::memory_order_relaxed);
     auto prev_handler = std::signal(SIGINT, sigint_cancel_handler);
 
+    // Register both SIGINT (Ctrl+C) and SIGTERM (CLion Stop button)
+    // auto prev_sigint  = std::signal(SIGINT, sigint_cancel_handler);
+    // auto prev_sigterm = std::signal(SIGTERM, sigint_cancel_handler);
+
+
+    struct SignalCancelGuard {
+        using HandlerFn = void (*)(int);
+        HandlerFn prev_int;
+        HandlerFn prev_term;
+
+        explicit SignalCancelGuard(std::atomic<bool>& cancel_flag) noexcept {
+            g_cancel_ptr.store(&cancel_flag, std::memory_order_relaxed);
+            prev_int  = std::signal(SIGINT, sigint_cancel_handler);
+            prev_term = std::signal(SIGTERM, sigint_cancel_handler);
+        }
+
+        ~SignalCancelGuard() noexcept {
+            std::signal(SIGINT, prev_int);
+            std::signal(SIGTERM, prev_term);
+            g_cancel_ptr.store(nullptr, std::memory_order_relaxed);
+        }
+
+        SignalCancelGuard(const SignalCancelGuard&) = delete;
+        SignalCancelGuard& operator=(const SignalCancelGuard&) = delete;
+    };
+
+    SignalCancelGuard cancel_guard(r.cancel_requested);
+
+
+
+
     const int num_threads = std::max(1, static_cast<int>(r.thread_count));
     const double section = static_cast<double>(r.sz) / static_cast<double>(num_threads);
     std::vector<std::future<void>> t(num_threads);
@@ -378,8 +409,8 @@ bool runthreads_impl(thrrecords<T>& r, size_t total_work, LaunchFn&& launch_work
         t[m].get(); // Propagate exceptions and collect worker `m` immediately
     }
 
-    std::signal(SIGINT, prev_handler);
-    g_cancel_ptr.store(nullptr, std::memory_order_relaxed);
+    // std::signal(SIGINT, prev_handler);
+    // g_cancel_ptr.store(nullptr, std::memory_order_relaxed);
 
     if (printed_bar) {
         if (r.is_cancelled()) {
@@ -1948,80 +1979,15 @@ public:
                 }
             }
 
-            switch (iter[k]->t) {
-            case mtbool:
-
-                {
-                    const size_t n = eqclass.size();
-                    const size_t total_work = alltodo
-                        ? n
-                        : static_cast<size_t>(std::count(todo.begin(), todo.begin() + n, true));
-
-                    // Note: Ensure `threadbool` is std::vector<uint8_t> (not std::vector<bool>) to avoid bit-packing races!
-                    bool finished = runthreads_impl(rec.boolrecs, total_work,
-                        [&](WORKSPACEINDEX_t startidx, WORKSPACEINDEX_t stopidx) {
-                            constexpr size_t BATCH_SIZE = 16;
-                            size_t local_done = 0;
-
-                            for (WORKSPACEINDEX_t m = startidx; m < stopidx; ++m) {
-                                if (!alltodo && !todo[m]) {
-                                    continue;
-                                }
-
-                                threadbool[m] = rec.boolrecs.fetch(m, ilookup, ps);
-
-                                if (++local_done == BATCH_SIZE) {
-                                    rec.boolrecs.completed.fetch_add(local_done, std::memory_order_relaxed);
-                                    local_done = 0;
-
-                                    if (rec.boolrecs.is_cancelled()) {
-                                        return; // Abort worker early on Ctrl+C
-                                    }
-                                }
-                            }
-
-                            if (local_done > 0) {
-                                rec.boolrecs.completed.fetch_add(local_done, std::memory_order_relaxed);
-                            }
-                        }
-                    );
-
-                    if (!finished) {
-                        return;
-                        // Handle early termination (e.g., break or return early)
-                    }
-                    for (int m = 0; m < eqclass.size(); ++m)
-                        rec.addliteralvalueb( iter[k]->iidx, m, threadbool[m]);
-                    break;
-                }
 
 
+            const size_t n = eqclass.size();
+            const size_t total_work = alltodo
+                ? n
+                : static_cast<size_t>(std::count(todo.begin(), todo.begin() + n, true));
 
-
-
-
-
-
-
-
-
-
-
-
-                // for (int m = 0; m < eqclass.size(); ++m)
-                // {
-                    // if (alltodo || todo[m])
-                        // threadbool[m] = rec.boolrecs.fetch(m,ilookup, ps);
-                // }
-            case mtdiscrete:
-                {
-
-                const size_t n = eqclass.size();
-                const size_t total_work = alltodo
-                    ? n
-                    : static_cast<size_t>(std::count(todo.begin(), todo.begin() + n, true));
-
-                bool finished = runthreads_impl(rec.intrecs, total_work,
+            const auto run_typed_fetch = [&](auto& recs, auto& thread_buf, auto add_literal_fn) -> bool {
+                bool finished = runthreads_impl(recs, total_work,
                     [&](WORKSPACEINDEX_t startidx, WORKSPACEINDEX_t stopidx) {
                         constexpr size_t BATCH_SIZE = 16;
                         size_t local_done = 0;
@@ -2031,530 +1997,175 @@ public:
                                 continue;
                             }
 
-                            threadint[m] = rec.intrecs.fetch(m, ilookup, ps);
+                            thread_buf[m] = recs.fetch(m, ilookup, ps);
 
                             if (++local_done == BATCH_SIZE) {
-                                rec.intrecs.completed.fetch_add(local_done, std::memory_order_relaxed);
+                                recs.completed.fetch_add(local_done, std::memory_order_relaxed);
                                 local_done = 0;
 
-                                if (rec.intrecs.is_cancelled()) {
+                                if (recs.is_cancelled()) {
                                     return; // Abort worker early on Ctrl+C
                                 }
                             }
                         }
 
                         if (local_done > 0) {
-                            rec.intrecs.completed.fetch_add(local_done, std::memory_order_relaxed);
+                            recs.completed.fetch_add(local_done, std::memory_order_relaxed);
                         }
                     }
                 );
 
                 if (!finished) {
-                    return;
-                    // Handle early termination (e.g., break or return early)
-                }
-                    for (int m = 0; m < eqclass.size(); ++m)
-                        rec.addliteralvaluei( iter[k]->iidx, m, threadint[m]);
-                    break;
-            }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-                for (int m = 0; m < eqclass.size(); ++m)
-                {
-                    if (alltodo || todo[m])
-                        threadint[m] = rec.intrecs.fetch(m,ilookup, ps);
-                }
-                case mtcontinuous:
-                if (iter[k]->t == mtcontinuous)
-                {
-                    const size_t n = eqclass.size();
-                    const size_t total_work = alltodo
-                        ? n
-                        : static_cast<size_t>(std::count(todo.begin(), todo.begin() + n, true));
-
-                    bool finished = runthreads_impl(rec.doublerecs, total_work,
-                        [&](WORKSPACEINDEX_t startidx, WORKSPACEINDEX_t stopidx) {
-                            constexpr size_t BATCH_SIZE = 16;
-                            size_t local_done = 0;
-
-                            for (WORKSPACEINDEX_t m = startidx; m < stopidx; ++m) {
-                                if (!alltodo && !todo[m]) {
-                                    continue;
-                                }
-
-                                threadint[m] = rec.doublerecs.fetch(m, ilookup, ps);
-
-                                if (++local_done == BATCH_SIZE) {
-                                    rec.doublerecs.completed.fetch_add(local_done, std::memory_order_relaxed);
-                                    local_done = 0;
-
-                                    if (rec.doublerecs.is_cancelled()) {
-                                        return; // Abort worker early on Ctrl+C
-                                    }
-                                }
-                            }
-
-                            if (local_done > 0) {
-                                rec.doublerecs.completed.fetch_add(local_done, std::memory_order_relaxed);
-                            }
-                        }
-                    );
-
-                    if (!finished) {
-                        return;
-                        // Handle early termination (e.g., break or return early)
-                    }
-                    for (int m = 0; m < eqclass.size(); ++m)
-                        rec.addliteralvalued( iter[k]->iidx, m, threaddouble[m]);
-                    break;
+                    return false; // Signal early termination to outer function
                 }
 
-
-
-
-
-                // for (int m = 0; m < eqclass.size(); ++m)
-                // {
-                    // if (alltodo || todo[m])
-                        // threaddouble[m] = rec.doublerecs.fetch(m,ilookup, ps);
-                // }
-                // for (int m = 0; m < eqclass.size(); ++m)
-                    // rec.addliteralvalued( iter[k]->iidx, m, threaddouble[m]);
-                // break;
-                    case mtset:
-                        {
-                            const size_t n = eqclass.size();
-                            const size_t total_work = alltodo
-                                ? n
-                                : static_cast<size_t>(std::count(todo.begin(), todo.begin() + n, true));
-
-                            bool finished = runthreads_impl(rec.setrecs, total_work,
-                                [&](WORKSPACEINDEX_t startidx, WORKSPACEINDEX_t stopidx) {
-                                    constexpr size_t BATCH_SIZE = 16;
-                                    size_t local_done = 0;
-
-                                    for (WORKSPACEINDEX_t m = startidx; m < stopidx; ++m) {
-                                        if (!alltodo && !todo[m]) {
-                                            continue;
-                                        }
-
-                                        threadset[m] = rec.setrecs.fetch(m, ilookup, ps);
-
-                                        if (++local_done == BATCH_SIZE) {
-                                            rec.setrecs.completed.fetch_add(local_done, std::memory_order_relaxed);
-                                            local_done = 0;
-
-                                            if (rec.setrecs.is_cancelled()) {
-                                                return; // Abort worker early on Ctrl+C
-                                            }
-                                        }
-                                    }
-
-                                    if (local_done > 0) {
-                                        rec.setrecs.completed.fetch_add(local_done, std::memory_order_relaxed);
-                                    }
-                                }
-                            );
-
-                            if (!finished) {
-                                return;
-                                // Handle early termination (e.g., break or return early)
-                            }
-                            for (int m = 0; m < eqclass.size(); ++m)
-                                rec.addliteralvalues( iter[k]->iidx, m, threadset[m]);
-                            break;
-                        }
-                for (int m = 0; m < eqclass.size(); ++m)
-                {
+                for (size_t m = 0; m < n; ++m) {
                     if (alltodo || todo[m]) {
-                        auto fetched = std::move(rec.setrecs.fetch(m, ilookup, ps));
-                        threadset[m] = std::move(fetched);
+                        (rec.*add_literal_fn)(iter[k]->iidx, m, thread_buf[m]);
                     }
                 }
-                for (int m = 0; m < eqclass.size(); ++m)
-                    if (alltodo || todo[m])
-                        rec.addliteralvalues(iter[k]->iidx, m, threadset[m] ? std::move(threadset[m]) : nullptr);
+                return true;
+            };
 
-                        // rec.addliteralvalues(iter[k]->iidx, m, std::move(threadset[m]));
+
+
+            switch (iter[k]->t) {
+            case mtbool:
+                if (!run_typed_fetch(rec.boolrecs, threadbool, &mrecords::addliteralvalueb)) return;
                 break;
-
-
-
-
-
-
-                /*
-
-                for (int m = 0; m < eqclass.size(); ++m)
-                {
-                    if (alltodo || todo[m])
-                        threadset[m] = rec.setrecs.fetch(m,ilookup, ps);
-                }
-                for (int m = 0; m < eqclass.size(); ++m)
-                    if (alltodo || todo[m])
-                        rec.addliteralvalues( iter[k]->iidx, m, threadset[m]);
-                break; */
-
-                            case mttuple:
-                                {
-                                    const size_t n = eqclass.size();
-                                    const size_t total_work = alltodo
-                                        ? n
-                                        : static_cast<size_t>(std::count(todo.begin(), todo.begin() + n, true));
-
-                                    bool finished = runthreads_impl(rec.tuplerecs, total_work,
-                                        [&](WORKSPACEINDEX_t startidx, WORKSPACEINDEX_t stopidx) {
-                                            constexpr size_t BATCH_SIZE = 16;
-                                            size_t local_done = 0;
-
-                                            for (WORKSPACEINDEX_t m = startidx; m < stopidx; ++m) {
-                                                if (!alltodo && !todo[m]) {
-                                                    continue;
-                                                }
-
-                                                threadtuple[m] = rec.tuplerecs.fetch(m, ilookup, ps);
-
-                                                if (++local_done == BATCH_SIZE) {
-                                                    rec.tuplerecs.completed.fetch_add(local_done, std::memory_order_relaxed);
-                                                    local_done = 0;
-
-                                                    if (rec.tuplerecs.is_cancelled()) {
-                                                        return; // Abort worker early on Ctrl+C
-                                                    }
-                                                }
-                                            }
-
-                                            if (local_done > 0) {
-                                                rec.tuplerecs.completed.fetch_add(local_done, std::memory_order_relaxed);
-                                            }
-                                        }
-                                    );
-
-                                    if (!finished) {
-                                        return;
-                                        // Handle early termination (e.g., break or return early)
-                                    }
-                                    for (int m = 0; m < eqclass.size(); ++m)
-                                        rec.addliteralvaluet( iter[k]->iidx, m, threadtuple[m]);
-                                    break;
-                                }
-
-
-                // for (int m = 0; m < eqclass.size(); ++m)
-                // {
-                    // if (alltodo || todo[m]) {
-                        // const auto& fetched = rec.tuplerecs.fetch(m, ilookup, ps);
-                        // threadtuple[m] = fetched ? fetched : nullptr;
-                    // }
-                // }
-                // for (int m = 0; m < eqclass.size(); ++m)
-                    // if (alltodo || todo[m])
-                        // rec.addliteralvaluet(iter[k]->iidx, m, std::move(threadtuple[m]));
-                // break;
-
-                /*
-                for (int m = 0; m < eqclass.size(); ++m)
-                {
-                    if (alltodo || todo[m])
-                        threadtuple[m] = rec.tuplerecs.fetch(m,ilookup, ps);
-                }
-                for (int m = 0; m < eqclass.size(); ++m)
-                    if (alltodo || todo[m])
-                        rec.addliteralvaluet( iter[k]->iidx, m, threadtuple[m]);
-                break;*/
-
-
-
-                case mtstring:
-                for (int m = 0; m < eqclass.size(); ++m)
-                {
-                    if (alltodo || todo[m])
-                        threadstring[m] = rec.stringrecs.fetch(m,ilookup, ps);
-                }
-                for (int m = 0; m < eqclass.size(); ++m)
-                    rec.addliteralvaluer( iter[k]->iidx, m, threadstring[m]);
+            case mtdiscrete:
+                if (!run_typed_fetch(rec.intrecs, threadint, &mrecords::addliteralvaluei)) return;
                 break;
-                case mtgraph:
-                for (int m = 0; m < eqclass.size(); ++m)
-                {
-                    if (alltodo || todo[m])
-                        threadgraph[m] = rec.graphrecs.fetch(m,ilookup, ps);
-                }
-                for (int m = 0; m < eqclass.size(); ++m)
-                    rec.addliteralvalueg( iter[k]->iidx, m, threadgraph[m]);
+            case mtcontinuous:
+                if (!run_typed_fetch(rec.doublerecs, threaddouble, &mrecords::addliteralvalued)) return;
                 break;
-                case mtuncast:
-                    for (int m = 0; m < eqclass.size(); ++m)
-                    {
-                        if (alltodo || todo[m])
-                            threaduncast[m] = rec.uncastrecs.fetch(m,ilookup, ps);
-                    }
-                    for (int m = 0; m < eqclass.size(); ++m)
-                        rec.addliteralvalueu( iter[k]->iidx, m, threaduncast[m]);
-                    break;
+            case mtset:
+                if (!run_typed_fetch(rec.setrecs, threadset, &mrecords::addliteralvalues)) return;
+                break;
+            case mttuple:
+                if (!run_typed_fetch(rec.tuplerecs, threadtuple, &mrecords::addliteralvaluet)) return;
+                break;
+            case mtstring:
+                if (!run_typed_fetch(rec.stringrecs, threadstring, &mrecords::addliteralvaluer)) return;
+            case mtgraph:
+                if (!run_typed_fetch(rec.graphrecs, threadgraph, &mrecords::addliteralvalueg)) return;
+            case mtuncast:
+                if (!run_typed_fetch(rec.uncastrecs, threaduncast, &mrecords::addliteralvalueu)) return;
+
             }
 
             if (iter[k]->hidden)
                 continue;
 
+            const auto attach_work_item = [&]<typename MeasT, typename ItemT, typename OutcomeT>(
+                auto& thread_buf,
+                auto gi_vec_member,
+                bool set_last = false)
+            {
+                if (!alookup.a) {
+                    return;
+                }
+
+                auto* alookupa = static_cast<MeasT*>(alookup.a);
+                auto* wi = new ItemT(*alookupa);
+
+                populatewi<OutcomeT>(_ws, wi, thread_buf, items, eqclass, glist, nslist, todo);
+
+                for (size_t m = 0; m < eqclass.size(); ++m) {
+                    if (!todo[m]) {
+                        continue;
+                    }
+
+                    if (auto* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[m]]])) {
+                        (gi->*gi_vec_member).push_back(
+                            new ameasoutcome<OutcomeT>(alookupa, gi, static_cast<OutcomeT>(thread_buf[m]))
+                        );
+                        wi->gnames[m] = gi->name;
+                        if (set_last) {
+                            wi->last = (k + 1 == iter.size());
+                        }
+                    } else {
+                        std::cout << "Dynamic cast error to graphitem*\n";
+                    }
+                }
+            };
+
             switch (iter[k]->t)
             {
             case mtbool:
-                {
-                    if (alookup.a) {
-                        auto* alookupa = static_cast<crit*>(alookup.a);
-                        auto wi = new checkbooleanitem<BOOL_t>(*alookupa);
+                attach_work_item.template operator()<crit, checkbooleanitem<BOOL_t>, BOOL_t>(
+                    threadbool, &graphitem::boolitems, true);
+                break;
 
-                        populatewi<uint8_t>(_ws, wi, threadbool,  items, eqclass,
-                            glist, nslist, todo );
-                        for (int m = 0; m < eqclass.size(); ++m)
-                        {
-                            if (todo[m])
-                            {
-                                if (takeallsubitems)
-                                {
-                                    // auto gi = (graphitem*)_ws->items[items[eqclass[m]]];
-                                    if (graphitem* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[m]]]))
-                                    {
-                                        gi->boolitems.push_back(new ameasoutcome<BOOL_t>(alookupa,gi,threadbool[m]));
-                                        wi->gnames[m] = gi->name;
-                                        wi->last = k+1 == iter.size();
-                                    }
-                                    else
-                                    {
-                                        std::cout << "Dynamic cast error to graphitem*\n";
-                                    }
-                                } else
-                                {
-                                    // auto gi = (graphitem*)_ws->items[items[eqclass[m]]];
-                                    if (graphitem* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[m]]]))
-                                    {
-                                        gi->boolitems.push_back(new ameasoutcome<BOOL_t>(alookupa,gi,threadbool[m]));
-                                        wi->gnames[m] = gi->name;
-                                        wi->last = k+1 == iter.size();
-                                    }
-                                    else
-                                    {
-                                        std::cout << "Dynamic cast error to graphitem*\n";
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    break;
-
-                }
             case mtdiscrete:
-                {
-                    if (alookup.a) {
-                        auto* alookupa = static_cast<tally*>(alookup.a);
-                        auto wi = new checkdiscreteitem<LONGINT>(*alookupa);
-                        populatewi<LONGINT>(_ws, wi, threadint,  items, eqclass,
-                            glist, nslist, todo );
-                        for (int m = 0; m < eqclass.size(); ++m)
-                        {
-                            if (todo[m])
-                            {
-                                // auto gi = (graphitem*)_ws->items[items[eqclass[m]]];
-                                if (graphitem* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[m]]]))
-                                {
-                                    gi->intitems.push_back(new ameasoutcome<LONGINT>(alookupa,gi,threadint[m]));
-                                    wi->gnames[m] = gi->name;
-                                }
-                                else
-                                {
-                                    std::cout << "Dynamic cast error to graphitem*\n";
-                                }
-                            }
-                        }
+                attach_work_item.template operator()<tally, checkdiscreteitem<LONGINT>, LONGINT>(
+                    threadint, &graphitem::intitems);
+                break;
 
-                    }
-                    break;
-                }
             case mtcontinuous:
-                {
-                    if (alookup.a) {
-                        auto* alookupa = static_cast<meas*>(alookup.a);
-                        auto wi = new checkcontinuousitem<double>(*alookupa);
-                        populatewi<double>(_ws, wi, threaddouble,  items, eqclass,
-                            glist, nslist, todo );
-                        for (int m = 0; m < eqclass.size(); ++m)
-                        {
-                            if (todo[m])
-                            {
-                                // auto gi = (graphitem*)_ws->items[items[eqclass[m]]];
-                                if (graphitem* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[m]]]))
-                                {
-                                    gi->doubleitems.push_back(new ameasoutcome<double>(alookupa,gi,threaddouble[m]));
-                                    wi->gnames[m] = gi->name;
-                                }
-                                else
-                                {
-                                    std::cout << "Dynamic cast error to graphitem*\n";
-                                }
-                            }
-                        }
+                attach_work_item.template operator()<meas, checkcontinuousitem<double>, double>(
+                    threaddouble, &graphitem::doubleitems);
+                break;
 
-                    }
-                    break;
-                }
             case mtset:
+                attach_work_item.template operator()<set, checksetitem<SETITR_ptr>, SETITR_ptr>(
+                                    threadset, &graphitem::setitems);
+
+                // SPECIAL TREATMENT FOR mtset BELOW...
+
+                if (!takeallgraphitems)
                 {
-                    if (alookup.a) {
-                        auto* alookupa = static_cast<set*>(alookup.a);
-                        auto wi = new checksetitem<SETITR_ptr>(*alookupa);
-                        populatewi<SETITR_ptr>(_ws, wi, threadset,  items, eqclass,
-                            glist, nslist, todo );
-                        for (int m = 0; m < eqclass.size(); ++m)
+                    auto itr = threadset[0]->getitrpos(false);
+                    bool all = true;
+                    while (!itr.ended() && all)
+                        all = all && itr.getnext().t == mtgraph;
+                    lastbin.prefix = cmdlineoption();
+                    lastbin.inc();
+                    if (all)
+                    {
+                        itr.reset();
+                        int n = 0;
+                        while (!itr.ended())
                         {
-                            if (todo[m])
-                            {
-                                if (auto* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[m]]]))
-                                {
-
-                                    gi->setitems.push_back(new setoutcome<SETITR_ptr>(alookupa,gi,threadset[m]));
-                                    wi->gnames[m] = gi->name;
-                                }
-                                else
-                                {
-                                    std::cout << "Dynamic cast error to graphitem*\n";
-                                }
-                            }
+                            auto ns = itr.getnext().v.nsv;
+                            auto wig = new graphitem;
+                            wig->g = new graphtype(ns->g->dim);
+                            copygraph(ns->g,wig->g);
+                            wig->ns = new neighborstype(wig->g);
+                            // wig->g = ns->g;
+                            // wig->ns = ns;
+                            wig->name = lastbin.name + "." + std::to_string(n);
+                            wig->bin = lastbin;
+                            // gv[i]->vertexlabels = vertexlabels;
+                            // vertexlabels: can copy code ll 907ff from feature.h here, but will slow down quite a bit
+                            _ws->items.push_back( wig );
+                            n++;
                         }
-
-                        // SPECIAL TREATMENT FOR TYPE "e" MTSET:
-
-                        if (!takeallgraphitems)
-                        {
-                            auto itr = threadset[0]->getitrpos(false);
-                            bool all = true;
-                            while (!itr.ended() && all)
-                                all = all && itr.getnext().t == mtgraph;
-                            lastbin.prefix = cmdlineoption();
-                            lastbin.inc();
-                            if (all)
-                            {
-                                itr.reset();
-                                int n = 0;
-                                while (!itr.ended())
-                                {
-                                    auto ns = itr.getnext().v.nsv;
-                                    auto wig = new graphitem;
-                                    wig->g = new graphtype(ns->g->dim);
-                                    copygraph(ns->g,wig->g);
-                                    wig->ns = new neighborstype(wig->g);
-                                    // wig->g = ns->g;
-                                    // wig->ns = ns;
-                                    wig->name = lastbin.name + "." + std::to_string(n);
-                                    wig->bin = lastbin;
-                                    // gv[i]->vertexlabels = vertexlabels;
-                                    // vertexlabels: can copy code ll 907ff from feature.h here, but will slow down quite a bit
-                                    _ws->items.push_back( wig );
-                                    n++;
-                                }
-                            }
-                            // delete itr;
-                        }
-
-
-                        // ... END SPECIAL TREATMENT
                     }
-                    break;
+                    // delete itr;
                 }
+
+                // ... END SPECIAL TREATMENT
+                break;
+
             case mttuple:
-            {
-                if (alookup.a)
-                {
-                    auto* alookupa = static_cast<set*>(alookup.a);
-                    auto wi = new checktupleitem<SETITR_ptr>(*alookupa);
-                    populatewi(_ws, wi, threadtuple,  items, eqclass,
-                        glist, nslist, todo );
-                    for (int m = 0; m < eqclass.size(); ++m)
-                    {
-                        if (todo[m])
-                        {
-                            // auto gi = (graphitem*)_ws->items[items[eqclass[m]]];
-                            if (auto* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[m]]]))
-                            {
-                                gi->tupleitems.push_back(new tupleoutcome<SETITR_ptr>(alookupa,gi,std::move(threadtuple[m])));
-                                wi->gnames[m] = gi->name;
-                            }
-                            else
-                            {
-                                std::cout << "Dynamic cast error to graphitem*\n";
-                            }
-                        }
-                    }
-                }
+                attach_work_item.template operator()<set, checktupleitem<SETITR_ptr>, SETITR_ptr>(
+                                    threadtuple, &graphitem::tupleitems);
                 break;
-            }
             case mtstring:
-            {
-                if (alookup.a)
-                {
-                    auto* alookupa = static_cast<strmeas*>(alookup.a);
-                    auto wi = new checkstringitem<std::string*>(*alookupa);
-                    populatewi<std::string*>(_ws, wi, threadstring,  items, eqclass,
-                        glist, nslist, todo );
-                    for (int m = 0; m < eqclass.size(); ++m)
-                    {
-                        if (todo[m])
-                        {
-                            if (graphitem* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[m]]]))
-                            {
-                                gi->stringitems.push_back(new stringoutcome<std::string*>(alookupa,gi,threadstring[m]));
-                                wi->gnames[m] = gi->name;
-                            }
-                            else
-                            {
-                                std::cout << "Dynamic cast error to graphitem*\n";
-                            }
-                        }
-                    }
-                }
+                attach_work_item.template operator()<strmeas, checkstringitem<std::string*>, std::string*>(
+                                    threadstring, &graphitem::stringitems);
                 break;
-            }
             case mtgraph:
-            {
-                if (alookup.a)
-                {
-                    auto* alookupa = static_cast<gmeas*>(alookup.a);
-                    auto wi = new checkgraphitem<neighborstype*>(*alookupa);
-                    populatewi<neighborstype*>(_ws, wi, threadgraph,  items, eqclass,
-                        glist, nslist, todo );
-                    for (int m = 0; m < eqclass.size(); ++m)
-                    {
-                        if (todo[m])
-                        {
-                            if (graphitem* gi = dynamic_cast<graphitem*>(_ws->items[items[eqclass[m]]]))
-                            {
-                                gi->graphitems.push_back(new gmeasoutcome<neighborstype*>(alookupa,gi,threadgraph[m]));
-                                wi->gnames[m] = gi->name;
-                            }
-                            else
-                            {
-                                std::cout << "Dynamic cast error to graphitem*\n";
-                            }
-                        }
-                    }
-                }
+                attach_work_item.template operator()<gmeas, checkgraphitem<neighborstype*>, neighborstype*>(
+                                    threadgraph, &graphitem::graphitems);
                 break;
+            // case mtuncast:
+                // attach_work_item.template operator()<uncastmeas, checkgraphitem<valms>, valms>(
+                                    // threaduncast, &graphitem::uncastitems);
+                // break;
             }
-            }
+
 
             if (k+1 < iter.size()) {
                 int nextnonhidden = k+1;
@@ -2590,6 +2201,10 @@ public:
                     case mtgraph:
                         for (int m = 0; m < threadgraph.size(); ++m)
                             todo[m] = todo[m] && threadgraph[m]->g->dim>0;
+                        break;
+                    case mtuncast:
+                        for (int m = 0; m < threaduncast.size(); ++m)
+                            todo[m] = todo[m] && threaduncast[m].v.bv;
                         break;
                     }
                     alltodo = false;

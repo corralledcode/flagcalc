@@ -220,7 +220,6 @@ class itrpos
 protected:
     size_t sz_;
 public:
-    // std::shared_ptr<setitr> parent = nullptr;
     const setitr* parent;
     explicit itrpos(setitr* p) : parent(p),sz_(p->getsize()) {}
 
@@ -228,7 +227,7 @@ public:
 
     bool ended() const
     {
-        return (static_cast<size_t>(pos + 1) >= static_cast<size_t>(parent->getsize()));
+        return (static_cast<size_t>(pos+1) >= static_cast<size_t>(parent->getsize()));
     }
 
     void reset() const { pos = -1; }
@@ -250,7 +249,7 @@ public:
                 const valms* out = &parent->getnext();
                 while (static_cast<size_t>(pos) > parent->pos && !parent->ended())
                     out = &parent->getnext();
-                if (!parent->ended())
+                // if (!parent->ended())
                     return *out;
             }
         }

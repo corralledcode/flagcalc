@@ -639,6 +639,7 @@ template<typename T>
 class chkmeasaitem : public workitems
 {
 public:
+    BOOL_t last = false;
     std::vector<graphtype*> glist;
     std::vector<neighborstype*> nslist;
     std::vector<FP*> fpslist;
@@ -721,7 +722,6 @@ public:
 template<typename Tc>
 class checkbooleanitem : public chkmeasaitem<Tc> {
 public:
-    bool last = false;
     checkbooleanitem(TypedAbstractMeas<Tc>& pamin ) : chkmeasaitem<Tc>(pamin) {
         this->classname = "APPLYBOOLEANCRITERION";
         this->verbositylevel = VERBOSE_APPLYCRITERION;
@@ -759,7 +759,7 @@ public:
             }
         }
 
-        if (last && verbositycmdlineincludes(verbositylevel,VERBOSE_LISTGRAPHSPASSED))
+        if (this->last && verbositycmdlineincludes(verbositylevel,VERBOSE_LISTGRAPHSPASSED))
         {
             for (VERTEX_t i = 0; i < this->res.size(); ++i )
             {
@@ -777,7 +777,7 @@ public:
         std::regex pattern(anyregex);
 
         std::smatch match;
-        if (last && std::regex_search(text, match, pattern))
+        if (this->last && std::regex_search(text, match, pattern))
         {
             std::string int_str = match[2].str();
 

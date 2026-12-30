@@ -8,15 +8,11 @@
 #ifndef FLAGCALC_SETITRDESCENDANTS_H
 #define FLAGCALC_SETITRDESCENDANTS_H
 
-
-
-
 #include "../evaluate/eval_formulaclass.h"
 #include "setitr.h"
 #include "setitr_fast.h"
 
-
-class setitrint : public setitr {
+class abstractsetitrint : public setitr {
 public:
     static constexpr size_t BITS_PER_WORD = 64;
 
@@ -59,7 +55,7 @@ public:
     }
 
     // 1. Construct from an owned std::vector<uint64_t> or shared_ptr slice
-    setitrint(const uint64_t* slice, const size_t szin)
+    abstractsetitrint(const uint64_t* slice, const size_t szin)
         : num_words(words_for_size(szin)), sz_parentset(szin)
     {
         t = mtdiscrete;
@@ -77,7 +73,7 @@ public:
         reset();
     }
 
-    setitrint(std::unique_ptr<uint64_t[]>&& owned_words, const size_t szin)
+    abstractsetitrint(std::unique_ptr<uint64_t[]>&& owned_words, const size_t szin)
     : data_(std::move(owned_words)),
       words_(raw_ptr(data_)),
       sz_parentset(szin),
@@ -106,7 +102,7 @@ public:
     }
 
     // 2. Construct and allocate packed words (zero-initialized by default, or all 1s if fill_all == true)
-    explicit setitrint(const size_t sz_in, bool fill_all = false)
+    explicit abstractsetitrint(const size_t sz_in, bool fill_all = false)
         : sz_parentset(sz_in),
           num_words(words_for_size(sz_in))
     {
@@ -131,7 +127,7 @@ public:
     }
 
 
-    setitrint(const setitrint& other)
+    abstractsetitrint(const abstractsetitrint& other)
        : setitr(other), // Copies base class state (t, pos, totality, etc.)
          sz_parentset(other.sz_parentset),
          num_words(other.num_words),
@@ -234,36 +230,38 @@ public:
     }
 
 
-    setitrint& operator=(const setitrint& other)
+    abstractsetitrint& operator=(const abstractsetitrint& other)
     {
         if (this != &other)
         {
-            setitrint tmp(other);
+            abstractsetitrint tmp(other);
             *this = std::move(tmp);
         }
         return *this;
     }
-    setitrint(setitrint&&) noexcept = default;
-    setitrint& operator=(setitrint&&) noexcept = default;
+    abstractsetitrint(abstractsetitrint&&) noexcept = default;
+    abstractsetitrint& operator=(abstractsetitrint&&) noexcept = default;
 
 
     SETITR_ptr clone() const override
     {
-        return make_setitr<setitrint>(*this);
+        return make_setitr<abstractsetitrint>(*this);
     }
 
 };
 
-
-
+class setitrint : public abstractsetitrint {
+public:
+    using abstractsetitrint::abstractsetitrint; // Inherits all constructors
+};
 
 template<typename T>
 class setitrtuple : public setitr
 {
 public:
     T* elts = nullptr;
-    std::shared_ptr<T[]> data_;
-    size_t length;
+    std::unique_ptr<T[]> data_ = nullptr;
+    size_t length = 0;
     // int maxelt = -1;
 
     virtual valms assignvalms( T elt ) const
@@ -271,6 +269,7 @@ public:
         std::cerr << "Abstract ancestor assignvalms called\n";
         valms v; v.t = mtbool; v.v.bv = false; return v;
     }
+
     size_t getsize() const override
     {
         return length;
@@ -308,7 +307,6 @@ public:
         } else
             elts = nullptr;
         computed = false;
-        // totality.clear();
         reset();
     }
     setitrtuple(const VERTEX_t lengthin) : elts(nullptr)
@@ -327,7 +325,7 @@ public:
             elts[i] = vecin[i];
         reset();
     }
-    setitrtuple(const size_t lengthin, std::shared_ptr<T[]> slice)
+    setitrtuple(const size_t lengthin, std::unique_ptr<T[]> slice)
         : elts(raw_ptr(slice)), data_(std::move(slice)), length(lengthin)
     {
         reset();
@@ -375,6 +373,13 @@ inline valms setitrtuple<double>::assignvalms( double elt ) const {
 }
 template<>
 inline valms setitrtuple<bool>::assignvalms( bool elt ) const {
+    valms v;
+    v.t = mtbool;
+    v.v.bv = elt;
+    return v;
+}
+template<>
+inline valms setitrtuple<BOOL_t>::assignvalms( BOOL_t elt ) const {
     valms v;
     v.t = mtbool;
     v.v.bv = elt;
@@ -441,116 +446,7 @@ public:
     }
 };
 
-/*
-class setitrintpair : public setitrint
-{
-protected:
-    int inta;
-    int intb;
-public:
-    void compute() override
-    {
-        memset(elts,false,sizeof(bool)*(maxint+1));
-        elts[inta] = true;
-        elts[intb] = true;
-        // totality.resize(2);
-        // totality[0].t = mtdiscrete;
-        // totality[1].t = mtdiscrete;
-        // totality[0].v.iv = inta;
-        // totality[1].v.iv = intb;
-        // computed = true;
-        setitrint::compute();
-    }
-public:
-    setitrintpair(int intain, int intbin) : inta{intain}, intb{intbin}, setitrint(intain > intbin ? intain : intbin) {}
-};*/
-
-/*
-class setitrint2dsymmetric : public setitrint
-{
-public:
-    VERTEX_t dim = 0;
-    setitrint2dsymmetric( uint64_t* slice, VERTEX_t dimin ) : setitrint(slice,dimin*dimin) {}
-    setitrint2dsymmetric(setitrint&& base, VERTEX_t dim_in)
-        : setitrint(std::move(base)), dim(dim_in) {}
-    SETITR_ptr clone() const override
-    {
-        return make_setitr<setitrint2dsymmetric>(*this);
-    }
-    void compute() const override {
-        std::vector<valms> subset_values;
-        subset_values.resize(dim*dim);
-        VERTEX_t subset_value_count = 0;
-        for (VERTEX_t first_vertex = 0; first_vertex+1 < dim; ++first_vertex) {
-            for (VERTEX_t second_vertex = first_vertex+1; second_vertex < dim; ++second_vertex) {
-                if (test(first_vertex*dim + second_vertex)) {
-                    valms value;
-                    value.t = mtset;
-                    value.seti = make_setitr<setitrintpair>(first_vertex,second_vertex);
-                    subset_values[subset_value_count++] = value;
-                }
-            }
-        }
-
-        subset_values.resize(subset_value_count);
-        totality.resize(subset_values.size());
-        VERTEX_t totality_index = 0;
-        for (auto value : subset_values)
-            totality[totality_index++] = value;
-
-        computed = true;
-    }
-
-
-
-
-};*/
-/*
-class setitrint2d : public setitr {
-public:
-    setitr_ptr_t<setitrint> itrint;
-    VERTEX_t dim1;
-    VERTEX_t dim2;
-    void compute() override {
-        std::vector<valms> temp;
-        temp.resize(dim1*dim2);
-        int k = 0;
-        for (VERTEX_t i = 0; i < dim1; ++i)
-            for (VERTEX_t j = 0; j < dim2; ++j) {
-                if (itrint->test(i*dim2 + j)) {
-                    valms v;
-                    v.t = mtset;
-                    v.seti = std::make_shared<setitrintpair>(i,j);
-                    // v.seti->// incusecount();
-                    temp[k++] = v;
-                }
-            }
-
-        temp.resize(k);
-        // for (auto v : totality)
-            // delete v.seti;
-        totality.resize(temp.size());
-        int i = 0;
-        for (auto v : temp)
-            totality[i++] = v;
-
-        computed = true;
-        reset();
-    }
-    setitrint2d( VERTEX_t dim1in, VERTEX_t dim2in) : dim1{dim1in}, dim2{dim2in}, itrint{make_setitr<setitrint>(dim1in*dim2in > 0 ? dim1in*dim2in - 1 : INT_MAX)} {}
-    setitrint2d( VERTEX_t dim1in, VERTEX_t dim2in, setitr_ptr_t<setitrint> itrintin ) : dim1{dim1in}, dim2{dim2in}, itrint{std::move(itrintin)} {}
-    ~setitrint2d()
-    {
-        // delete itrint;
-    }
-};
-inline void demirrorelts( const int dim1, bool* elts) {
-    for (VERTEX_t i = 0; i < dim1; ++i)
-        for (VERTEX_t j = 0; j < i; ++j)
-            elts[i*dim1 + j] = false;
-}*/
-
-class setitr2dwrapper : public setitrint
+class setitr2dwrapper : public abstractsetitrint
 {
 protected:
     mutable size_t words_per_row;
@@ -579,22 +475,22 @@ public:
     const VERTEX_t dim;
 
     explicit setitr2dwrapper(const VERTEX_t dim_in)
-        : setitrint(static_cast<size_t>(dim_in) * words_for_size(dim_in) * 64),
+        : abstractsetitrint(static_cast<size_t>(dim_in) * words_for_size(dim_in) * 64),
           words_per_row(words_for_size(dim_in)),
           dim{dim_in} {}
 
     setitr2dwrapper(const uint64_t* slice, const VERTEX_t dim_in)
-        : setitrint(slice, static_cast<size_t>(dim_in) * words_for_size(dim_in) * 64),
+        : abstractsetitrint(slice, static_cast<size_t>(dim_in) * words_for_size(dim_in) * 64),
           words_per_row(words_for_size(dim_in)),
           dim{dim_in} {}
 
     setitr2dwrapper(std::unique_ptr<uint64_t[]>&& owned_words, const VERTEX_t dim_in)
-        : setitrint(std::move(owned_words), static_cast<size_t>(dim_in) * words_for_size(dim_in) * 64),
+        : abstractsetitrint(std::move(owned_words), static_cast<size_t>(dim_in) * words_for_size(dim_in) * 64),
           words_per_row(words_for_size(dim_in)),
           dim{dim_in} {}
 
     setitr2dwrapper(const setitr2dwrapper& other)
-        : setitrint(other),
+        : abstractsetitrint(other),
           words_per_row(other.words_per_row),
           dim{other.dim}
     {
@@ -640,7 +536,7 @@ public:
 
     bool test(VERTEX_t u, VERTEX_t v) const noexcept {
         const size_t bit_idx = (static_cast<size_t>(u) * words_per_row + (v >> 6)) * 64 + (v & 63);
-        return setitrint::test(bit_idx);
+        return abstractsetitrint::test(bit_idx);
     }
 
     ~setitr2dwrapper() override = default;
@@ -652,69 +548,62 @@ public:
     }
 };
 
-
-
-
-
-
-class setitrsubset : public setitrint {
+class setitrsubset : public abstractsetitrint {
     mutable std::vector<size_t> totality_internal;
 public:
-    const setitr& superset;
+    const setitr* superset;
 
     const valms& getnext() const override
     {
-        auto idx = setitrint::getnext().v.iv;
-        if (!superset.computed)
-            superset.compute();
-        return *superset.totality[idx];
+        auto idx = abstractsetitrint::getnext().v.iv;
+        if (!superset->computed)
+            superset->compute();
+        return *totality[idx];
     }
 
     void compute() const override
     {
         // replace each totality item in the ancestor
-        setitrint::compute();
-        if (!superset.computed)
-            superset.compute();
+        abstractsetitrint::compute();
+        if (!superset->computed)
+            superset->compute();
         totality_internal.clear();
         for (auto v : totality)
             totality_internal.push_back(v->v.iv);
         totality.clear();
         for (auto i : totality_internal)
         {
-            totality.push_back(superset.totality[i]);
+            totality.push_back(superset->totality[i]);
         }
         sz = totality.size();
+        sizecomputed = true;
         computed = true;
     }
     size_t getsize() const override
     {
-        return setitrint::getsize();
+        return abstractsetitrint::getsize();
     }
 
-    setitrsubset(const setitr& supersetin)
-        : setitrint(supersetin.getsize()), superset{supersetin}
+    setitrsubset(const setitr* supersetin)
+        : abstractsetitrint(supersetin->getsize()), superset{supersetin}
     {
-        t = supersetin.t;
-        pos = -1;
+        t = supersetin->t;
     };
 
-    setitrsubset(const setitr& supersetin, const uint64_t* slice)
-        : setitrint(slice, supersetin.getsize()), superset(supersetin)
+    setitrsubset(const setitr* supersetin, const uint64_t* slice)
+        : abstractsetitrint(slice, supersetin->getsize()), superset(supersetin)
     {
-        t = supersetin.t;
-        pos = -1;
+        t = supersetin->t;
     }
 
-    setitrsubset(const setitr& supersetin, std::unique_ptr<uint64_t[]>&& owned_words)
-    : setitrint(std::move(owned_words), supersetin.getsize()), superset(supersetin)
+    setitrsubset(const setitr* supersetin, std::unique_ptr<uint64_t[]>&& owned_words)
+    : abstractsetitrint(std::move(owned_words), supersetin->getsize()), superset(supersetin)
     {
-        t = supersetin.t;
-        pos = -1;
+        t = supersetin->t;
     }
 
     setitrsubset(const setitrsubset& other)
-       : setitrint(other), // Copies base class state (t, pos, totality, etc.)
+       : abstractsetitrint(other), // Copies base class state (t, pos, totality, etc.)
          superset(other.superset)
     {
         if (data_ && other.data_)
@@ -725,7 +614,7 @@ public:
     }
 
 
-    ~setitrsubset() {}
+    ~setitrsubset() = default;
 
     SETITR_ptr clone() const override {
         return make_setitr<setitrsubset>(*this);
@@ -734,22 +623,8 @@ public:
 };
 
 
-
-
-
-
-
-
-
-
 //////////////////////////////////////////////////////////////////////////////////////////
 /// originally in ameas.h
-///
-
-
-
-
-
 
 
 class setitrpowerset : public setitr
@@ -758,7 +633,7 @@ class setitrpowerset : public setitr
 protected:
     SETITR_ptr owned_superset;
     const size_t supersetsize;
-    const SETITR_ptr supersetitr;
+    const setitr* supersetitr;
     mutable itrpos supersetpos;
     abstractmakesubset* subsetmaker = nullptr;
 

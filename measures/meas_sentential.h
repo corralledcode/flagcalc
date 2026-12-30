@@ -264,7 +264,11 @@ public:
 
         const valms *r = ef->eval(*fc, context);
         delete ef;
-
+        if (r->t == mtset || r->t == mttuple)
+        {
+            r->seti->compute();
+            return r->seti;
+        }
         mtconverttoset(*r,out);
         // return std::move(r.seti);
         // return r->seti;
@@ -287,6 +291,7 @@ public:
 
 class formtuple : public set
 {
+    setitr* out = nullptr;
 public:
     std::unique_ptr<formulaclass> fc;
 
@@ -302,12 +307,18 @@ public:
         for (auto n : ps)
             context.params.push_back({nps[i++].first,n});
 
-        const valms* r = ef->eval(*fc, context);
+
+        const valms *r = ef->eval(*fc, context);
         delete ef;
-        SETITR_ptr out;
-        mtconverttotuple(*r,out);
-        return out;
-    }
+        if (r->t == mtset || r->t == mttuple)
+        {
+            r->seti->compute();
+            return r->seti;
+        }
+        mtconverttoset(*r,out);
+        // return std::move(r.seti);
+        // return r->seti;
+        return out;    }
 
     formtuple( mrecords* recin , const std::vector<int>& litnumpsin,
                 const std::vector<measuretype>& littypesin, const std::vector<std::string>& litnamesin,

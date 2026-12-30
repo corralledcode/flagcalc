@@ -1770,7 +1770,7 @@ void idealizeset( std::vector<const valms*>& tot, valms& res)
 void idealizetuple( std::vector<valms>& tot, valms& res)
 {
     EDGE_t i = 0;
-    int maxint = -1;
+    // int maxint = -1;
     std::vector<LONGINT> tot2;
     tot2.resize(tot.size());
     while (i < tot.size() && tot[i].t == mtdiscrete)

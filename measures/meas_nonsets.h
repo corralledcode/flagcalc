@@ -3279,7 +3279,7 @@ public:
         bool res = true;
         VERTEX_t j = 0;
         while (res && j < l) {
-            std::vector< SETITR_ptr> subset {};
+            std::vector< const setitr* > subset {};
             subset.resize(n);
             for (auto i = 0; i < n; i++)
                 subset[i] = raw_ptr(itr.parent->totality[subsets[j*n + i]]->seti);
