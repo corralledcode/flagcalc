@@ -1957,7 +1957,7 @@ public:
                         ? n
                         : static_cast<size_t>(std::count(todo.begin(), todo.begin() + n, true));
 
-                    // Note: Ensure `threadbool` is std::vector<uint8_t> (not std::vector<BOOL_t>) to avoid bit-packing races!
+                    // Note: Ensure `threadbool` is std::vector<uint8_t> (not std::vector<bool>) to avoid bit-packing races!
                     bool finished = runthreads_impl(rec.boolrecs, total_work,
                         [&](WORKSPACEINDEX_t startidx, WORKSPACEINDEX_t stopidx) {
                             constexpr size_t BATCH_SIZE = 16;
@@ -1987,8 +1987,11 @@ public:
                     );
 
                     if (!finished) {
+                        return;
                         // Handle early termination (e.g., break or return early)
                     }
+                    for (int m = 0; m < eqclass.size(); ++m)
+                        rec.addliteralvalueb( iter[k]->iidx, m, threadbool[m]);
                     break;
                 }
 
@@ -2010,29 +2013,171 @@ public:
                     // if (alltodo || todo[m])
                         // threadbool[m] = rec.boolrecs.fetch(m,ilookup, ps);
                 // }
-                // for (int m = 0; m < eqclass.size(); ++m)
-                    // rec.addliteralvalueb( iter[k]->iidx, m, threadbool[m]);
-                // break;
-                case mtdiscrete:
+            case mtdiscrete:
+                {
+
+                const size_t n = eqclass.size();
+                const size_t total_work = alltodo
+                    ? n
+                    : static_cast<size_t>(std::count(todo.begin(), todo.begin() + n, true));
+
+                bool finished = runthreads_impl(rec.intrecs, total_work,
+                    [&](WORKSPACEINDEX_t startidx, WORKSPACEINDEX_t stopidx) {
+                        constexpr size_t BATCH_SIZE = 16;
+                        size_t local_done = 0;
+
+                        for (WORKSPACEINDEX_t m = startidx; m < stopidx; ++m) {
+                            if (!alltodo && !todo[m]) {
+                                continue;
+                            }
+
+                            threadint[m] = rec.intrecs.fetch(m, ilookup, ps);
+
+                            if (++local_done == BATCH_SIZE) {
+                                rec.intrecs.completed.fetch_add(local_done, std::memory_order_relaxed);
+                                local_done = 0;
+
+                                if (rec.intrecs.is_cancelled()) {
+                                    return; // Abort worker early on Ctrl+C
+                                }
+                            }
+                        }
+
+                        if (local_done > 0) {
+                            rec.intrecs.completed.fetch_add(local_done, std::memory_order_relaxed);
+                        }
+                    }
+                );
+
+                if (!finished) {
+                    return;
+                    // Handle early termination (e.g., break or return early)
+                }
+                    for (int m = 0; m < eqclass.size(); ++m)
+                        rec.addliteralvaluei( iter[k]->iidx, m, threadint[m]);
+                    break;
+            }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
                 for (int m = 0; m < eqclass.size(); ++m)
                 {
                     if (alltodo || todo[m])
                         threadint[m] = rec.intrecs.fetch(m,ilookup, ps);
                 }
-                for (int m = 0; m < eqclass.size(); ++m)
-                    rec.addliteralvaluei( iter[k]->iidx, m, threadint[m]);
-                break;
                 case mtcontinuous:
                 if (iter[k]->t == mtcontinuous)
-                for (int m = 0; m < eqclass.size(); ++m)
                 {
-                    if (alltodo || todo[m])
-                        threaddouble[m] = rec.doublerecs.fetch(m,ilookup, ps);
+                    const size_t n = eqclass.size();
+                    const size_t total_work = alltodo
+                        ? n
+                        : static_cast<size_t>(std::count(todo.begin(), todo.begin() + n, true));
+
+                    bool finished = runthreads_impl(rec.doublerecs, total_work,
+                        [&](WORKSPACEINDEX_t startidx, WORKSPACEINDEX_t stopidx) {
+                            constexpr size_t BATCH_SIZE = 16;
+                            size_t local_done = 0;
+
+                            for (WORKSPACEINDEX_t m = startidx; m < stopidx; ++m) {
+                                if (!alltodo && !todo[m]) {
+                                    continue;
+                                }
+
+                                threadint[m] = rec.doublerecs.fetch(m, ilookup, ps);
+
+                                if (++local_done == BATCH_SIZE) {
+                                    rec.doublerecs.completed.fetch_add(local_done, std::memory_order_relaxed);
+                                    local_done = 0;
+
+                                    if (rec.doublerecs.is_cancelled()) {
+                                        return; // Abort worker early on Ctrl+C
+                                    }
+                                }
+                            }
+
+                            if (local_done > 0) {
+                                rec.doublerecs.completed.fetch_add(local_done, std::memory_order_relaxed);
+                            }
+                        }
+                    );
+
+                    if (!finished) {
+                        return;
+                        // Handle early termination (e.g., break or return early)
+                    }
+                    for (int m = 0; m < eqclass.size(); ++m)
+                        rec.addliteralvalued( iter[k]->iidx, m, threaddouble[m]);
+                    break;
                 }
-                for (int m = 0; m < eqclass.size(); ++m)
-                    rec.addliteralvalued( iter[k]->iidx, m, threaddouble[m]);
-                break;
-            case mtset:
+
+
+
+
+
+                // for (int m = 0; m < eqclass.size(); ++m)
+                // {
+                    // if (alltodo || todo[m])
+                        // threaddouble[m] = rec.doublerecs.fetch(m,ilookup, ps);
+                // }
+                // for (int m = 0; m < eqclass.size(); ++m)
+                    // rec.addliteralvalued( iter[k]->iidx, m, threaddouble[m]);
+                // break;
+                    case mtset:
+                        {
+                            const size_t n = eqclass.size();
+                            const size_t total_work = alltodo
+                                ? n
+                                : static_cast<size_t>(std::count(todo.begin(), todo.begin() + n, true));
+
+                            bool finished = runthreads_impl(rec.setrecs, total_work,
+                                [&](WORKSPACEINDEX_t startidx, WORKSPACEINDEX_t stopidx) {
+                                    constexpr size_t BATCH_SIZE = 16;
+                                    size_t local_done = 0;
+
+                                    for (WORKSPACEINDEX_t m = startidx; m < stopidx; ++m) {
+                                        if (!alltodo && !todo[m]) {
+                                            continue;
+                                        }
+
+                                        threadset[m] = rec.setrecs.fetch(m, ilookup, ps);
+
+                                        if (++local_done == BATCH_SIZE) {
+                                            rec.setrecs.completed.fetch_add(local_done, std::memory_order_relaxed);
+                                            local_done = 0;
+
+                                            if (rec.setrecs.is_cancelled()) {
+                                                return; // Abort worker early on Ctrl+C
+                                            }
+                                        }
+                                    }
+
+                                    if (local_done > 0) {
+                                        rec.setrecs.completed.fetch_add(local_done, std::memory_order_relaxed);
+                                    }
+                                }
+                            );
+
+                            if (!finished) {
+                                return;
+                                // Handle early termination (e.g., break or return early)
+                            }
+                            for (int m = 0; m < eqclass.size(); ++m)
+                                rec.addliteralvalues( iter[k]->iidx, m, threadset[m]);
+                            break;
+                        }
                 for (int m = 0; m < eqclass.size(); ++m)
                 {
                     if (alltodo || todo[m]) {
@@ -2064,21 +2209,62 @@ public:
                         rec.addliteralvalues( iter[k]->iidx, m, threadset[m]);
                 break; */
 
-            case mttuple:
+                            case mttuple:
+                                {
+                                    const size_t n = eqclass.size();
+                                    const size_t total_work = alltodo
+                                        ? n
+                                        : static_cast<size_t>(std::count(todo.begin(), todo.begin() + n, true));
+
+                                    bool finished = runthreads_impl(rec.tuplerecs, total_work,
+                                        [&](WORKSPACEINDEX_t startidx, WORKSPACEINDEX_t stopidx) {
+                                            constexpr size_t BATCH_SIZE = 16;
+                                            size_t local_done = 0;
+
+                                            for (WORKSPACEINDEX_t m = startidx; m < stopidx; ++m) {
+                                                if (!alltodo && !todo[m]) {
+                                                    continue;
+                                                }
+
+                                                threadtuple[m] = rec.tuplerecs.fetch(m, ilookup, ps);
+
+                                                if (++local_done == BATCH_SIZE) {
+                                                    rec.tuplerecs.completed.fetch_add(local_done, std::memory_order_relaxed);
+                                                    local_done = 0;
+
+                                                    if (rec.tuplerecs.is_cancelled()) {
+                                                        return; // Abort worker early on Ctrl+C
+                                                    }
+                                                }
+                                            }
+
+                                            if (local_done > 0) {
+                                                rec.tuplerecs.completed.fetch_add(local_done, std::memory_order_relaxed);
+                                            }
+                                        }
+                                    );
+
+                                    if (!finished) {
+                                        return;
+                                        // Handle early termination (e.g., break or return early)
+                                    }
+                                    for (int m = 0; m < eqclass.size(); ++m)
+                                        rec.addliteralvaluet( iter[k]->iidx, m, threadtuple[m]);
+                                    break;
+                                }
 
 
-
-                for (int m = 0; m < eqclass.size(); ++m)
-                {
-                    if (alltodo || todo[m]) {
-                        const auto& fetched = rec.tuplerecs.fetch(m, ilookup, ps);
-                        threadtuple[m] = fetched ? fetched : nullptr;
-                    }
-                }
-                for (int m = 0; m < eqclass.size(); ++m)
-                    if (alltodo || todo[m])
-                        rec.addliteralvaluet(iter[k]->iidx, m, std::move(threadtuple[m]));
-                break;
+                // for (int m = 0; m < eqclass.size(); ++m)
+                // {
+                    // if (alltodo || todo[m]) {
+                        // const auto& fetched = rec.tuplerecs.fetch(m, ilookup, ps);
+                        // threadtuple[m] = fetched ? fetched : nullptr;
+                    // }
+                // }
+                // for (int m = 0; m < eqclass.size(); ++m)
+                    // if (alltodo || todo[m])
+                        // rec.addliteralvaluet(iter[k]->iidx, m, std::move(threadtuple[m]));
+                // break;
 
                 /*
                 for (int m = 0; m < eqclass.size(); ++m)
