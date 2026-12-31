@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 option(ENABLE_CUDA "Enable CUDA acceleration" OFF) # handled in CMake under settings
 option(ENABLE_PYTHON "Enable Python" ON) # handled in CMake under settings
-option(FLAGCALC_SANDBOX "Barebones setup for testing pointer handling, etc" ON)
+option(FLAGCALC_SANDBOX "Barebones setup for testing pointer handling, etc" OFF)
 
 find_package(scs REQUIRED)
 find_package(BLAS REQUIRED)
@@ -76,6 +76,8 @@ set (CORE_LIBRARY_SOURCES
         config.cpp
         config.h
         types/types.cpp
+        types/valms.cpp
+        types/valms.h
 )
 
 
@@ -133,6 +135,9 @@ set(CORE_SOURCES
         features/feature_u.h
         features/feature_R.h
         features/feature_C.h
+        evaluate/eval_quantifiers1.cpp
+        setitr/setitr.cpp
+        setitr/setitr.cpp
         # ... other essential core files
 )
 

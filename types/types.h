@@ -25,8 +25,6 @@ using CONSTVALMS_t = const valms*;
 
 #define USE_SMART_SETITR 0
 
-using BOOL_t = uint8_t;
-
 #if USE_SMART_SETITR
 template <typename T>
 using setitr_ptr_t = std::unique_ptr<T>;
@@ -127,52 +125,7 @@ enum class formulaoperator
 
 
 
-struct intpair
-{
-    int i;
-    int j;
-};
 
-struct valspair;
-union vals
-{
-    bool bv;
-    double dv;
-    LONGINT iv;
-    neighborstype* nsv; // which has g built in
-    std::string* rv;
-};
-
-struct valms
-{
-    measuretype t = mtbool;
-    vals v{};
-    SETITR_ptr seti = nullptr;
-    valms* uv = nullptr;
-
-    valms();
-    ~valms();
-
-    valms(const valms& other);
-    valms& operator=(const valms& other);
-
-    valms(valms&&) noexcept;
-    valms& operator=(valms&&) noexcept;
-};
-
-inline const valms TRUE_VALMS = [] {
-    valms v{};
-    v.t = mtbool;
-    v.v.bv = true;
-    return v;
-}();
-
-inline const valms FALSE_VALMS = [] {
-    valms v{};
-    v.t = mtbool;
-    v.v.bv = false;
-    return v;
-}();
 
 
 
@@ -196,7 +149,7 @@ void mtconvertsetto( const SETITR_ptr& vin, VALMS_t& vout );
 void mtconverttupleto( const SETITR_ptr& vin, VALMS_t& vout );
 void mtconvertstringto( std::string* vin, VALMS_t& vout );
 void mtconvertgraphto( neighborstype* vin, VALMS_t& vout );
-void mtconverttobool( const valms& vin, bool& vout );
+void mtconverttobool( const valms& vin, BOOL_t& vout );
 void mtconverttodiscrete( const valms& vin, LONGINT& vout );
 void mtconverttocontinuous( const valms& vin, double& vout );
 void mtconverttoset( const valms& vin, SETITR_ptr& vout );

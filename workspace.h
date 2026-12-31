@@ -326,7 +326,7 @@ public:
 
 };
 
-inline const valms* evalmformula::evalbin(const std::vector<const valms*>& ps)
+inline const valms* evalmformula::evalbin(const std::vector<const valms*>& ps, THREADINDEX_t threadnumber)
 {
     std::vector<valms> owned {};
     if (!ps.empty() && ps[0] && ps[0]->v.rv) {

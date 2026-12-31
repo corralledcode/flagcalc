@@ -125,9 +125,7 @@ public:
 
     Contractiongmeas( mrecords* recin ) : gmeas(recin,"Contractiong", "Contraction of the graph by given set of sets of vertices")
     {
-        valms v;
-        v.t = mtset;
-        nps.push_back(std::pair{"U",v});
+        nps.add_parameter(mtset,"U");
         bindnamedparams();
     }
 };

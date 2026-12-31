@@ -12,18 +12,20 @@ const valms* eval_exists_cpu(evalmformula& emf,
                              THREADINDEX_t threadnumber)
 {
     while (!qm.ended()) {
-        if constexpr (HasCriterion) {
+        if constexpr (HasCriterion)
+        {
             const valms* crit_val = emf.evalinternal(*qm.criterion, context, threadnumber);
             if (!crit_val || !to_mtbool(*crit_val).v.bv)
             {
                 qm.multipleadvance();
                 continue;
             }
-            const valms* rhs = emf.evalinternal(*fc.fcright, context, threadnumber);
-            if (rhs && to_mtbool(*rhs).v.bv) {
-                return &TRUE_VALMS;
-            }
         }
+        const valms* rhs = emf.evalinternal(*fc.fcright, context, threadnumber);
+        if (rhs && to_mtbool(*rhs).v.bv) {
+            return &TRUE_VALMS;
+        }
+
         qm.multipleadvance();
     }
     return &FALSE_VALMS;
@@ -31,7 +33,7 @@ const valms* eval_exists_cpu(evalmformula& emf,
 
 
 template <bool HasCriterion>
-const valms* eval_set_cpu_crit(evalmformula& emf,
+const valms* eval_setd_cpu_crit(evalmformula& emf,
                              const formulaclass& fc,
                              quantifiermanager& qm,
                              namedparams& context,
@@ -87,7 +89,7 @@ const valms* eval_set_cpu_crit(evalmformula& emf,
 }
 
 namespace {
-    const bool reg_exists_cpu_both =
+    const bool reg_quantifiers0 =
         QuantifierFactory::instance().register_creator(
             {formulaoperator::foqexists, StorageMode::CPU, FilterMode::None},
             &eval_exists_cpu<false>) &&
@@ -97,10 +99,10 @@ namespace {
 
         QuantifierFactory::instance().register_creator(
             {formulaoperator::foqset, StorageMode::CPU, FilterMode::None},
-            &eval_set_cpu_crit<false>) &&
+            &eval_setd_cpu_crit<false>) &&
         QuantifierFactory::instance().register_creator(
             {formulaoperator::foqset, StorageMode::CPU, FilterMode::WithCriterion},
-            &eval_set_cpu_crit<true>);
+            &eval_setd_cpu_crit<true>);
 
 } // namespace
 

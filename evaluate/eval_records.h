@@ -66,6 +66,7 @@ struct itn
     int round;
     measuretype t;
     int iidx;
+    THREADINDEX_t th;
     namedparams nps;
     bool hidden;
 };
@@ -255,6 +256,7 @@ public:
         }
         eval_records<T>::setsize(szin);
 
+
     }
 
     void cleanup() {
@@ -342,7 +344,7 @@ public:
 
 
 
-    virtual T& fetch( const WORKSPACEINDEX_t idx, const int iidx, const params& ps)
+    virtual T& fetch( const WORKSPACEINDEX_t idx, const int iidx, const params& ps )
     {
 
         EDGE_t i = 0;
@@ -423,11 +425,6 @@ protected:
     void quickSort( std::vector<int> &arr, int start, int end, formulaclass* fc, namedparams& context, std::vector<valms>* v, const THREADINDEX_t threadnumber );
 
 public:
-    valms& alloc_valms(measuretype type = measuretype::mtuncast) const {
-        valms& slot = eval_pool.emplace_back();
-        slot.t = type;
-        return slot;
-    }
 
     // valms& replace_value(size_t idx, measuretype type = measuretype::mtuncast) {
         // valms& slot = alloc_valms(type); // Appends new mutable valms to valms_pool
@@ -436,13 +433,23 @@ public:
     // }
 
 
+    valms& alloc_valms(measuretype type = measuretype::mtuncast) const {
+        valms& slot = eval_pool.emplace_back();
+        slot.t = type;
+        return slot;
+    }
+
+    void clear_pool() const {
+        eval_pool.clear();
+    }
 
     WORKSPACEINDEX_t idx = EMPTY_WORKSPACEINDEX;
     neighborstype* ns {};
     mrecords* rec;
+    THREADINDEX_t threadnumber = 0;
 
-    const valms* evalbin(const std::vector<const valms*>& ps) override;
-    const valms* evalpslit( const int l, namedparams& nps, neighborstype* subgraph, params& ps ) override;
+    const valms* evalbin(const std::vector<const valms*>& ps, THREADINDEX_t threadnumber) override;
+    const valms* evalpslit( const int l, namedparams& nps, neighborstype* subgraph, params& ps, THREADINDEX_t threadnumber) override;
     const valms* eval( formulaclass& fc, namedparams& context, const THREADINDEX_t threadnumber = 0) override;
     const valms* evalinternal( formulaclass& fc, namedparams& context, const THREADINDEX_t threadnumber );
     void threadevalcriterion(formulaclass* fc, formulaclass* criterion, namedparams* context, bool* c, valms* res, const THREADINDEX_t threadnumber);
@@ -466,17 +473,34 @@ public:
     evalmformula( mrecords* recin, neighborstype* nsin );
     ~evalmformula() {}
 
-    void clear_pool() const {
-        eval_pool.clear();
-    }
 };
 
 
 template<typename T>
 class thrrecords : public precords<T>
 {
+protected:
+    mutable std::vector<std::deque<evalmformula>> evalformulae {};
 public:
 
+    evalmformula& alloc_emf(mrecords* rec, const WORKSPACEINDEX_t idxin)
+    {
+        evalmformula& slot = evalformulae[idxin].emplace_back(rec, idxin);
+        return slot;
+    }
+
+    void clear_emf() const
+    {
+        evalformulae.clear();
+    }
+
+
+    void setsize(const int szin) override
+    {
+        clear_emf();
+        precords<T>::setsize(szin);
+        evalformulae.resize(szin);
+    }
 
 
     std::atomic<size_t> completed{0};
@@ -491,7 +515,7 @@ public:
         return cancel_requested.load(std::memory_order_relaxed);
     }
 
-    virtual void threadfetch( const WORKSPACEINDEX_t startidx, const WORKSPACEINDEX_t stopidx, const int iidx, const params& ps );
+    virtual void threadfetch( const WORKSPACEINDEX_t startidx, const WORKSPACEINDEX_t stopidx, const int iidx, const params& ps);
     virtual void threadfetchpartial( WORKSPACEINDEX_t startidx, WORKSPACEINDEX_t stopidx, const int iidx, const params& ps,
         const std::vector<BOOL_t>* todo);
 
@@ -590,7 +614,7 @@ void thrrecords<T>::threadfetch(WORKSPACEINDEX_t startidx, WORKSPACEINDEX_t stop
     size_t local_done = 0;
 
     for (WORKSPACEINDEX_t idx = startidx; idx < stopidx; ++idx) {
-        // --- Process item `idx` here ---
+        (void)this->fetch(idx, iidx, ps);
 
         if (++local_done == BATCH_SIZE) {
             completed.fetch_add(local_done, std::memory_order_relaxed);
@@ -621,8 +645,7 @@ void thrrecords<T>::threadfetchpartial(WORKSPACEINDEX_t startidx, WORKSPACEINDEX
         if (todo && !(*todo)[idx]) {
             continue; // Skip items not marked todo
         }
-
-        // --- Process item `idx` here ---
+        (void)this->fetch(idx, iidx, ps);
 
         if (++local_done == BATCH_SIZE) {
             completed.fetch_add(local_done, std::memory_order_relaxed);
@@ -643,7 +666,54 @@ void thrrecords<T>::threadfetchpartial(WORKSPACEINDEX_t startidx, WORKSPACEINDEX
 
 class mrecords
 {
+    mutable std::vector<std::deque<valms>> eval_pool {};
+    // mutable std::deque<evalmformula> evalformulae;
 public:
+
+
+    valms& alloc_valms(const WORKSPACEINDEX_t idxin, measuretype type = measuretype::mtuncast) const {
+        valms& slot = eval_pool[idxin].emplace_back();
+        slot.t = type;
+        return slot;
+    }
+
+    void clear_pool() const {
+        eval_pool.clear();
+    }
+
+    // evalmformula& alloc_emf(WORKSPACEINDEX_t idxin)
+    // {
+        // evalmformula& slot = evalformulae.emplace_back(this, idxin);
+        // return slot;
+    // }
+
+    // void clear_emf() const
+    // {
+        // evalformulae.clear();
+    // }
+
+    // void init_eval_pools(size_t max_threads) {
+        // eval_pools.resize(max_threads > 0 ? max_threads : 1);
+    // }
+
+    // valms& alloc_valms(THREADINDEX_t threadnumber, measuretype type = measuretype::mtuncast) const {
+        // assert(static_cast<size_t>(threadnumber) < eval_pools.size() && "threadnumber out of bounds; call init_eval_pools()");
+        // valms& slot = eval_pools[threadnumber].emplace_back();
+        // slot.t = type;
+        // return slot;
+    // }
+    // void clear_pool(THREADINDEX_t threadnumber) const {
+        // if (static_cast<size_t>(threadnumber) < eval_pools.size()) {
+            // eval_pools[threadnumber].clear();
+        // }
+    // }
+    // void clear_all_pools() const {
+        // for (auto& pool : eval_pools) {
+            // pool.clear();
+        // }
+    // }
+
+
     WORKSPACEINDEX_t sz = 0;
     int msz = 0;
     THREADINDEX_t thread_count = std::thread::hardware_concurrency();
@@ -661,7 +731,7 @@ public:
     thrrecords<valms> uncastrecs;
     std::map<int,std::pair<measuretype,int>> m;
     // std::vector<evalmformula*> efv {};
-    std::vector<std::vector<valms>> literals {};
+    std::vector<std::vector<valms*>> literals {};
     std::vector<SETITR_ptr> duplicatedSmartPtr {};
 
     // Helper to allocate a setitr and return a non-owning raw pointer
@@ -691,29 +761,29 @@ public:
     {
         if (iidx >= msz)
             setmsize(iidx + 1);
-        literals[iidx][idx].t = mtbool;
-        literals[iidx][idx].v.bv = v;
+        literals[iidx][idx]->t = mtbool;
+        literals[iidx][idx]->v.bv = v;
     }
     void addliteralvaluei( const int iidx, const WORKSPACEINDEX_t idx, LONGINT v )
     {
         if (iidx >= msz)
             setmsize(iidx+1);
-        literals[iidx][idx].t = mtdiscrete;
-        literals[iidx][idx].v.iv = v;
+        literals[iidx][idx]->t = mtdiscrete;
+        literals[iidx][idx]->v.iv = v;
     }
     void addliteralvalued( const int iidx, const WORKSPACEINDEX_t idx, double v )
     {
         if (iidx >= msz)
             setmsize(iidx+1);
-        literals[iidx][idx].t = mtcontinuous;
-        literals[iidx][idx].v.dv = v;
+        literals[iidx][idx]->t = mtcontinuous;
+        literals[iidx][idx]->v.dv = v;
     }
     void addliteralvalues( const int iidx, const WORKSPACEINDEX_t idx, SETITR_ptr v )
     {
         if (iidx >= msz)
             setmsize(iidx + 1);
-        literals[iidx][idx].t = mtset;
-        literals[iidx][idx].seti = std::move(v);
+        literals[iidx][idx]->t = mtset;
+        literals[iidx][idx]->seti = std::move(v);
 
         /* convoluted hasty fix for THREADED PARTITION, now superseded
         auto i = v->getitrpos(false);
@@ -721,38 +791,38 @@ public:
             i->getnext();
         std::vector<valms> tot {};
         auto w = new setitr(v->totality);
-        literals[iidx][idx].seti = w;
+        literals[iidx][idx]->seti = w;
         // delete i; */
     }
     void addliteralvaluet( const int iidx, const WORKSPACEINDEX_t idx, SETITR_ptr v )
     {
         if (iidx >= msz)
             setmsize(iidx + 1);
-        literals[iidx][idx].t = mttuple;
-        literals[iidx][idx].seti = std::move(v);
+        literals[iidx][idx]->t = mttuple;
+        literals[iidx][idx]->seti = std::move(v);
     }
     void addliteralvaluer( const int iidx, const WORKSPACEINDEX_t idx, std::string* v )
     {
         if (iidx >= msz)
             setmsize(iidx + 1);
-        literals[iidx][idx].t = mtstring;
-        literals[iidx][idx].v.rv = v;
+        literals[iidx][idx]->t = mtstring;
+        literals[iidx][idx]->v.rv = v;
     }
     void addliteralvalueg( const int iidx, const WORKSPACEINDEX_t idx, neighborstype* v )
     {
         if (iidx >= msz)
             setmsize(iidx + 1);
-        literals[iidx][idx].t = mtgraph;
-        literals[iidx][idx].v.nsv = v;
+        literals[iidx][idx]->t = mtgraph;
+        literals[iidx][idx]->v.nsv = v;
     }
     void addliteralvalueu( const int iidx, const WORKSPACEINDEX_t idx, valms v )
     {
         if (iidx >= msz)
             setmsize(iidx + 1);
-        literals[iidx][idx].t = mtuncast;
+        literals[iidx][idx]->t = mtuncast;
         valms* vptr = new valms();
         *vptr = v;
-        literals[iidx][idx].uv = vptr;
+        literals[iidx][idx]->uv = vptr;
     }
 
 
@@ -812,6 +882,7 @@ public:
         stringrecs.setsize(sz);
         graphrecs.setsize(sz);
         uncastrecs.setsize(sz);
+        eval_pool.resize(sz);
         // efv.resize(sz);
         // for (WORKSPACEINDEX_t i = 0; i < sz; ++i)
             // efv[i] = new evalmformula(this, i);
@@ -828,8 +899,11 @@ public:
                 // literals[i].resize(sz); valms*)malloc(sz * sizeof(valms));
                 literals[i].resize(sz);
                 for (VERTEX_t j = 0; j < sz; ++j)
-                    literals[i][j].t = mtbool; // a workaround to deciphering why there are gaps in iidx (search "resi->iidx =" for the source)
-                                                // that is, to alleviate concerns about cloning nested setitrs accidentally by random t=mtset etc
+                {
+                    literals[i][j] = &alloc_valms(mtbool);
+                    // literals[i][j]->t = mtbool; // a workaround to deciphering why there are gaps in iidx (search "resi->iidx =" for the source)
+                    // that is, to alleviate concerns about cloning nested setitrs accidentally by random t=mtset etc
+                }
             }
         }
         msz = mszin;
@@ -841,16 +915,16 @@ public:
 
 
         // efv.clear();
-        for (size_t i = 0; i < msz; ++i)
+        // for (size_t i = 0; i < msz; ++i)
         {
-            for (size_t j = 0; j < literals[i].size(); ++j)
-            {
-                if (literals[i][j].seti)
-                    destroy_setitr(literals[i][j].seti);
-            }
-            literals[i].clear();
+            // for (size_t j = 0; j < literals[i].size(); ++j)
+            // {
+                // if (literals[i][j].seti)
+                    // destroy_setitr(literals[i][j].seti);
+            // }
+            // literals[i].clear();
         }
-        literals.clear();
+        // literals.clear();
         for (VERTEX_t i = 0; i < setrecs.res.size(); ++i)
             destroy_setitr(*setrecs.res[i]);
         setrecs.res.clear();
@@ -875,7 +949,8 @@ public:
 
 
 
-inline evalmformula::evalmformula( mrecords* recin, const WORKSPACEINDEX_t idxin ) : evalformula(), rec{recin}, idx{idxin}
+inline evalmformula::evalmformula( mrecords* recin, const WORKSPACEINDEX_t idxin )
+: evalformula(), rec{recin}, idx{idxin}
 {
     ns = (*recin->nsptrs)[idx];
     thread_count = rec->thread_count;
@@ -920,7 +995,8 @@ inline THREADINDEX_t evalmformula::setthreadcountforeval( const THREADINDEX_t in
 }
 
 
-inline const valms* evalmformula::evalpslit( const int l, namedparams& context, neighborstype* subgraph, params& ps )
+inline const valms* evalmformula::evalpslit( const int l, namedparams& context, neighborstype* subgraph, params& ps,
+    THREADINDEX_t threadnumber)
 {
     ams a = rec->lookup(l);
 

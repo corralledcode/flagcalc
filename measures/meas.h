@@ -43,6 +43,7 @@ public:
     const std::string shortname;
     const std::string name;
     namedparams nps {};
+    THREADINDEX_t th;
     size_t npssz = 0;
     AbstractMeas( const std::string shortnamein, const std::string namein)
         : shortname{shortnamein}, name{namein} {};
@@ -117,7 +118,7 @@ public:
         params pstemp {};
         return this->takemeas(ns, npstemp, pstemp);
     }
-    virtual T takemeas( const WORKSPACEINDEX_t idx, const params& ps ) {
+    virtual T takemeas( const WORKSPACEINDEX_t idx, const params& ps) {
         if (nps.empty())
             return takemeas(idx);
         namedparams npstemp {};
@@ -155,7 +156,7 @@ public:
         : TypedAbstractMeas<double>(recin,  shortnamein, name) {}
 };
 
-class crit : public TypedAbstractMeas<uint8_t>
+class crit : public TypedAbstractMeas<BOOL_t>
 {
 public:
     bool negated = false;
@@ -165,7 +166,7 @@ public:
         return (negated ? "NOT " : "") + name;
     }
     crit( mrecords* recin , const std::string shortnamein, const std::string name)
-        : TypedAbstractMeas<uint8_t>(recin,  shortnamein, name) {}
+        : TypedAbstractMeas<BOOL_t>(recin,  shortnamein, name) {}
 };
 
 class tally : public TypedAbstractMeas<LONGINT>

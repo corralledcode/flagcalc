@@ -147,13 +147,14 @@ public:
             return nullptr;
         }
 
-        setitr* res = raw_ptr(itr.getnext().seti);
+        valms& vout = rec->alloc_valms(idx,mtset);
+        vout.seti = raw_ptr(itr.getnext().seti);
         for (VERTEX_t i = 0; i < ps[1]->v.iv && !itr.ended(); ++i)
         {
-            res = raw_ptr(itr.getnext().seti);
+            vout.seti = raw_ptr(itr.getnext().seti);
         }
 
-        return res;
+        return vout.seti;
     }
 };
 

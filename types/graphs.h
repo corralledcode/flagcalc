@@ -27,6 +27,7 @@
 
 using vltype = std::string();
 
+using BOOL_t = std::uint8_t;
 using VERTEX_t = std::uint32_t; // bit-packed
 constexpr VERTEX_t EMPTY_VERTEX = std::numeric_limits<VERTEX_t>::max();
 using EDGE_t = std::uint64_t;
@@ -448,13 +449,13 @@ void copygraph( graphtype* g1, graphtype* g2 );
 
 std::vector<std::vector<VERTEX_t>> getpermutations( const VERTEX_t i );
 
-void verticesconnectedmatrix( bool* out, const graphtype* g, const neighborstype* ns  );
+void verticesconnectedmatrix( BOOL_t* out, const graphtype* g, const neighborstype* ns  );
 
 void verticesconnectedlist( const graphtype* g, const neighborstype* ns, VERTEX_t* partitions, VERTEX_t* pindices  );
 
 void CUDAverticesconnectedmatrix( bool* out, const graphtype* g, const neighborstype* ns );
 
-void connectedpartition(graphtype *g, neighborstype *ns, std::vector<bool*>& outv);
+void connectedpartition(graphtype *g, neighborstype *ns, std::vector<BOOL_t*>& outv);
 
 void CUDAconnectedpartition( const graphtype* g, const neighborstype* ns, std::vector<bool*>& outv );
 

@@ -380,7 +380,7 @@ void mtconvertgraphto( neighborstype* vin, valms& vout )
         break;
     }
 }
-void mtconverttobool( const valms& vin, bool& vout )
+void mtconverttobool( const valms& vin, BOOL_t& vout )
 {
     switch (vin.t)
     {
@@ -446,7 +446,7 @@ void mtconverttoset( const valms& vin, SETITR_ptr& vout )
         }
         case mtcontinuous: {vout = make_setitr<setitrint>((int)vin.v.dv); break;}
         case mtset:
-        case mttuple: vout = vin.seti ? vin.seti->clone() : nullptr;
+        case mttuple: vout = vin.seti; // ? vin.seti->clone() : nullptr;
             // vin.seti = nullptr;
             break;
 
@@ -523,7 +523,7 @@ void mtconverttotuple( const valms& vin, SETITR_ptr& vout )
     case mtdiscrete: {vout = make_setitr<setitrint>(vin.v.iv); break;}
     case mtcontinuous: {vout = make_setitr<setitrint>(vin.v.dv); break;}
     case mtset:
-    case mttuple: {vout = vin.seti;} // ? vin.seti->clone() : nullptr; break;}
+    case mttuple: {vout = vin.seti; break;} // ? vin.seti->clone() : nullptr; break;}
     case mtstring:
         {
             const std::regex r2 {"([[:alpha:]]\\w*)"};

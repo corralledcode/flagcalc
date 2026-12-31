@@ -6,6 +6,7 @@
 #define FLAGCALC_SETITR_H
 #include "types/types.h"
 #include <deque>
+#include "types/valms.h"
 
 class setitr;
 class itrpos;
@@ -110,6 +111,8 @@ public:
     {
         if (!sizecomputed)
         {
+            if (!computed)
+                compute();
             sz = totality.size();
             sizecomputed = true;
         }
@@ -155,6 +158,7 @@ public:
     virtual void invalidate ()
     {
         totality.clear();
+        owned_totality.clear();
         computed = false;
         sizecomputed = false;
         sz = 0;
@@ -190,28 +194,6 @@ public:
 
 
 
-
-inline valms::valms() = default;
-inline valms::~valms() = default;
-
-inline valms::valms(const valms& other)
-    : t(other.t), v(other.v),
-      seti(other.seti && (other.t == mtset || other.t == mttuple) ? other.seti->clone() : nullptr), // or nullptr if seti shouldn't be cloned
-      uv(other.uv) {}
-
-inline valms& valms::operator=(const valms& other)
-{
-    if (this != &other) {
-        t = other.t;
-        v = other.v;
-        seti = other.seti && (other.t == mtset || other.t == mttuple) ? other.seti->clone() : nullptr; // or nullptr
-        uv = other.uv;
-    }
-    return *this;
-}
-
-inline valms::valms(valms&&) noexcept = default;
-inline valms& valms::operator=(valms&&) noexcept = default;
 
 
 

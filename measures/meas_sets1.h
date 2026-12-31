@@ -6,6 +6,7 @@
 #define FLAGCALC_MEAS_SETS1_H
 
 #include "meas_sets0.h"
+#include "setitr/setitr_derived2.h"
 
 class Permset : public set
 {
@@ -79,66 +80,10 @@ public:
 
     Permset( mrecords* recin ) : set(recin,"Perms", "Set of permutation tuples")
     {
-        valms v {};
-        v.t = mtset;
-        nps.push_back(std::pair{"set",v});
+        // valms v {};
+        // v.t = mtset;
+        nps.add_parameter(mtset,"set");
         bindnamedparams();
-    }
-    ~Permset()
-    {
-        // if (res)
-            // for (auto v : res->totality)
-                // delete v.seti;
-    }
-};
-
-/* BELOW Seqset NOT TESTED AND DUPLICATED ALREADY BY Mapset */
-class Seqset : public set
-{
-public:
-
-    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
-    {
-        if (ps.size() == 2)
-        {
-            std::vector<valms> v {};
-            valms s = ps[1];
-            auto itr = s.seti->getitrpos(false);
-            while (!itr.ended())
-                itr.getnext();
-            for (auto i = 0; i < ps[0]->v.iv; ++i)
-            {
-                valms scopy;
-                scopy.t = mtset;
-                scopy.seti = make_setitr<setitr>(s.seti->totality);
-                v.push_back(scopy);
-            }
-
-            // delete itr;
-            auto sitr = make_setitr<setitr>(std::move(v));
-            auto res = make_setitr<setitrchoicefunctions>(*sitr);
-            return res;
-        }
-        std::cout << "Error in Seqset::takemeas\n";
-        exit(1);
-        return nullptr;
-    }
-
-    Seqset( mrecords* recin ) : set(recin,"Seqs", "Set of n-length sequences on S")
-    {
-        valms v1 {};
-        v1.t = mtset;
-        nps.push_back(std::pair{"cnt",v1});
-        valms v2 {};
-        v2.t = mtset;
-        nps.push_back(std::pair{"set",v2});
-        bindnamedparams();
-    }
-    ~Seqset()
-    {
-        // if (res)
-            // for (auto v : res->totality)
-                // delete v.seti;
     }
 };
 
@@ -201,60 +146,6 @@ public:
 };
 
 
-/*
-class Permintset : public set
-{
-    setitr* res {};
-public:
-    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
-    {
-        // if (res)
-        // for (auto v : res->totality)
-        // delete v.seti;
-        if (ps.size() == 1)
-        {
-            std::vector<std::vector<int>> perms = getpermutations(ps[0]->v.iv);
-            std::vector<valms> totalitylocal {};
-            for (auto p : perms)
-            {
-                std::vector<valms> tot {};
-                for (auto i : p)
-                {
-                    valms v3;
-                    v3.t = mtdiscrete;
-                    v3.v.iv = i;
-                    tot.push_back(v3);
-                }
-                valms v2;
-                v2.t = mttuple;
-                v2.seti = new setitr(tot);
-                totalitylocal.push_back(v2);
-            }
-
-            res = new setitr(totalitylocal);
-            return res;
-        }
-        std::cout << "Error in Permintset::takemeas\n";
-        exit(1);
-        return nullptr;;
-    }
-
-    Permintset( mrecords* recin ) : set(recin,"Permints", "Set of permutation of ints tuples")
-    {
-        valms v {};
-        v.t = mtdiscrete;
-        nps.push_back(std::pair{"maxint",v});
-        bindnamedparams();
-    }
-    ~Permintset()
-    {
-        if (res)
-            for (auto v : res->totality)
-                delete v.seti;
-    }
-};
-*/
-
 class Automset : public set
 {
 public:
@@ -274,7 +165,6 @@ public:
             totalitylocal.push_back(v);
         }
         auto res = make_setitr<setitr>(totalitylocal);
-        res->generative = true;
         return res;
     }
 
@@ -385,21 +275,20 @@ class Tallytuple : public set
             std::cerr << "Tallyp called with negative size\n";
             s = 0;
         }
-        std::vector<valms> totality;
+        std::vector<LONGINT> totality;
         totality.resize(s);
         for (auto i = 0; i < s; ++i)
         {
-            totality[i].t = mtdiscrete;
-            totality[i].v.iv = 0;
+            totality[i] = 0;
         }
         p.reset();
         while (!p.ended())
         {
             auto next = p.getnext().v.iv;
-            totality[next].v.iv++;
+            totality[next]++;
         }
         // delete p;
-        auto out = make_setitr<setitrset>(totality);
+        auto out = make_setitr<setitrtuple<LONGINT>>(totality);
         return out;
     }
     Tallytuple( mrecords* recin ) : set(recin,"Tallyp", "counts index's number of occurrences in the input setd or tuple")
@@ -421,26 +310,23 @@ public:
     {
         auto p = ps[0]->seti->getitrpos(false);
         auto copies = ps[1]->v.bv;
-        std::vector<valms> totality {};
+        std::vector<LONGINT> totality {};
         int i = 0;
         while (!p.ended())
         {
             auto next = p.getnext().v.iv;
             if (next > 0)
             {
-                valms v;
-                v.t = mtdiscrete;
-                v.v.iv = i;
-                totality.push_back(v);
+                totality.push_back(i);
                 for (int n = 1; n < next && copies; ++n)
                 {
-                    totality.push_back(v);
+                    totality.push_back(i);
                 }
             }
             ++i;
         }
         // delete p;
-        auto out = make_setitr<setitrset>(totality);
+        auto out = make_setitr<setitrtuple<LONGINT>>(totality);
         return out;
     }
     Flattentuple( mrecords* recin ) : set(recin,"Flattenp", "fills pos n with copies of the nth non-zero value in the input tuple")
@@ -475,7 +361,7 @@ public:
         }
         // ginv->adjacencymatrix[(g->dim-1)*g->dim + g->dim-1] = false;
         // auto itr = new setitredges(ginv);
-        auto itr = make_setitr<setitr2dwrapper>( ginv->am );
+        auto itr = make_setitr<setitr2dwrapper>( ginv->am->view.data, g->dim);
         delete ginv;
         return itr;
     }
@@ -508,7 +394,7 @@ public:
             // if (setA == f)
                 // std::cout << "Circular reference in Sizedsubset\n";
             // return f[idx];
-            auto f = make_setitr<setitrsizedsubset>(*setA,size);
+            auto f = make_setitr<setitrsizedsubset>(setA,size);
             return f;
         }
         std::cout << "Error in Sizedsubset::takemeas\n";
@@ -536,7 +422,7 @@ class Setpartitionset : public set
 public:
     SETITR_ptr takemeas(neighborstype* ns, const params& ps ) override
     {
-        return make_setitr<setitrsetpartitions>(raw_ptr(ps[0]->seti));
+        return make_setitr<setitrpartition>(raw_ptr(ps[0]->seti));
     }
 
     SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
@@ -563,7 +449,7 @@ public:
     {
         if (ps.size() == 2)
         {
-            return make_setitr<setitrsetnpartitions>(raw_ptr(ps[0]->seti),ps[1]->v.iv);
+            return make_setitr<setitrkpartition>(raw_ptr(ps[0]->seti),ps[1]->v.iv);
         }
         std::cerr << "Error in Setnpartitionset::takemeas\n";
         return nullptr;
@@ -728,7 +614,7 @@ inline void extendverticestocomponent( graphtype* g, neighborstype* ns, bool* ve
     delete[] donevertices;
 }
 
-inline void extendverticestocomponent_bitpacked( graphtype* g, neighborstype* ns, setitrint& itrint )
+inline void extendverticestocomponent_bitpacked( graphtype* g, neighborstype* ns, abstractsetitrint& itrint )
 {
     const int dim = g->dim;
     bool changed = true;
@@ -773,15 +659,15 @@ public:
         for (VERTEX_t i = 0; i < dim; )
         {
             auto itr = verticesset->getitrpos(true);
-            auto component = make_setitr<setitrsubset>(itr);
-            std::fill_n(component->itrint->data(), component->itrint->num_words, uint64_t{0});
-            component->itrint->set(i);
-            extendverticestocomponent_bitpacked(g,ns,*component->itrint);
+            auto component = make_setitr<setitrsubset>(verticesset);
+            std::fill_n(component->mutable_words(), component->num_words, uint64_t{0});
+            component->set(i);
+            extendverticestocomponent_bitpacked(g,ns,*component);
 
             for (VERTEX_t j = 0; j < dim; ++j)
-                vertices[j] = vertices[j] || component->itrint->test(j);
+                vertices[j] = vertices[j] || component->test(j);
             valms v;
-            component->itrint->invalidate();
+            component->invalidate();
             v.t = mtset;
             component->reset();
             v.seti = std::move(component);
@@ -953,7 +839,7 @@ public:
             }
         }
         // delete itr;
-        auto out = make_setitr<setitr2dwrapper>( gtemp->am );
+        auto out = make_setitr<setitr2dwrapper>( *gtemp->am->view.data );
         // auto out = new setitredges(gtemp);
         return out;
     }
@@ -1083,16 +969,18 @@ public:
 
     SETITR_ptr takemeas(neighborstype* ns, const params& ps) override
     {
-        auto g = ns->g;
-        auto res = make_setitr<setitrpaths>(g,ns,ps[0]->v.iv,ps[1]->v.iv);
-        return res;
+        std::cerr << "Not supported\n";
+        return nullptr;
     }
 
 
     SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
-        return takemeas(ns,ps);
+        auto g = ns->g;
+        valms& v = rec->alloc_valms(idx,mtset);
+        v.seti = make_setitr<setitrpaths>(g,ns,ps[0]->v.iv,ps[1]->v.iv);
+        return v.seti;
     }
 
     Pathsset( mrecords* recin ) : set(recin,"Pathss", "Paths between two vertices set (ordered)")
@@ -1434,9 +1322,7 @@ class e2eadjset : public set {
 public:
     e2eadjset( mrecords* recin ) : set( recin, "e2eadjs", "set of edges adjacent to given edge")
     {
-        valms p1 {};
-        p1.t = mtset;
-        nps.push_back(std::pair{"e",p1});
+        nps.add_parameter(mtset,"e");
         bindnamedparams();
     }
     SETITR_ptr takemeas(neighborstype* ns, const params& ps) override
@@ -1639,9 +1525,7 @@ public:
     nwalksbetweentuple( mrecords* recin ) :
         set( recin, "nwalksbetweenp", "Matrix of walk counts of given length between each vertex pair")
     {
-        valms v;
-        v.t = mtdiscrete;
-        nps.push_back(std::pair{"walk length",v});
+        nps.add_parameter(mtdiscrete,"walk length");
         bindnamedparams();
     };
     SETITR_ptr takemeas( neighborstype* ns, const params& ps) override
@@ -1669,12 +1553,12 @@ public:
             memcpy(in1,out,dim * dim * sizeof(VERTEX_t));
         }
 
-        std::vector<std::shared_ptr<setitrtuple<VERTEX_t>>> tuples {};
+        std::vector<setitrtuple<VERTEX_t>*> tuples {};
         tuples.resize(dim);
         for (VERTEX_t i = 0; i < dim; ++i)
         {
-            auto slice = std::shared_ptr<VERTEX_t[]>(blockOwner, out + i*dim);
-            tuples[i] = std::make_shared<setitrtuple<VERTEX_t>>(dim,slice);
+            auto slice = std::make_unique<VERTEX_t[]>(dim);
+            tuples[i] = make_setitr<setitrtuple<VERTEX_t>>(dim,std::move(slice));
             // tuples[i] = new setitrtuple<VERTEX_t>(dim,&out[i*dim]);
         }
         blockOwner.reset();
@@ -1699,9 +1583,7 @@ public:
         set( recin, "nwalksbetweenfastp", "Fast (1D) Array of walk counts of given length between each vertex pair")
     // this was added 12/15/2025 to preserve the fast ability but also to code by default a tuple of tuples response
     {
-        valms v;
-        v.t = mtdiscrete;
-        nps.push_back(std::pair{"walk length",v});
+        nps.add_parameter(mtdiscrete,"walk length");
         bindnamedparams();
     };
     SETITR_ptr takemeas( neighborstype* ns, const params& ps) override
@@ -1747,13 +1629,13 @@ public:
     {
         graphtype* g = ns->g;
         const VERTEX_t dim = g->dim;
-        bool* out = new bool[dim*dim];
+        auto out = new BOOL_t[dim*dim];
         verticesconnectedmatrix( out, g, ns );
-        std::vector<std::shared_ptr<setitrtuple<bool>>> tuples {};
+        std::vector<setitrtuple<BOOL_t>*> tuples {};
         tuples.resize(dim);
         for (VERTEX_t i = 0; i < dim; ++i)
-            tuples[i] = std::make_shared<setitrtuple<bool>>(dim,&out[i*dim]);
-        auto res = make_setitr<setitrtuple2d<bool>>(tuples);
+            tuples[i] = make_setitr<setitrtuple<BOOL_t>>(dim,&out[i*dim]);
+        auto res = make_setitr<setitrtuple2d<BOOL_t>>(tuples);
         return res;
     }
     SETITR_ptr takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
@@ -1774,16 +1656,16 @@ public:
         graphtype* g = ns->g;
         const VERTEX_t dim = g->dim;
 
-        std::vector<bool*> outv;
+        std::vector<BOOL_t*> outv;
         connectedpartition(g,ns,outv);
 
-        std::vector<std::shared_ptr<setitrtuple<bool>>> tuples;
-        std::vector<bool*> matrix;
+        std::vector<setitrtuple<BOOL_t>*> tuples;
+        std::vector<BOOL_t*> matrix;
         matrix.resize(dim);
         for (VERTEX_t i = 0; i < dim; ++i)
         {
-            matrix[i] = new bool[dim];
-            memset(matrix[i],false,dim*sizeof(bool));
+            matrix[i] = new BOOL_t[dim];
+            memset(matrix[i],false,dim*sizeof(BOOL_t));
         }
         for (VERTEX_t i = 0; i < outv.size(); ++i)
             for (VERTEX_t j = 0; j < dim; ++j)
@@ -1791,8 +1673,8 @@ public:
                     matrix[j][k] += outv[i][j] && outv[i][k];
         tuples.resize(dim);
         for (VERTEX_t i = 0; i < dim; ++i)
-            tuples[i] = std::make_shared<setitrtuple<bool>>(dim,matrix[i]);
-        auto res = make_setitr<setitrtuple2d<bool>>(tuples);
+            tuples[i] = make_setitr<setitrtuple<BOOL_t>>(dim,matrix[i]);
+        auto res = make_setitr<setitrtuple2d<BOOL_t>>(tuples);
         for (VERTEX_t i = 0; i < outv.size(); ++i)
             free(outv[i]);
 

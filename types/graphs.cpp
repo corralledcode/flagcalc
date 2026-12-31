@@ -23,6 +23,8 @@
 
 #include <variant>
 
+#include "types.h"
+
 #ifdef MSVC
 #include <execution>
 #include <algorithm>
@@ -4995,7 +4997,7 @@ void verticesconnectedlist( const graphtype* g, const neighborstype* ns, VERTEX_
     }
 }
 
-void verticesconnectedmatrix( bool* out, const graphtype* g, const neighborstype* ns )
+void verticesconnectedmatrix( BOOL_t* out, const graphtype* g, const neighborstype* ns )
 {
     const VERTEX_t dim = g->dim;
     const VERTEX_t pfactor = dim;
@@ -5025,16 +5027,16 @@ void verticesconnectedmatrix( bool* out, const graphtype* g, const neighborstype
 }
 
 
-void connectedpartition(graphtype *g, neighborstype *ns, std::vector<bool*>& outv) {
+void connectedpartition(graphtype *g, neighborstype *ns, std::vector<BOOL_t*>& outv) {
     VERTEX_t dim = g->dim;
     outv.clear();
     if (dim == 0)
         return;
 
     auto visited = static_cast<VERTEX_t*>(malloc(dim * sizeof(VERTEX_t)));
-    auto catalogued = static_cast<bool*>(malloc(dim * sizeof(bool)));
+    auto catalogued = static_cast<BOOL_t*>(malloc(dim * sizeof(BOOL_t)));
 
-    memset(catalogued,false,dim*sizeof(bool));
+    memset(catalogued,false,dim*sizeof(BOOL_t));
     for (VERTEX_t i = 0; i < dim; ++i)
     {
         visited[i] = EMPTY_VERTEX;
@@ -5042,10 +5044,10 @@ void connectedpartition(graphtype *g, neighborstype *ns, std::vector<bool*>& out
 
     visited[0] = 0;
     VERTEX_t res = 1;
-    bool allvisited = false;
+    BOOL_t allvisited = false;
     while (!allvisited)
     {
-        bool changed = false;
+        BOOL_t changed = false;
         for (VERTEX_t i = 0; i < dim; ++i)
         {
             if (visited[i] != EMPTY_VERTEX)
@@ -5067,8 +5069,8 @@ void connectedpartition(graphtype *g, neighborstype *ns, std::vector<bool*>& out
         if (!changed) {
             allvisited = true;
             VERTEX_t firstunvisited = 0;
-            auto elts = new bool[dim];
-            memset(elts,false,dim*sizeof(bool));
+            auto elts = new BOOL_t[dim];
+            memset(elts,false,dim*sizeof(BOOL_t));
             for (int k = 0; k < dim; ++k)
             {
                 if (visited[k] != EMPTY_VERTEX)

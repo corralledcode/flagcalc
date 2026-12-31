@@ -3166,7 +3166,7 @@ public:
         graphtype* g = ns->g;
         const VERTEX_t dim = g->dim;
 
-        std::vector<bool*> outv;
+        std::vector<BOOL_t*> outv;
 
         connectedpartition(g,ns,outv);
 
@@ -3368,7 +3368,7 @@ public: double takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
 class toBoolcrit : public crit
 {
 public: BOOL_t takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
-{bool out; mtconverttobool(*ps[0],out); return out;}
+{BOOL_t out; mtconverttobool(*ps[0],out); return out;}
     toBoolcrit( mrecords* recin ) : crit(recin, "toBool", "Converts a value to a boolean value")
 {
     nps.add_parameter(mtdiscrete,"input");

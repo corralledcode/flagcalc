@@ -20,7 +20,6 @@ public:
     mrecords* rec;
     std::vector<formulaclass*> formulae;
     mutable namedparams nps;
-    THREADINDEX_t threadnumber;
     THREADINDEX_t threadcount;
 
     virtual size_t getsize() const override {return formulae.size();}
@@ -73,19 +72,23 @@ public:
                 totality.reserve(total);
             }
 
-            owned_totality.resize(static_cast<size_t>(pos) + 1);
+
+            // owned_totality.resize(static_cast<size_t>(pos) + 1);
             totality.resize(static_cast<size_t>(pos) + 1);
 
-            owned_totality[pos] = *ef->eval(*formulae[pos], nps, threadnumber);
-            totality[pos] = &owned_totality[pos];
+            totality[pos] = ef->eval(*formulae[pos], nps);
+            // totality[pos] = &owned_totality[pos];
+
+            // owned_totality[pos] = *ef->eval(*formulae[pos], nps, threadnumber);
+            // totality[pos] = &owned_totality[pos];
         }
 
         return *totality[pos];
     }
 
     setitrformulae( mrecords* recin, const WORKSPACEINDEX_t idxin, const std::vector<formulaclass*>& fcin, const namedparams& npsin,
-        const THREADINDEX_t threadcountin, const THREADINDEX_t threadnumberin )
-        : formulae{fcin}, rec{recin}, nps{npsin}, threadcount{threadcountin}, threadnumber{threadnumberin}, idx{idxin},
+        const THREADINDEX_t threadcountin)
+        : formulae{fcin}, rec{recin}, nps{npsin}, threadcount{threadcountin}, idx{idxin},
             ef{std::make_unique<evalmformula>(evalmformula(recin,idxin))}
     {
         t = mtset;
@@ -112,7 +115,6 @@ public:
       rec(other.rec),
       formulae(other.formulae),
       nps(other.nps),
-      threadnumber(other.threadnumber),
       threadcount(other.threadcount)
     {
         // t = other.t;
@@ -138,15 +140,14 @@ public:
     }
 
     BOOL_t takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
-        auto ef = new evalmformula(rec,idx);
+        auto ef = rec->boolrecs.alloc_emf(rec,idx);
         namedparams context {};
         int i = 0;
         for (auto n : ps)
             context.params.emplace_back(nps[i++].first,n);
 
-        const valms* r = ef->eval(*formulae, context);
-        delete ef;
-        bool out;
+        const valms* r = ef.eval(*formulae, context);
+        BOOL_t out;
         mtconverttobool(*r,out);
         return out;
     }
@@ -179,14 +180,13 @@ public:
     }
 
     double takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
-        auto ef = new evalmformula(rec,idx);
+        auto ef = rec->doublerecs.alloc_emf(rec,idx);
         namedparams context {};
         int i = 0;
         for (auto n : ps)
             context.params.emplace_back(nps[i++].first,n);
 
-        const valms* r = ef->eval(*fc, context);
-        delete ef;
+        const valms* r = ef.eval(*fc, context);
         double out;
         mtconverttocontinuous(*r,out);
         return out;
@@ -218,14 +218,13 @@ public:
     }
 
     LONGINT takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
-        auto ef = new evalmformula(rec,idx);
+        auto ef = rec->intrecs.alloc_emf(rec,idx);
         namedparams context {};
         int i = 0;
         for (auto n : ps)
             context.params.emplace_back(nps[i++].first,n);
 
-        const valms* r = ef->eval(*fc, context);
-        delete ef;
+        const valms* r = ef.eval(*fc, context);
         LONGINT out;
         mtconverttodiscrete(*r,out);
         return out;
@@ -256,20 +255,23 @@ public:
     }
 
     SETITR_ptr takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
-        auto ef = new evalmformula(rec,idx);
+        auto ef = rec->setrecs.alloc_emf(rec,idx);
         namedparams context {};
         int i = 0;
         for (auto n : ps)
             context.params.emplace_back(nps[i++].first,n);
 
-        const valms *r = ef->eval(*fc, context);
-        delete ef;
+        // valms& r = ef->emf.alloc_valms();
+        // r = *ef->eval(*fc, context);
+
+        const valms *r = ef.eval(*fc, context);
         if (r->t == mtset || r->t == mttuple)
         {
             r->seti->compute();
             return r->seti;
         }
         mtconverttoset(*r,out);
+        // mtconverttoset(*r,out);
         // return std::move(r.seti);
         // return r->seti;
         return out;
@@ -301,15 +303,14 @@ public:
     }
 
     SETITR_ptr takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
-        auto ef = new evalmformula(rec,idx);
+        auto ef = rec->tuplerecs.alloc_emf(rec,idx);
         namedparams context {};
         int i = 0;
         for (auto n : ps)
             context.params.push_back({nps[i++].first,n});
 
 
-        const valms *r = ef->eval(*fc, context);
-        delete ef;
+        const valms *r = ef.eval(*fc, context);
         if (r->t == mtset || r->t == mttuple)
         {
             r->seti->compute();
@@ -344,14 +345,13 @@ public:
     }
 
     std::string* takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
-        auto ef = new evalmformula(rec,idx);
+        auto ef = rec->stringrecs.alloc_emf(rec,idx);
         namedparams context {};
         int i = 0;
         for (auto n : ps)
             context.params.emplace_back(nps[i++].first,n);
 
-        const valms* r = ef->eval(*fc, context);
-        delete ef;
+        const valms* r = ef.eval(*fc, context);
         return r->v.rv;
     }
     // Prevent accidental shallow copies that would call `delete fc` twice:
@@ -384,14 +384,13 @@ public:
     }
 
     neighborstype* takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
-        auto ef = new evalmformula(rec,idx);
+        auto ef = rec->graphrecs.alloc_emf(rec,idx);
         namedparams context {};
         int i = 0;
         for (auto n : ps)
             context.params.emplace_back(nps[i++].first,n);
 
-        const valms* r = ef->eval(*fc, context);
-        delete ef;
+        const valms* r = ef.eval(*fc, context);
         return r->v.nsv;
     }
 

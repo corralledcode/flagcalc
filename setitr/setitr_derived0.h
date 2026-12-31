@@ -17,12 +17,15 @@ public:
     static constexpr size_t BITS_PER_WORD = 64;
 
 protected:
-    std::shared_ptr<uint64_t[]> data_{};
+    std::unique_ptr<uint64_t[]> data_{};
     uint64_t* words_ = nullptr; // Always points to the active 64-bit word array
 public:
     mutable size_t set_bits = 0;
     const size_t sz_parentset;
     const size_t num_words;
+
+    uint64_t* mutable_words() noexcept { return data_.get(); }
+    const uint64_t* words() const noexcept { return words_; }
 
     bool ended() const override
     {
@@ -253,6 +256,11 @@ public:
 class setitrint : public abstractsetitrint {
 public:
     using abstractsetitrint::abstractsetitrint; // Inherits all constructors
+    SETITR_ptr clone() const override
+    {
+        return make_setitr<setitrint>(*this);
+    }
+
 };
 
 template<typename T>
@@ -264,12 +272,6 @@ public:
     size_t length = 0;
     // int maxelt = -1;
 
-    virtual valms assignvalms( T elt ) const
-    {
-        std::cerr << "Abstract ancestor assignvalms called\n";
-        valms v; v.t = mtbool; v.v.bv = false; return v;
-    }
-
     size_t getsize() const override
     {
         return length;
@@ -279,21 +281,21 @@ public:
     {
         if (!elts)
             return; // rely on data_
-        // if (!computed)
-        // {
-            computed = true;
-            totality.resize(length);
-            for (VERTEX_t i = 0; i < length; ++i) {
-
-
-                // TO DO
-
-
-                // totality[i] = assignvalms(data_[i]);
-                // maxelt = (i == 0 || elts[i] > maxelt) ? elts[i] : maxelt;
-            }
-            reset();
-        // }
+        if (computed)
+            return;
+        owned_totality.clear();
+        totality.clear();
+        owned_totality.reserve(length);
+        totality.reserve(length);
+        for (VERTEX_t i = 0; i < length; ++i)
+        {
+            valms& slot = owned_totality.emplace_back(assignvalms(elts[i]));
+            totality.push_back(&slot);
+        }
+        computed = true;
+        sz = totality.size();
+        sizecomputed = true;
+        reset();
     }
     void setlength( const size_t lengthin )
     {
@@ -330,6 +332,13 @@ public:
     {
         reset();
     }
+    setitrtuple(const std::vector<T>& vecin)
+        : elts(new T[vecin.size()]), length(vecin.size())
+    {
+        for (VERTEX_t i = 0; i < length; ++i)
+            elts[i] = vecin[i];
+        reset();
+    }
 
     T& operator[](size_t i) { return elts[i]; }
     const T& operator[](size_t i) const { return elts[i]; }
@@ -348,10 +357,43 @@ public:
         return make_setitr<setitrtuple<T>>(length,newelts);
     }
 
+    virtual valms assignvalms(const T& elt) const {
+        valms v{};
+        if constexpr (std::is_same_v<T, valms>) {
+            return elt;
+        } else if constexpr (std::is_same_v<T, bool> || std::is_same_v<T, uint8_t>) {
+            v.t = mtbool;
+            v.v.bv = (elt != 0);
+        } else if constexpr (std::is_integral_v<T>) {
+            v.t = mtdiscrete;
+            v.v.iv = static_cast<LONGINT>(elt);
+        } else if constexpr (std::is_floating_point_v<T>) {
+            v.t = mtcontinuous;
+            v.v.dv = static_cast<double>(elt);
+        } else if constexpr (std::is_same_v<T, std::string*>) {
+            v.t = mtstring;
+            v.v.rv = elt ? new std::string(*elt) : nullptr;
+        } else if constexpr (std::is_same_v<T, neighborstype*>) {
+            v.t = mtgraph;
+            v.v.nsv = elt;
+        } else if constexpr (std::is_same_v<T, SETITR_ptr>) {
+            v.t = mtset;
+            v.seti = elt ? elt->clone() : nullptr;
+        } else if constexpr (std::is_pointer_v<T> &&
+                           std::is_base_of_v<setitr, std::remove_pointer_t<T>>) {
+            v.t = mttuple; // Or elt ? elt->t : mttuple
+            v.seti = elt ? elt->clone() : nullptr; // Clones so ~valms() never double-frees!
+        } else {
+            static_assert(sizeof(T) == 0, "Unsupported element type T in setitrtuple<T>");
+        }
+
+        return v;
+    }
 };
 
+/*
 template<>
-inline valms setitrtuple<LONGINT>::assignvalms( LONGINT elt ) const {
+inline valms setitrtuple<LONGINT>::assignvalms( const LONGINT& elt ) const override {
     valms v;
     v.t = mtdiscrete;
     v.v.iv = elt;
@@ -399,7 +441,7 @@ inline valms setitrtuple<EDGE_t>::assignvalms( EDGE_t elt ) const {
     v.v.iv = elt;
     return v;
 }
-
+*/
 
 class setitrintpair : public setitr
 {
@@ -637,7 +679,7 @@ protected:
     mutable itrpos supersetpos;
     abstractmakesubset* subsetmaker = nullptr;
 
-    std::unique_ptr<setitrint> mask_ = nullptr;
+    std::unique_ptr<abstractsetitrint> mask_ = nullptr;
     uint64_t last_word_mask;
     mutable bool done_ = false;
 public:
@@ -648,7 +690,7 @@ public:
         setitr(), supersetsize(setin->getsize())
     {
         t = mtset;
-        mask_ = std::make_unique<setitrint>(supersetsize);
+        mask_ = std::make_unique<abstractsetitrint>(supersetsize);
         if (supersetsize == 0)
         {
             last_word_mask = 0;
@@ -751,7 +793,7 @@ private:
       supersetpos(supersetitr ? supersetitr->getitrpos() : itrpos()),
       subsetmaker(supersetitr ? getsubsetmaker(raw_ptr(supersetitr)) : nullptr),
       supersetsize(other.supersetsize),
-      mask_(other.mask_ ? std::make_unique<setitrint>(*other.mask_) : nullptr),
+      mask_(other.mask_ ? std::make_unique<abstractsetitrint>(*other.mask_) : nullptr),
       last_word_mask(other.last_word_mask),
       done_(other.done_)
     {

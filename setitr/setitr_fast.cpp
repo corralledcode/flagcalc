@@ -1176,6 +1176,35 @@ public:
             fastmakesubset(supersetin), superset(supersetin) {}
     };
 
+class fastmakeintsubset : public fastmakesubset {
+public:
+
+    SETITR_ptr makesubset( bool* elts ) override
+    {
+        std::cerr << "not implemented fastmakesubset signature\n";
+        return nullptr;
+        // auto res = make_setitr<setitrint>( elts, parentsz_ );
+        // std::fill_n(res->data(), res->num_words, 0ULL);
+        // auto out = make_setitr<setitrsubset>(parentitrint_->getitrpos(),std::move(res));
+        // return out;
+    };
+    SETITR_ptr makesubset( uint64_t* slice ) override {
+        const auto num_words = parentitrint_->num_words;
+        // auto res_ = new uint64_t[num_words];
+        auto res_ = make_setitr<setitrint>(parentitrint_->sz_parentset);
+        apply_mask_to_bitset_superset(parentitrint_->data(), parentitrint_->num_words, slice , res_->data());
+        // for (int i = 0; i < parentitrint_->sz; ++i)
+        // {
+        // std::cout << res_->test(i) << " ";
+        // }
+        // std::cout << std::endl;
+        res_->invalidate();
+        return res_;
+    }
+    fastmakeintsubset( const setitrint* supersetin ) :
+        fastmakesubset(supersetin) {}
+};
+
 
 
     class slowmakesubset : public abstractmakesubset {
@@ -1248,7 +1277,7 @@ public:
         if (auto cast = dynamic_cast<const setitrsubset*>(superset))
             return new fastmakesubsetsubset( cast );
         if (auto cast = dynamic_cast<const setitrint*>(superset))
-            return new fastmakesubset( cast );
+            return new fastmakeintsubset( cast );
 
         return new slowmakesubset( superset );
     }

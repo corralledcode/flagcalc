@@ -340,8 +340,8 @@ public:
     std::vector<std::vector<const valms*>> literals {{}};
     std::map<std::string,std::pair<double (*)(std::vector<double>&),uint8_t>>*fnptrs = &global_fnptrs;
 
-    virtual const valms* evalbin( const std::vector<const valms*>& ps ) {VALMS_t v; return v;}
-    virtual const valms* evalpslit( const int l, namedparams& context, neighborstype* subgraph, params& ps );
+    virtual const valms* evalbin( const std::vector<const valms*>& ps, THREADINDEX_t threadnumber ) {VALMS_t v; return v;}
+    virtual const valms* evalpslit( const int l, namedparams& context, neighborstype* subgraph, params& ps, THREADINDEX_t threadnumber);
     virtual const valms* evalvariable( variablestruct& v, namedparams& context, const std::vector<VERTEX_t>& vidxin );
     virtual const valms* evalvariablederef( variablestruct& v, namedparams& context, const std::vector<VERTEX_t>& vidxin );
     virtual const valms* eval( formulaclass& fc, namedparams& context, const THREADINDEX_t threadnumber );

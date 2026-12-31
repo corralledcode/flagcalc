@@ -60,6 +60,7 @@ public:
     abstractmakesubset( const setitr* parentset ) : parentset_(parentset) {}
     virtual ~abstractmakesubset() = default;
 };
+
 class abstractmakesubsegment
 {
 public:

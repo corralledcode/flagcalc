@@ -1068,7 +1068,7 @@ bool eval2arytupleeq( SETITR_ptr in1, SETITR_ptr in2, const formulaoperator fo )
 
 
 
-const valms* evalformula::evalpslit( const int l, namedparams& context, neighborstype* subgraph, params& ps )
+const valms* evalformula::evalpslit( const int l, namedparams& context, neighborstype* subgraph, params& ps, THREADINDEX_t threadnumber )
 {
 
     std::cout << "Error: evalpslit ancestor abstract called\n";
@@ -1828,7 +1828,7 @@ const valms* evalmformula::evalinternal( formulaclass& fc, namedparams& context,
                 ps.erase(ps.begin());
             }
             if (fc.v.lit.l == LITERAL_BIN_L)
-                res = evalbin(ps);
+                res = evalbin(ps,threadnumber);
             else
                 if (fc.v.lit.ps.size() == 1 && fc.v.lit.lname.empty())
                 {
@@ -1852,12 +1852,12 @@ const valms* evalmformula::evalinternal( formulaclass& fc, namedparams& context,
                         exit(-1);
                     }
 
-                    res = &rec->literals[rec->iter[i]->iidx][this->idx];
+                    res = rec->literals[rec->iter[i]->iidx][this->idx];
                     // std::cerr << "No support for bracketed dereferencing of anything other than sets and tuples\n";
                     // exit(-1);
 
                 } else
-                    res = evalpslit(fc.v.lit.l,context,subgraph,ps);
+                    res = evalpslit(fc.v.lit.l,context,subgraph,ps, threadnumber);
         }
         // if (res.t == mtset || res.t == mttuple)
             // res.seti->// incusecount();  // handles by "claimset" elsewhere
@@ -1878,7 +1878,7 @@ const valms* evalmformula::evalinternal( formulaclass& fc, namedparams& context,
                 return &newres;
             case mtset:
             case mttuple:
-                newres.seti = make_setitr<setitrformulae>(rec, idx, fc.v.ss.elts, context,threadcountforeval,threadnumber ); // doesn't compute in time, that is, misses variables in a quantifier
+                newres.seti = make_setitr<setitrformulae>(rec, idx, fc.v.ss.elts, context,threadcountforeval ); // doesn't compute in time, that is, misses variables in a quantifier
                 return std::move(&newres);
             case mtstring:
                 newres.v.rv = fc.v.v.v.rv;
@@ -2060,21 +2060,23 @@ const valms* evalmformula::evalinternal( formulaclass& fc, namedparams& context,
         }
     case formulaoperator::fotrue:
         {
-            static const valms true_valms = [] {
-                valms val{};
-                val.t = mtbool;
-                val.v.bv = true;
-                return val;
-            }();
+            return &TRUE_VALMS;
+            // static const valms true_valms = [] {
+                // valms val{};
+                // val.t = mtbool;
+                // val.v.bv = true;
+                // return val;
+            // }();
         }
     case formulaoperator::fofalse:
         {
-            static const valms true_valms = [] {
-                valms val{};
-                val.t = mtbool;
-                val.v.bv = false;
-                return val;
-            }();
+            return &FALSE_VALMS;
+            // static const valms true_valms = [] {
+                // valms val{};
+                // val.t = mtbool;
+                // val.v.bv = false;
+                // return val;
+            // }();
         }
     }
 
@@ -4818,7 +4820,7 @@ const valms* evalmformula::eval( formulaclass& fc, namedparams& context, const T
     {
         literals[threadnumber].resize(rec->literals.size());
         for (VERTEX_t i = 0; i < rec->literals.size(); ++i)
-            literals[threadnumber][i] = &rec->literals[i][idx];
+            literals[threadnumber][i] = rec->literals[i][idx];
     } else
     {
         literals[0].clear();
