@@ -472,68 +472,6 @@ logicalsentence parsesentence( const std::string sentence ) {
 class formulaclass;
 
 
-std::map<formulaoperator,bool> booleanopslookup {
-                            {formulaoperator::foqexists,false},
-                            {formulaoperator::foqforall,false},
-                            {formulaoperator::foqsum,false},
-                            {formulaoperator::foqproduct,false},
-                            {formulaoperator::foqmin,false},
-                            {formulaoperator::foqmax,false},
-                            {formulaoperator::foqrange,false},
-                            {formulaoperator::foqaverage,false},
-                            {formulaoperator::foqtally,false},
-                            {formulaoperator::foqcount,false},
-                            {formulaoperator::foqset,false},
-                            {formulaoperator::foqdupeset,false},
-                            {formulaoperator::foqtuple,false},
-                            {formulaoperator::foqunion,false},
-                            {formulaoperator::foqdupeunion,false},
-                            {formulaoperator::foqintersection,false},
-                            {formulaoperator::foqmedian,false},
-                            {formulaoperator::foqmode,false},
-                            {formulaoperator::foqany,false},
-                            {formulaoperator::foqexistsunique,false},
-                            {formulaoperator::foqanyn,false},
-                            {formulaoperator::foqexistsnunique,false},
-                            {formulaoperator::foqexistsn,false},
-                            {formulaoperator::foqforalln,false},
-                            {formulaoperator::fonaming,false},
-                            {formulaoperator::foexponent,false},
-                            {formulaoperator::fotimes,false},
-                            {formulaoperator::fodivide,false},
-                            {formulaoperator::fomodulus,false},
-                            {formulaoperator::foplus,false},
-                            {formulaoperator::fominus,false},
-                            {formulaoperator::foe,false},
-                            {formulaoperator::folte,false},
-                            {formulaoperator::folt,false},
-                            {formulaoperator::fogte,false},
-                            {formulaoperator::fogt,false},
-                            {formulaoperator::fone,false},
-                            {formulaoperator::foelt,false},
-                            {formulaoperator::fonot,false},
-                            {formulaoperator::foand,true},
-                            {formulaoperator::foor,true},
-                            {formulaoperator::foxor,true},
-                            {formulaoperator::foimplies,true},
-                            {formulaoperator::foiff,true},
-                            {formulaoperator::foif,true},
-                            {formulaoperator::founion,false},
-                            {formulaoperator::fodupeunion,false},
-                            {formulaoperator::fointersection,false},
-                            {formulaoperator::foswitch,false},
-                            {formulaoperator::focases, false},
-                            {formulaoperator::foin, false},
-                            {formulaoperator::foas, false},
-                            {formulaoperator::fosetminus, false},
-                            {formulaoperator::fosetxor, false},
-                            {formulaoperator::fomeet, false},
-                            {formulaoperator::fodisjoint, false},
-                            {formulaoperator::fothreaded, false},
-                               {formulaoperator::fogpu, false},
-                            {formulaoperator::forsort, false},
-                            {formulaoperator::forpartition, false}
-};
 
 
 bool booleanops( const formulaoperator fo)
@@ -547,68 +485,6 @@ bool booleanops( const formulaoperator fo)
             || fo == formulaoperator::foif);
 }
 
-std::map<formulaoperator,bool> equalityopslookup {
-                            {formulaoperator::foqexists,false},
-                            {formulaoperator::foqforall,false},
-                            {formulaoperator::foqsum,false},
-                            {formulaoperator::foqproduct,false},
-                            {formulaoperator::foqmin,false},
-                            {formulaoperator::foqmax,false},
-                            {formulaoperator::foqrange,false},
-                            {formulaoperator::foqaverage,false},
-                            {formulaoperator::foqtally,false},
-                            {formulaoperator::foqcount,false},
-                            {formulaoperator::foqset,false},
-                            {formulaoperator::foqdupeset,false},
-                            {formulaoperator::foqtuple,false},
-                            {formulaoperator::foqunion,false},
-                            {formulaoperator::foqdupeunion,false},
-                            {formulaoperator::foqintersection,false},
-                            {formulaoperator::foqmedian,false},
-                            {formulaoperator::foqmode,false},
-                            {formulaoperator::foqany,false},
-                            {formulaoperator::foqexistsunique,false},
-                            {formulaoperator::foqanyn,false},
-                            {formulaoperator::foqexistsnunique,false},
-                            {formulaoperator::foqexistsn,false},
-                            {formulaoperator::foqforalln,false},
-                            {formulaoperator::fonaming,false},
-                            {formulaoperator::foexponent,false},
-                            {formulaoperator::fotimes,false},
-                            {formulaoperator::fodivide,false},
-                            {formulaoperator::fomodulus,false},
-                            {formulaoperator::foplus,false},
-                            {formulaoperator::fominus,false},
-                            {formulaoperator::foe,true},
-                            {formulaoperator::folte,true},
-                            {formulaoperator::folt,true},
-                            {formulaoperator::fogte,true},
-                            {formulaoperator::fogt,true},
-                            {formulaoperator::fone,true},
-                            {formulaoperator::foelt,false},
-                            {formulaoperator::fonot,false},
-                            {formulaoperator::foand,false},
-                            {formulaoperator::foor,false},
-                            {formulaoperator::foxor,false},
-                            {formulaoperator::foimplies,false},
-                            {formulaoperator::foiff,false},
-                            {formulaoperator::foif,false},
-                            {formulaoperator::founion,false},
-                            {formulaoperator::fodupeunion,false},
-                            {formulaoperator::fointersection,false},
-                            {formulaoperator::foswitch,false},
-                            {formulaoperator::focases, false},
-                            {formulaoperator::foin, false},
-                            {formulaoperator::foas, false},
-                            {formulaoperator::fosetminus, false},
-                            {formulaoperator::fosetxor, false},
-                            {formulaoperator::fomeet, true},
-                            {formulaoperator::fodisjoint, true},
-                            {formulaoperator::fothreaded, false},
-                            {formulaoperator::fogpu, false},
-                            {formulaoperator::forsort, false},
-                            {formulaoperator::forpartition, false}
-};
 
 
 bool equalityops( const formulaoperator fo)
@@ -624,68 +500,6 @@ bool equalityops( const formulaoperator fo)
             || fo == formulaoperator::fodisjoint);
 }
 
-std::map<formulaoperator,bool> quantifieropslookup {
-                            {formulaoperator::foqexists,true},
-                            {formulaoperator::foqforall,true},
-                            {formulaoperator::foqsum,true},
-                            {formulaoperator::foqproduct,true},
-                            {formulaoperator::foqmin,true},
-                            {formulaoperator::foqmax,true},
-                            {formulaoperator::foqrange,true},
-                            {formulaoperator::foqaverage,true},
-                            {formulaoperator::foqtally,true},
-                            {formulaoperator::foqcount,true},
-                            {formulaoperator::foqset,true},
-                            {formulaoperator::foqdupeset,true},
-                            {formulaoperator::foqtuple,true},
-                            {formulaoperator::foqunion,true},
-                            {formulaoperator::foqdupeunion,true},
-                            {formulaoperator::foqintersection,true},
-                            {formulaoperator::foqmedian,true},
-                            {formulaoperator::foqmode,true},
-                            {formulaoperator::foqany,true},
-                            {formulaoperator::foqexistsunique,true},
-                            {formulaoperator::foqanyn,true},
-                            {formulaoperator::foqexistsnunique,true},
-                            {formulaoperator::foqexistsn,true},
-                            {formulaoperator::foqforalln,false},
-                            {formulaoperator::fonaming,true},
-                            {formulaoperator::foexponent,false},
-                            {formulaoperator::fotimes,false},
-                            {formulaoperator::fodivide,false},
-                            {formulaoperator::fomodulus,false},
-                            {formulaoperator::foplus,false},
-                            {formulaoperator::fominus,false},
-                            {formulaoperator::foe,false},
-                            {formulaoperator::folte,false},
-                            {formulaoperator::folt,false},
-                            {formulaoperator::fogte,false},
-                            {formulaoperator::fogt,false},
-                            {formulaoperator::fone,false},
-                            {formulaoperator::foelt,false},
-                            {formulaoperator::fonot,false},
-                            {formulaoperator::foand,false},
-                            {formulaoperator::foor,false},
-                            {formulaoperator::foxor,false},
-                            {formulaoperator::foimplies,false},
-                            {formulaoperator::foiff,false},
-                            {formulaoperator::foif,false},
-                            {formulaoperator::founion,false},
-                            {formulaoperator::fodupeunion,false},
-                            {formulaoperator::fointersection,false},
-                            {formulaoperator::foswitch,false},
-                            {formulaoperator::focases, false},
-                            {formulaoperator::foin, false},
-                            {formulaoperator::foas, false},
-                            {formulaoperator::fosetminus, false},
-                            {formulaoperator::fosetxor, false},
-                            {formulaoperator::fomeet, false},
-                            {formulaoperator::fodisjoint, false},
-                            {formulaoperator::fothreaded, false},
-                            {formulaoperator::fogpu, false},
-                            {formulaoperator::forsort, false},
-                            {formulaoperator::forpartition, false}
-};
 
 
 
@@ -875,15 +689,15 @@ bool setsubseteq( itrpos& in1, itrpos& in2)
     in1.reset();
     while (!in1.ended() && res)
     {
-        auto itm = &in1.getnext();
+        const valms& itm = in1.getnext();
         // res = res && in2->parent->iselt(itm);
         in2.reset();
 
         bool match = false;
         while (!match && !in2.ended())
         {
-            auto itm2 = &in2.getnext();
-            match = match || mtareequal( *itm, *itm2);
+            const valms& itm2 = in2.getnext();
+            match = match || mtareequal( itm, itm2);
         }
 
         /*
@@ -1302,7 +1116,7 @@ void quantifiermanager::prepwork()
     if (fc.fcright->boundvariables.size() == 1)
     {
         if (fc.fcright->fo == formulaoperator::fovariable && fc.fcright->boundvariables[0]->name == fc.boundvariables[0]->name)
-        {
+        { // ignore this if not the right kinds of set quantifiers
             extractedfromaset = true;
         }
     }
@@ -1311,16 +1125,15 @@ void quantifiermanager::prepwork()
             const valms* v = emf->evalinternal(*fc.fcright->boundvariables[j]->superset, context,threadnumber);
             if (v->t == mtdiscrete || v->t == mtcontinuous)
             { // treat an integer n as NN(n) (i.e. as the set of all natural numbers strictly less than n, including zero)
-                valms w;
+                valms& w = emf->alloc_valms(mtset);
                 if (v->t == mtcontinuous)
                     w.v.iv = static_cast<long long int>(v->v.dv);
                 else
                     w.v.iv = v->v.iv;
-                if (v->v.iv >= 0)
+                if (w.v.iv >= 0)
                     w.seti = make_setitr<setitrint>(static_cast<size_t>(w.v.iv), true);
                 else
                     w.seti = make_setitr<setitrint>(0);
-                w.t = mtset;
                 needtodeletevseti[j] = true;
                 supersetpos.push_back(w.seti->getitrpos(false));
                 // owned_supersets.push_back(w.seti);
@@ -2341,7 +2154,8 @@ const valms* evalmformula::evalinternal( formulaclass& fc, namedparams& context,
         qm.prepwork();
 
         FilterMode filter = qm.criterion ? FilterMode::WithCriterion : FilterMode::None;
-        QuantifierKey key{fc.fo, storage, filter};
+        SubsetMode subset = qm.extractedfromaset ? SubsetMode::WithSubset : SubsetMode::None;
+        QuantifierKey key{fc.fo, storage, filter, subset};
 
         auto newres = QuantifierFactory::instance().dispatch(key, *this, fc, qm, context, threadnumber);
         qm.cleanup();

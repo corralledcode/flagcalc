@@ -15,7 +15,7 @@ const valms* eval_exists_cpu(evalmformula& emf,
         if constexpr (HasCriterion)
         {
             const valms* crit_val = emf.evalinternal(*qm.criterion, context, threadnumber);
-            if (!crit_val || !to_mtbool(*crit_val).v.bv)
+            if (!to_mtbool(*crit_val).v.bv)
             {
                 qm.multipleadvance();
                 continue;
@@ -32,17 +32,23 @@ const valms* eval_exists_cpu(evalmformula& emf,
 }
 
 
-template <bool HasCriterion>
-const valms* eval_setd_cpu_crit(evalmformula& emf,
+template <bool HasCriterion, bool Extracted, bool Duplicated>
+const valms* eval_set_cpu(evalmformula& emf,
                              const formulaclass& fc,
                              quantifiermanager& qm,
                              namedparams& context,
                              THREADINDEX_t threadnumber)
 {
+    if constexpr (Extracted && !HasCriterion)
+    {
+        valms& newres = emf.alloc_valms(mtset);
+        newres.seti = qm.supersetpos[0].parent->clone();
+        return &newres;
+    }
     size_t i = 0;
     setitrsubset* subset = nullptr;
 
-    if constexpr (!HasCriterion)
+    if constexpr (Extracted)
     {
         if (qm.supersetpos.size() > 1)
             std::cerr << "supersetpos.size() > 1 not implemented yet" << std::endl;
@@ -51,34 +57,40 @@ const valms* eval_setd_cpu_crit(evalmformula& emf,
     std::vector<const valms*> tot {};
     while (!qm.ended())
     {
-        if constexpr (!HasCriterion)
-        {
-            const valms* c = emf.evalinternal(*fc.fcright, context,threadnumber);
-            if (c->v.bv)
-            {
-                subset->set(i);
-            }
-            i++;
-
-        } else
+        if constexpr (HasCriterion)
         {
             const valms* c = emf.evalinternal(*qm.criterion, context,threadnumber);
-            if (c->v.bv)
+            if (!c->v.bv)
             {
-                auto v = emf.evalinternal(*fc.fcright, context,threadnumber);
-                bool match = false;
-                for (VERTEX_t i = 0; !match && i < tot.size(); i++)
-                    match = match || mtareequal(*tot[i], *v);
-                if (!match) {
-                    // claimset(v);
-                    tot.push_back(v);
-                }
+                i++;
+                qm.multipleadvance();
+                continue;
             }
         }
+        if constexpr (Extracted)
+        {
+            subset->set(i);
+            i++;
+            qm.multipleadvance();
+            continue;
+        }
+
+        auto v = emf.evalinternal(*fc.fcright, context,threadnumber);
+        if constexpr (!Duplicated)
+        {
+            bool match = false;
+            for (VERTEX_t i = 0; !match && i < tot.size(); i++)
+                match = match || mtareequal(*tot[i], *v);
+            if (!match) {
+                tot.push_back(v);
+            }
+        } else
+            tot.push_back(v);
+
         qm.multipleadvance();
     }
     valms& newres = emf.alloc_valms(mtset);
-    if constexpr (HasCriterion)
+    if constexpr (!Extracted)
         idealizeset(tot,newres);
     else
     {
@@ -98,11 +110,31 @@ namespace {
             &eval_exists_cpu<true>) &&
 
         QuantifierFactory::instance().register_creator(
-            {formulaoperator::foqset, StorageMode::CPU, FilterMode::None},
-            &eval_setd_cpu_crit<false>) &&
+            {formulaoperator::foqset, StorageMode::CPU, FilterMode::None, SubsetMode::None},
+            &eval_set_cpu<false,false,false>) &&
         QuantifierFactory::instance().register_creator(
-            {formulaoperator::foqset, StorageMode::CPU, FilterMode::WithCriterion},
-            &eval_setd_cpu_crit<true>);
+            {formulaoperator::foqset, StorageMode::CPU, FilterMode::WithCriterion, SubsetMode::None},
+            &eval_set_cpu<true,false,false>) &&
+        QuantifierFactory::instance().register_creator(
+                {formulaoperator::foqset, StorageMode::CPU, FilterMode::None, SubsetMode::WithSubset},
+            &eval_set_cpu<false, true, false>) &&
+        QuantifierFactory::instance().register_creator(
+                {formulaoperator::foqset, StorageMode::CPU, FilterMode::WithCriterion, SubsetMode::WithSubset},
+            &eval_set_cpu<true, true, false>) &&
+
+        QuantifierFactory::instance().register_creator(
+            {formulaoperator::foqdupeset, StorageMode::CPU, FilterMode::None, SubsetMode::None},
+            &eval_set_cpu<false,false,true>) &&
+        QuantifierFactory::instance().register_creator(
+            {formulaoperator::foqdupeset, StorageMode::CPU, FilterMode::WithCriterion, SubsetMode::None},
+            &eval_set_cpu<true,false,true>) &&
+        QuantifierFactory::instance().register_creator(
+                {formulaoperator::foqdupeset, StorageMode::CPU, FilterMode::None, SubsetMode::WithSubset},
+            &eval_set_cpu<false, true, true>) &&
+        QuantifierFactory::instance().register_creator(
+                {formulaoperator::foqdupeset, StorageMode::CPU, FilterMode::WithCriterion, SubsetMode::WithSubset},
+            &eval_set_cpu<true, true, true>);
+
 
 } // namespace
 

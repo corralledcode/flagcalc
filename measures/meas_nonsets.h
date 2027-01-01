@@ -2776,6 +2776,53 @@ public:
     }
 };
 
+
+
+class Chiprimetally : public tally
+{
+public:
+    Chiprimetally( mrecords* recin ) : tally( recin, "Chiprimet", "Edge chromatic number of graph using back-tracking algorithm") {}
+    LONGINT takemeas( neighborstype* ns, const params& ps) override
+    {
+        graphtype* g = ns->g;
+        auto gedge = edgegraph(ns);
+        auto nsedge = neighborstype(gedge);
+        std::vector<std::vector<VERTEX_t>> graph = convertadjacencymatrix(&nsedge);
+        VERTEX_t c = nsedge.dim == 0 ? 0 : 1;
+
+        auto tmp = new BitGraphColoring(gedge->am->view.data, gedge->dim);
+        auto res = tmp->chromatic_number();
+        delete tmp;
+        return res;
+    }
+    LONGINT takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
+    {
+        neighborstype* ns = (*rec->nsptrs)[idx];
+        return takemeas(ns,ps);
+    }
+};
+
+class Chiprimegreedytally : public tally
+{
+public:
+    Chiprimegreedytally( mrecords* recin ) : tally( recin, "Chiprimegreedyt", "Edge chromatic number of graph using greedy algorithm") {}
+    LONGINT takemeas( neighborstype* ns, const params& ps) override
+    {
+        graphtype* g = ns->g;
+        auto gedge = edgegraph(ns);
+        auto nsedge = neighborstype(gedge);
+
+        auto [num_colors, vertex_colors] = greedy_bit_coloring(gedge->am->view.data, gedge->dim);
+        // vertex_colors[v] holds the 0-based color in [0, num_colors - 1]
+        return num_colors;
+    }
+    LONGINT takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
+    {
+        neighborstype* ns = (*rec->nsptrs)[idx];
+        return takemeas(ns,ps);
+    }
+};
+
 #else
 
 
@@ -2800,8 +2847,6 @@ public:
     }
 };
 
-#endif
-
 
 class Chiprimetally : public tally
 {
@@ -2815,6 +2860,8 @@ public:
         nsedge.computeneighborslist();
         std::vector<std::vector<VERTEX_t>> graph = convertadjacencymatrix(&nsedge);
         VERTEX_t c = nsedge.dim == 0 ? 0 : 1;
+
+
         while (!graphColoring(graph,c) && c < nsedge.dim)
             ++c;
         // auto res = graphColoring(convertadjacencymatrix(ns), g->dim);
@@ -2849,6 +2896,7 @@ public:
         return takemeas(ns,ps);
     }
 };
+#endif
 
 class Separatescrit : public crit
 // Diestel p. 11
@@ -3068,16 +3116,20 @@ public:
         auto vertices = static_cast<bool*>(malloc(g->dim * sizeof(bool)));
         memset (vertices, false, g->dim * sizeof(bool));
         while (!vitr.ended())
-            vertices[vitr.getnext().v.iv] = true;
+        {
+            const valms& v = vitr.getnext();
+            vertices[v.v.iv] = true;
+        }
         graphtype* gsub = new graphtype(g->dim);
-        memset (gsub->am, false, g->dim * g->dim * sizeof(bool));
+        // memset (gsub->am, false, g->dim * g->dim * sizeof(bool));
         while (!edgeitr.ended())
         {
-            valms e = edgeitr.getnext();
+            const valms& e = edgeitr.getnext();
             auto eitr = e.seti->getitrpos(false);
-            VERTEX_t v1 = eitr.getnext().v.iv;
-            VERTEX_t v2 = eitr.getnext().v.iv;
-            // delete eitr;
+            const valms& vv1 = eitr.getnext();
+            const valms& vv2 = eitr.getnext();
+            VERTEX_t v1 = static_cast<VERTEX_t>(vv1.v.iv);
+            VERTEX_t v2 = static_cast<VERTEX_t>(vv2.v.iv);
             if (vertices[v1] && vertices[v2]) // ... or (different functionality) add "&& g->adjacencymatrix[v1*g->dim + v2]"
             {
                 gsub->am->view.set_edge(v1,v2);
@@ -3086,7 +3138,7 @@ public:
         // delete vitr;
         // delete edgeitr;
         auto nssub = new neighborstype(gsub);
-        nssub->computeneighborslist();
+        // nssub->computeneighborslist();
         bool res = connectedsubsetcount(gsub,nssub,vertices,2) <= 1;
         free(vertices);
         delete gsub;

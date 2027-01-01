@@ -138,9 +138,8 @@ public:
             static const valms empty_val {};
             return empty_val; // or a default constructed VALMS_t
         }
-        if (computed)
-            return *totality[++pos];
-        compute();
+        if (!computed)
+            compute();
         return *totality[++pos];
     }
     virtual bool iselt( const valms& v ) const {
@@ -215,7 +214,49 @@ public:
     void reset() const { pos = -1; }
     size_t getsize() const { return parent->getsize(); }
 
+    virtual const valms& getnext()
+    {
+        if (!parent) {
+            std::cout << "Null parent in itrpos::getnext()\n";
+            return FALSE_VALMS;
+        }
 
+        ++pos;
+
+        // 1. Fast path: element is already materialized in parent->totality
+        if (pos >= 0 && static_cast<size_t>(pos) < parent->totality.size()) {
+            return *parent->totality[pos];
+        }
+
+        if (parent->computed) {
+            std::cout << "Indexing beyond computed setitr in itrpos::getnext()\n";
+            return FALSE_VALMS;
+        }
+
+        // 2. Lazy path: advance `parent` until `pos` is reached (signed comparison!)
+        const valms* out = nullptr;
+        if (pos <= parent->pos)
+            parent->reset();
+        while (parent->pos < pos && !parent->ended()) {
+            out = &parent->getnext();
+        }
+        // Prefer totality[pos] if parent populated it; otherwise return the last `out` from getnext()
+        if (pos >= 0 && static_cast<size_t>(pos) < parent->totality.size()) {
+            return *parent->totality[pos];
+        }
+        if (out) {
+            return *out;
+        }
+
+        std::cout << "Indexing beyond ended setitr in itrpos::getnext()\n";
+        return FALSE_VALMS;
+    }
+
+
+
+
+
+    /*
     virtual const valms& getnext()
     {
         pos++;
@@ -237,7 +278,7 @@ public:
         }
         std::cerr << "itrpos::getnext(): pos=" << pos << ", parent->pos=" << parent->pos << ", parent->ended()=" << parent->ended() << std::endl;
         return FALSE_VALMS;
-    }
+    }*/
 
     explicit itrpos(const setitr* p) : parent(p) {}
     // explicit itrpos(const std::shared_ptr<setitr>& parentin) : parent(raw_ptr(parentin)) {}

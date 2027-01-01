@@ -309,6 +309,8 @@ public:
         } else
             elts = nullptr;
         computed = false;
+        sz = length;
+        sizecomputed = true;
         reset();
     }
     setitrtuple(const VERTEX_t lengthin) : elts(nullptr)
@@ -572,6 +574,8 @@ public:
             }
         }
 
+        sz = owned_totality.size();
+        sizecomputed = true;
         computed = true;
         pos = -1;
     }

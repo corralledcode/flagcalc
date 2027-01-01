@@ -18,11 +18,13 @@
 
 enum class StorageMode { CPU, Threaded, CUDA };
 enum class FilterMode { None, WithCriterion };
+enum class SubsetMode { None, WithSubset };
 
 struct QuantifierKey {
     formulaoperator op;
     StorageMode storage;
     FilterMode filter;
+    SubsetMode subset;
 
     bool operator==(const QuantifierKey& other) const noexcept = default;
 };
@@ -32,7 +34,8 @@ struct QuantifierKeyHash {
         size_t h1 = std::hash<int>{}(static_cast<int>(k.op));
         size_t h2 = std::hash<int>{}(static_cast<int>(k.storage));
         size_t h3 = std::hash<int>{}(static_cast<int>(k.filter));
-        return h1 ^ (h2 << 1) ^ (h3 << 2);
+        size_t h4 = std::hash<int>{}(static_cast<int>(k.subset));
+        return h1 ^ (h2 << 1) ^ (h3 << 2) ^ (h4 << 3);
     }
 };
 
@@ -81,7 +84,8 @@ public:
         }
         std::cerr << "Unimplemented quantifier combination: op=" << static_cast<int>(key.op)
                   << ", storage=" << static_cast<int>(key.storage)
-                  << ", filter=" << static_cast<int>(key.filter) << "\n";
+                  << ", filter=" << static_cast<int>(key.filter)
+                    << ", subset=" << static_cast<int>(key.subset) << "\n";
         return &FALSE_VALMS;
     }
 

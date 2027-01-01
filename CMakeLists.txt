@@ -135,7 +135,6 @@ set(CORE_SOURCES
         features/feature_u.h
         features/feature_R.h
         features/feature_C.h
-        evaluate/eval_quantifiers1.cpp
         setitr/setitr.cpp
         setitr/setitr.cpp
         # ... other essential core files
@@ -149,6 +148,9 @@ if(NOT FLAGCALC_SANDBOX)
             measures/meas_sets1.h
             measures/meas_sets2.h
             measures/meas_graphs.h
+            evaluate/eval_quantifiers1.cpp
+            evaluate/eval_quantifiers2.cpp
+            evaluate/eval_quantifiers3.cpp
             #        cuda.cu
             #        cuda.cuh
             #        cudafn.cu

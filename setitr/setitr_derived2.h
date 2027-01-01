@@ -84,6 +84,7 @@ public:
 
     setitrpaths( graphtype* gin, neighborstype* nsin, VERTEX_t v1in, VERTEX_t v2in )
         : g{gin}, ns{nsin}, v1{v1in}, v2{v2in} {}
+    ~setitrpaths() {}
 
 
 };
@@ -126,12 +127,7 @@ public:
     setitrcyclesv( graphtype* gin, neighborstype* nsin, VERTEX_t vin )
         : g{gin}, ns{nsin}, v{vin} {
     }
-
-    ~setitrcyclesv()
-    {
-        // for (auto p : totality)
-            // delete p.seti;
-    }
+    ~setitrcyclesv() {}
 
 };
 
@@ -1229,6 +1225,8 @@ public:
                 a_[j] = cur_max;
             }
         }
+        // owned_totality.emplace_back(curr_val_);
+        // totality.push_back(&owned_totality.back());
 
         return curr_val_;
     }
@@ -1242,6 +1240,7 @@ public:
 
         reset();
         while (!ended()) {
+            // getnext();
             valms& slot = owned_totality.emplace_back(getnext());
             totality.push_back(&slot);
         }

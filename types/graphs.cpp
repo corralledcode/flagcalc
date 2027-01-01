@@ -97,6 +97,7 @@ bool neighbors::CPUcomputeneighborslist() {
     maxdegree = EMPTY_VERTEX;
     auto nondegrees = new VERTEX_t[dim];
     for (VERTEX_t n = 0; n < dim; ++n) {
+        degrees[n] = 0;
         for (VERTEX_t i = 0; i < dim; ++i) {
             if (g->am->view.get_edge(n,i)) {
                 neighborslist[n * dim + degrees[n]] = i;
@@ -116,14 +117,18 @@ bool neighbors::CPUcomputeneighborslist() {
     }
 #ifndef NDEBUG
 #ifdef SIMPLEGRAPHS
+#ifndef NDEBUG
     // also debatable, as it slows things down quite a lot
     for (VERTEX_t n = 0; n < dim; ++n) {
         if (degrees[n] + nondegrees[n] != dim-1) {
-            std::cout << "BUG in computeneighborslist\n";
+            std::cout << "BUG in computeneighborslist: degrees[" << n << "] + nondegrees[" << n << "] == "
+            << degrees[n] << " + " << nondegrees[n] << " == " << degrees[n] + nondegrees[n] << " != dim-1\n";
             osadjacencymatrix( std::cout, g);
             return false;
         }
     }
+#endif
+
 #endif
 #endif
 
@@ -4508,15 +4513,40 @@ bool ledgeconnectedfn( graphtype* g, neighborstype* ns, const VERTEX_t l ) {
 }
 
 
-void copygraph( graphtype* g1, graphtype* g2 ) {
-    if (g1->dim != g2->dim) {
+void copygraph(const graphtype* g1, graphtype* g2) {
+    if (!g1 || !g2 || g1->dim != g2->dim) {
         std::cout << "Mismatched dimensions in copygraph\n";
         return;
     }
-    for (VERTEX_t i = 0; i < g1->dim; ++i)
-        for (VERTEX_t j = i+1; j < g1->dim; ++j)
-            g2->am->view.write_edge(i,j,g1->am->view.get_edge(i,j));
+
+    const size_t dim = static_cast<size_t>(g1->dim);
+    if (dim == 0) {
+        return;
+    }
+
+    const auto& v1 = g1->am->view;
+    auto& v2 = g2->am->view;
+
+    const size_t wpr1 = v1.words_per_row;
+    const size_t wpr2 = v2.words_per_row;
+    const uint64_t* __restrict src = v1.data;
+    uint64_t* __restrict dst = v2.data;
+
+    if (wpr1 == wpr2) {
+        // Fast path: identical row stride -> single contiguous memory block copy
+        std::copy_n(src, dim * wpr1, dst);
+    } else {
+        // Fallback if row strides differ: copy row-by-row using the shared word width
+        const size_t copy_words = std::min(wpr1, wpr2);
+        for (size_t r = 0; r < dim; ++r) {
+            std::copy_n(src + r * wpr1, copy_words, dst + r * wpr2);
+            if (wpr2 > copy_words) {
+                std::fill_n(dst + r * wpr2 + copy_words, wpr2 - copy_words, 0ULL);
+            }
+        }
+    }
 }
+
 
 graphtype* findedgesgivenvertexset( graphtype* g, std::vector<VERTEX_t> vs)
 {
@@ -4597,6 +4627,7 @@ size_t pathsbetweenmin( graphtype* g, neighborstype* ns, VERTEX_t v1, VERTEX_t v
     return res;
 }
 
+/*
 void pathsbetweentuplesinternal( graphtype* g, neighborstype* ns, VERTEX_t v1, VERTEX_t v2, std::vector<VERTEX_t> existingpath, std::vector<std::vector<VERTEX_t>>& out )
 {
     if (v1 == v2)
@@ -4631,6 +4662,79 @@ void pathsbetweentuplesinternal( graphtype* g, neighborstype* ns, VERTEX_t v1, V
     }
     delete ns2;
     delete g2;
+}
+*/
+
+#include <bit>
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+void pathsbetweentuples_bits_rec(const uint64_t* __restrict adj,
+                                  size_t words_per_row,
+                                  VERTEX_t target,
+                                  VERTEX_t curr,
+                                  uint64_t* __restrict visited_bits,
+                                  std::vector<VERTEX_t>& existingpath,
+                                  std::vector<std::vector<VERTEX_t>>& out)
+{
+    if (curr == target) {
+        out.push_back(existingpath);
+        return;
+    }
+
+    const uint64_t* __restrict row = adj + static_cast<size_t>(curr) * words_per_row;
+
+    for (size_t w = 0; w < words_per_row; ++w) {
+        // Mask out already-visited vertices 64 at a time
+        uint64_t unvisited_neighbors = row[w] & ~visited_bits[w];
+        const size_t base = w << 6;
+
+        while (unvisited_neighbors != 0) {
+            const VERTEX_t next_v = static_cast<VERTEX_t>(base + std::countr_zero(unvisited_neighbors));
+            const uint64_t next_mask = 1ULL << (next_v & 63);
+
+            // Mark `next_v` visited and append to path
+            visited_bits[w] |= next_mask;
+            existingpath.push_back(next_v);
+
+            pathsbetweentuples_bits_rec(adj, words_per_row, target, next_v, visited_bits, existingpath, out);
+
+            // Backtrack: restore path and unmark `next_v`
+            existingpath.pop_back();
+            visited_bits[w] &= ~next_mask;
+
+            unvisited_neighbors &= (unvisited_neighbors - 1);
+        }
+    }
+}
+
+// Entry-point wrapper matching your existing signature (preserves reverse path order from v2 -> v1)
+void pathsbetweentuplesinternal(const graphtype* g,
+                                const neighborstype* /*ns*/,
+                                VERTEX_t v1,
+                                VERTEX_t v2,
+                                std::vector<VERTEX_t>& existingpath,
+                                std::vector<std::vector<VERTEX_t>>& out)
+{
+    if (!g || g->dim == 0) {
+        return;
+    }
+    if (v1 == v2) {
+        out.push_back(existingpath);
+        return;
+    }
+
+    const size_t words_per_row = g->am->view.words_per_row;
+    std::vector<uint64_t> visited_bits(words_per_row, 0ULL);
+
+    // Mark starting vertex `v2` (and any vertices already in `existingpath`) as visited
+    visited_bits[v2 >> 6] |= (1ULL << (v2 & 63));
+    for (VERTEX_t v : existingpath) {
+        visited_bits[v >> 6] |= (1ULL << (v & 63));
+    }
+
+    pathsbetweentuples_bits_rec(g->am->view.data, words_per_row, v1, v2, visited_bits.data(), existingpath, out);
 }
 
 
@@ -4788,6 +4892,98 @@ AUTCOUNT_t cyclesvcount( graphtype* g, neighborstype* ns, const VERTEX_t v1 )
     return res;
 }
 
+
+
+#include <bit>
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+namespace {
+    void cyclesvset_bits_rec(const uint64_t* __restrict adj,
+                             size_t words_per_row,
+                             VERTEX_t root_v,
+                             VERTEX_t first_neighbor,
+                             VERTEX_t curr,
+                             uint64_t* __restrict visited_bits,
+                             std::vector<VERTEX_t>& path,
+                             std::vector<std::vector<VERTEX_t>>& out)
+    {
+        const uint64_t* __restrict row = adj + static_cast<size_t>(curr) * words_per_row;
+        const uint64_t root_mask = 1ULL << (root_v & 63);
+
+        // Emit [root_v, first_neighbor, ..., curr] without repeating `root_v` at the end
+        if (path.size() >= 3 && first_neighbor < curr && (row[root_v >> 6] & root_mask) != 0) {
+            out.push_back(path);
+        }
+
+        // Extend simple path to unvisited neighbors
+        for (size_t w = 0; w < words_per_row; ++w) {
+            uint64_t unvisited_neighbors = row[w] & ~visited_bits[w];
+            const size_t base = w << 6;
+
+            while (unvisited_neighbors != 0) {
+                const VERTEX_t next_v = static_cast<VERTEX_t>(base + std::countr_zero(unvisited_neighbors));
+                const uint64_t next_mask = 1ULL << (next_v & 63);
+
+                visited_bits[w] |= next_mask;
+                path.push_back(next_v);
+
+                cyclesvset_bits_rec(adj, words_per_row, root_v, first_neighbor, next_v, visited_bits, path, out);
+
+                path.pop_back();
+                visited_bits[w] &= ~next_mask;
+
+                unvisited_neighbors &= (unvisited_neighbors - 1);
+            }
+        }
+    }
+
+
+} // namespace
+
+void cyclesvset(const graphtype* g, const neighborstype* /*ns*/, VERTEX_t v, std::vector<std::vector<VERTEX_t>>& out)
+{
+    if (!g || v >= g->dim) {
+        return;
+    }
+
+    const size_t words_per_row = g->am->view.words_per_row;
+    const uint64_t* __restrict adj = g->am->view.data;
+    const uint64_t* __restrict v_row = adj + static_cast<size_t>(v) * words_per_row;
+
+    std::vector<uint64_t> visited_bits(words_per_row, 0ULL);
+    visited_bits[v >> 6] |= (1ULL << (v & 63)); // Keep `v` marked visited so paths stay simple
+
+    std::vector<VERTEX_t> path;
+    path.reserve(g->dim);
+    path.push_back(v);
+
+    // Iterate over all neighbors `v1` of `v` via bitmask
+    for (size_t w = 0; w < words_per_row; ++w) {
+        uint64_t v_neighbors = v_row[w];
+        const size_t base = w << 6;
+
+        while (v_neighbors != 0) {
+            const VERTEX_t v1 = static_cast<VERTEX_t>(base + std::countr_zero(v_neighbors));
+            const uint64_t v1_mask = 1ULL << (v1 & 63);
+
+            visited_bits[w] |= v1_mask;
+            path.push_back(v1);
+
+            cyclesvset_bits_rec(adj, words_per_row, v, v1, v1, visited_bits.data(), path, out);
+
+            path.pop_back();
+            visited_bits[w] &= ~v1_mask;
+
+            v_neighbors &= (v_neighbors - 1);
+        }
+    }
+}
+
+
+
+/*
 void cyclesvset( graphtype* g, neighborstype* ns, VERTEX_t v, std::vector<std::vector<VERTEX_t>>& out )
 {
     auto g2 = new graphtype(g->dim);
@@ -4816,7 +5012,7 @@ void cyclesvset( graphtype* g, neighborstype* ns, VERTEX_t v, std::vector<std::v
         p.push_back(v);
 
     delete g2;
-}
+}*/
 
 void cyclesset( graphtype* g, neighborstype* ns, std::vector<std::vector<VERTEX_t>>& out )
 {

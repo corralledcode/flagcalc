@@ -79,3 +79,15 @@ PTH=${PTH:-'../bin'}
 
 # !!! huge memory overrun, but in new code this runs in a fraction of a second
 # $PTH/flagcalc -r 128 p=0.1 10000 -a s="kconnc(3)" -v i=minimal3.cfg vrunt
+
+# $PTH/flagcalc -r 24 p=0.5 1 -a e="BIGCUP (P IN Ps(V), st(P) == 2, P)" -v crit set allsets rt vrunt
+
+# $PTH/flagcalc -r 24 p=0.5 1 -a "e=BIGCAP (P IN Ps(V), st(P) == dimm - 1, P)" -v crit set allsets rt vrunt
+
+# $PTH/flagcalc -d f=abcd -a e="Setnpartitions(V,2)" all -v set allsets i=minimal3.cfg
+
+# $PTH/flagcalc -d f="-abcdefghijklmnopa" -a e="BIGCUPD (v IN V, Cyclesvs(v))" all -v set allsets i=minimal3.cfg
+
+# $PTH/flagcalc -r 6 7.5 100 -a z="Chiprimegreedyt - Chiprimet" all -v i=minimal3.cfg
+
+$PTH/flagcalc -d f=abcd -a "s=SET (s IN Setpartition(V), st(s) == 2, s) == Setnpartitions(V,2)" all -v set allsets i=minimal3.cfg

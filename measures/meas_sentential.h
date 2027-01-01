@@ -16,7 +16,7 @@ protected:
 public:
 
     size_t size;
-    std::shared_ptr<evalmformula> ef;
+    std::unique_ptr<evalmformula> ef;
     mrecords* rec;
     std::vector<formulaclass*> formulae;
     mutable namedparams nps;
@@ -73,14 +73,14 @@ public:
             }
 
 
-            // owned_totality.resize(static_cast<size_t>(pos) + 1);
+            owned_totality.resize(static_cast<size_t>(pos) + 1);
             totality.resize(static_cast<size_t>(pos) + 1);
 
-            totality[pos] = ef->eval(*formulae[pos], nps);
+            // totality[pos] = ef->eval(*formulae[pos], nps);
             // totality[pos] = &owned_totality[pos];
 
-            // owned_totality[pos] = *ef->eval(*formulae[pos], nps, threadnumber);
-            // totality[pos] = &owned_totality[pos];
+            owned_totality[pos] = *ef->eval(*formulae[pos], nps);
+            totality[pos] = &owned_totality[pos];
         }
 
         return *totality[pos];
@@ -89,7 +89,7 @@ public:
     setitrformulae( mrecords* recin, const WORKSPACEINDEX_t idxin, const std::vector<formulaclass*>& fcin, const namedparams& npsin,
         const THREADINDEX_t threadcountin)
         : formulae{fcin}, rec{recin}, nps{npsin}, threadcount{threadcountin}, idx{idxin},
-            ef{std::make_unique<evalmformula>(evalmformula(recin,idxin))}
+            ef{std::make_unique<evalmformula>(recin,idxin)}
     {
         t = mtset;
         ef->setthreadcountforeval(threadcount);
@@ -111,7 +111,7 @@ public:
     setitrformulae(const setitrformulae& other)
     : setitr(other), // Copies base class members (t, totality, pos, etc.)
       size(other.size),
-      ef(other.ef),
+      ef(std::make_unique<evalmformula>(*other.ef)),
       rec(other.rec),
       formulae(other.formulae),
       nps(other.nps),
@@ -140,7 +140,7 @@ public:
     }
 
     BOOL_t takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
-        auto ef = rec->boolrecs.alloc_emf(rec,idx);
+        evalmformula& ef = rec->boolrecs.alloc_emf(rec,idx);
         namedparams context {};
         int i = 0;
         for (auto n : ps)
@@ -180,7 +180,7 @@ public:
     }
 
     double takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
-        auto ef = rec->doublerecs.alloc_emf(rec,idx);
+        evalmformula& ef = rec->doublerecs.alloc_emf(rec,idx);
         namedparams context {};
         int i = 0;
         for (auto n : ps)
@@ -218,7 +218,7 @@ public:
     }
 
     LONGINT takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
-        auto ef = rec->intrecs.alloc_emf(rec,idx);
+        evalmformula& ef = rec->intrecs.alloc_emf(rec,idx);
         namedparams context {};
         int i = 0;
         for (auto n : ps)
@@ -255,7 +255,7 @@ public:
     }
 
     SETITR_ptr takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
-        auto ef = rec->setrecs.alloc_emf(rec,idx);
+        evalmformula& ef = rec->setrecs.alloc_emf(rec,idx);
         namedparams context {};
         int i = 0;
         for (auto n : ps)
@@ -303,12 +303,11 @@ public:
     }
 
     SETITR_ptr takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
-        auto ef = rec->tuplerecs.alloc_emf(rec,idx);
+        evalmformula& ef = rec->tuplerecs.alloc_emf(rec,idx);
         namedparams context {};
         int i = 0;
         for (auto n : ps)
             context.params.push_back({nps[i++].first,n});
-
 
         const valms *r = ef.eval(*fc, context);
         if (r->t == mtset || r->t == mttuple)
@@ -316,7 +315,7 @@ public:
             r->seti->compute();
             return r->seti;
         }
-        mtconverttoset(*r,out);
+        mtconverttotuple(*r,out);
         // return std::move(r.seti);
         // return r->seti;
         return out;    }
@@ -345,8 +344,8 @@ public:
     }
 
     std::string* takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
-        auto ef = rec->stringrecs.alloc_emf(rec,idx);
-        namedparams context {};
+        evalmformula& ef = rec->stringrecs.alloc_emf(rec,idx);
+            namedparams context {};
         int i = 0;
         for (auto n : ps)
             context.params.emplace_back(nps[i++].first,n);
@@ -384,7 +383,7 @@ public:
     }
 
     neighborstype* takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
-        auto ef = rec->graphrecs.alloc_emf(rec,idx);
+        evalmformula& ef = rec->graphrecs.alloc_emf(rec,idx);
         namedparams context {};
         int i = 0;
         for (auto n : ps)

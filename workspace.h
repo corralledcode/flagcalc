@@ -987,7 +987,7 @@ inline void osset( std::ostream& os, itrpos& itr, std::string pre, measuretype t
     bool newline;
     while (!e)
     {
-        valms v = itr.getnext();
+        const valms& v = itr.getnext();
         e = itr.ended();
         newline = false;
         switch (v.t)

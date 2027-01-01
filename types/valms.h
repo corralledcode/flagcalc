@@ -26,10 +26,12 @@ union vals
 
 struct valms
 {
+
     measuretype t = mtbool;
     vals v{};
     SETITR_ptr seti = nullptr;
     valms* uv = nullptr;
+    bool owns_seti = true;
 
     valms() = default;
     ~valms();

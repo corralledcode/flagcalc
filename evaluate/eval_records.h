@@ -419,7 +419,6 @@ class evalmformula : public evalformula
 protected:
     mutable std::deque<valms> eval_pool {};
 
-
     void quantifiermultipleadvance( formulaclass &fc, std::vector<itrpos*> &supersetpos, int &k, std::vector<std::pair<std::string,valms>> &context, std::vector<int> &i, std::vector<std::pair<int,int>> &a );
     int partitionforsort( std::vector<int> &arr, int start, int end, formulaclass* fc, namedparams& context, std::vector<valms>* v, const THREADINDEX_t threadnumber );
     void quickSort( std::vector<int> &arr, int start, int end, formulaclass* fc, namedparams& context, std::vector<valms>* v, const THREADINDEX_t threadnumber );
@@ -433,9 +432,10 @@ public:
     // }
 
 
-    valms& alloc_valms(measuretype type = measuretype::mtuncast) const {
+    valms& alloc_valms(measuretype type, bool owns_seti = true) const {
         valms& slot = eval_pool.emplace_back();
         slot.t = type;
+        slot.owns_seti = owns_seti;
         return slot;
     }
 
@@ -666,14 +666,14 @@ void thrrecords<T>::threadfetchpartial(WORKSPACEINDEX_t startidx, WORKSPACEINDEX
 
 class mrecords
 {
-    mutable std::vector<std::deque<valms>> eval_pool {};
     // mutable std::deque<evalmformula> evalformulae;
 public:
 
 
-    valms& alloc_valms(const WORKSPACEINDEX_t idxin, measuretype type = measuretype::mtuncast) const {
+    valms& alloc_valms(const WORKSPACEINDEX_t idxin, measuretype type, bool owns_seti = true) const {
         valms& slot = eval_pool[idxin].emplace_back();
         slot.t = type;
+        slot.owns_seti = owns_seti;
         return slot;
     }
 
@@ -733,6 +733,9 @@ public:
     // std::vector<evalmformula*> efv {};
     std::vector<std::vector<valms*>> literals {};
     std::vector<SETITR_ptr> duplicatedSmartPtr {};
+
+    mutable std::vector<std::deque<valms>> eval_pool {};
+
 
     // Helper to allocate a setitr and return a non-owning raw pointer
     template <typename T, typename... Args>
@@ -871,7 +874,7 @@ public:
         return m[i].second;
     }
 
-    void setsize(const int szin)
+    void setsize(const WORKSPACEINDEX_t szin)
     {
         sz = szin;
         boolrecs.setsize(sz);
@@ -882,6 +885,12 @@ public:
         stringrecs.setsize(sz);
         graphrecs.setsize(sz);
         uncastrecs.setsize(sz);
+        // for (auto& deque_slot : eval_pool) { // non-owning eval_pool. now handled with owns_seti
+            // for (valms& v : deque_slot) {
+                // v.seti = nullptr;
+            // }
+            // deque_slot.clear();
+        // }
         eval_pool.resize(sz);
         // efv.resize(sz);
         // for (WORKSPACEINDEX_t i = 0; i < sz; ++i)
@@ -900,7 +909,7 @@ public:
                 literals[i].resize(sz);
                 for (VERTEX_t j = 0; j < sz; ++j)
                 {
-                    literals[i][j] = &alloc_valms(mtbool);
+                    literals[i][j] = &alloc_valms(0,mtbool, false);
                     // literals[i][j]->t = mtbool; // a workaround to deciphering why there are gaps in iidx (search "resi->iidx =" for the source)
                     // that is, to alleviate concerns about cloning nested setitrs accidentally by random t=mtset etc
                 }
@@ -1036,19 +1045,20 @@ inline const valms* evalmformula::evalpslit( const int l, namedparams& context, 
 //        std::cout << "ps l == " << l << ", psin.size == " << psin.size() << ", tmpps.size() == " << tmpps.size() << std::endl;
 
     // std::vector<valms> converted_ps(tmpps.size());
-    for (VERTEX_t i = 0; i < tmpps.size(); ++i)
+
+    for (size_t i = 0; i < tmpps.size(); ++i)
     {
         if (!ps[i] || !tmpps[i].second) {
             continue;
         }
-        valms& vout = alloc_valms(tmpps[i].second->t);
+        valms& vout = alloc_valms(tmpps[i].second->t,false);
         // converted_ps[i].t = tmpps[i].second->t;
-        mtconverttype1(*ps[i], vout);
+        mtconverttype1(*ps[i],vout);
         // mtconverttype1(*ps[i], converted_ps[i]);
         // ps[i] = &converted_ps[i];
         ps[i] = &vout;
     }
-    valms& r = alloc_valms(a.t);
+    valms& r = alloc_valms(a.t, false);
     if (subgraph)
     {
         switch (r.t)

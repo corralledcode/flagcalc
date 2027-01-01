@@ -208,7 +208,7 @@ bool fast_sets_meet(const abstractsetitrint& a, const abstractsetitrint& b) noex
 
 ////////////////////
 
-bool fastboolsetops( const setitrint& setA, const setitrint& setB, const formulaoperator fo ) {
+bool fastboolsetops( const abstractsetitrint& setA, const abstractsetitrint& setB, const formulaoperator fo ) {
     switch (fo) {
     case formulaoperator::folte:
         return fast_is_subset( setA, setB );
@@ -337,8 +337,8 @@ bool slowtupleinitialsegment( const itrpos& tupleA, const itrpos& tupleB ) {
     while (!itrA.ended()) {
         if (itrB.ended())
             return false;
-        valms v = itrA.getnext();
-        valms w = itrB.getnext();
+        const valms& v = itrA.getnext();
+        const valms& w = itrB.getnext();
         if (!mtareequal( v, w ))
             return false;
     }
@@ -349,9 +349,9 @@ bool slowtuplemeet( itrpos& tupleA, itrpos& tupleB, const int n ) {
     tupleA.reset();
     tupleB.reset();
     while (!tupleA.ended()) {
-        auto a = tupleA.getnext();
+        const valms& a = tupleA.getnext();
         while (!tupleB.ended()) {
-            auto b = tupleB.getnext();
+            const valms& b = tupleB.getnext();
             if (mtareequal( a, b )) {
                 cnt++;
                 if (cnt >= n)
@@ -809,9 +809,13 @@ public:
         return out;
     }
     bool boolsetops( const formulaoperator fo ) override {
+        return fastboolsetops(*casts_aint[0],*casts_aint[1],fo);
+        /*
         bool b;
         switch (fo)
         {
+        case formulaoperator::foe:
+            return _equal(*casts_aint[0],*casts_aint[1]);
         case formulaoperator::folt:
             return fast_is_proper_subset(*casts_aint[0],*casts_aint[1]);
         case formulaoperator::folte:
@@ -831,7 +835,7 @@ public:
             break;
         default: b= false;
         }
-        return b;
+        return b; */
     }
     fastsetops( std::vector<const abstractsetitrint*> castsin )
     : abstractops(std::vector<const setitr*> (castsin.begin(),castsin.end())), casts_aint(castsin) {}

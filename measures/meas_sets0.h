@@ -140,6 +140,11 @@ public:
     }
     SETITR_ptr takemeas( const WORKSPACEINDEX_t idx, const params& ps) override
     {
+        if (ps[0]->t != mtset && ps[0]->t != mttuple)
+        {
+            std::cerr << "idxs called with non-set parameter\n";
+            return nullptr;
+        }
         auto itr = ps[0]->seti->getitrpos(false);
         if (itr.ended())
         {
@@ -147,14 +152,14 @@ public:
             return nullptr;
         }
 
-        valms& vout = rec->alloc_valms(idx,mtset);
-        vout.seti = raw_ptr(itr.getnext().seti);
-        for (VERTEX_t i = 0; i < ps[1]->v.iv && !itr.ended(); ++i)
+        const VERTEX_t steps = ps[1]->v.iv;
+        const valms* out = &itr.getnext();
+        for (VERTEX_t i = 0; i < steps && !itr.ended(); ++i)
         {
-            vout.seti = raw_ptr(itr.getnext().seti);
+            out = &itr.getnext();
         }
 
-        return vout.seti;
+        return out->seti;
     }
 };
 

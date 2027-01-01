@@ -266,6 +266,92 @@ struct FP {
     bool invert; // use non-neighbors if degree is more than half available
 };
 
+
+#ifdef BITPACKED
+
+#include <bit>
+#include <cstddef>
+#include <cstdint>
+#include <utility>
+#include <vector>
+
+inline graphtype* edgegraph(const neighborstype* ns)
+{
+    if (!ns || !ns->g) {
+        return new graphtype(0);
+    }
+
+    const VERTEX_t n = ns->dim;
+    const size_t wpr = ns->g->am->view.words_per_row;
+    const uint64_t* __restrict adj = ns->g->am->view.data;
+
+    // 1. Extract all undirected edges (i < j) directly from bit-packed rows
+    std::vector<std::pair<VERTEX_t, VERTEX_t>> edges;
+    edges.reserve(n * 2);
+
+    for (VERTEX_t i = 0; i + 1 < n; ++i) {
+        const uint64_t* __restrict row = adj + static_cast<size_t>(i) * wpr;
+        const size_t start_w = i >> 6;
+
+        for (size_t w = start_w; w < wpr; ++w) {
+            uint64_t word = row[w];
+            // Mask out bits <= i in the starting word so we only visit j > i
+            if (w == start_w) {
+                const unsigned shift = (i & 63) + 1;
+                word = (shift >= 64) ? 0ULL : (word & (~0ULL << shift));
+            }
+            const size_t base = w << 6;
+            while (word != 0) {
+                const VERTEX_t j = static_cast<VERTEX_t>(base + std::countr_zero(word));
+                if (j < n) {
+                    edges.emplace_back(i, j);
+                }
+                word &= (word - 1);
+            }
+        }
+    }
+
+    const VERTEX_t m = static_cast<VERTEX_t>(edges.size());
+    auto* gout = new graphtype(m);
+    if (m <= 1) {
+        return gout;
+    }
+
+    // 2. Group edge indices by incident vertex: every pair in `incident[v]` shares vertex `v`
+    std::vector<std::vector<VERTEX_t>> incident(n);
+    for (VERTEX_t e = 0; e < m; ++e) {
+        incident[edges[e].first].push_back(e);
+        incident[edges[e].second].push_back(e);
+    }
+
+    // 3. Connect only edge pairs that actually share an endpoint (zero false writes!)
+    uint64_t* __restrict out_adj = gout->am->view.data;
+    const size_t out_wpr = gout->am->view.words_per_row;
+
+    for (VERTEX_t v = 0; v < n; ++v) {
+        const auto& inc = incident[v];
+        const size_t deg = inc.size();
+        for (size_t a = 0; a + 1 < deg; ++a) {
+            const VERTEX_t e1 = inc[a];
+            uint64_t* __restrict row1 = out_adj + static_cast<size_t>(e1) * out_wpr;
+            const size_t e1_w = e1 >> 6;
+            const uint64_t e1_bit = 1ULL << (e1 & 63);
+
+            for (size_t b = a + 1; b < deg; ++b) {
+                const VERTEX_t e2 = inc[b];
+                // Set both symmetric bits (e1, e2) and (e2, e1) directly
+                row1[e2 >> 6] |= (1ULL << (e2 & 63));
+                out_adj[static_cast<size_t>(e2) * out_wpr + e1_w] |= e1_bit;
+            }
+        }
+    }
+
+    return gout;
+}
+
+
+#else
+
 inline graphtype* edgegraph( neighborstype* ns )
 {
 
@@ -288,6 +374,7 @@ inline graphtype* edgegraph( neighborstype* ns )
     }
     return gout;
 }
+#endif
 
 inline std::vector<std::pair<VERTEX_t,VERTEX_t>> graphedges( graphtype* g ) {
     std::vector<std::pair<VERTEX_t,VERTEX_t>> edges {};
@@ -427,7 +514,7 @@ void shortpathbetweentuple( const graphtype* g, const neighborstype* ns, const V
 
 AUTCOUNT_t cyclesvcount( graphtype* g, neighborstype* ns, VERTEX_t v1 );
 
-void cyclesvset( graphtype* g, neighborstype* ns, VERTEX_t v, std::vector<std::vector<VERTEX_t>>& out );
+void cyclesvset( const graphtype* g, const neighborstype* ns, VERTEX_t v, std::vector<std::vector<VERTEX_t>>& out );
 
 graphtype* findedgesgivenvertexset( graphtype* g, std::vector<VERTEX_t> vs);
 
@@ -445,7 +532,7 @@ AUTCOUNT_t cyclescount( graphtype* g, neighborstype* ns );
 
 std::vector<std::vector<VERTEX_t>> walks( const graphtype* g, const neighborstype* ns, const AUTCOUNT_t n, const VERTEX_t a, const VERTEX_t b );
 
-void copygraph( graphtype* g1, graphtype* g2 );
+void copygraph( const graphtype* g1, graphtype* g2 );
 
 std::vector<std::vector<VERTEX_t>> getpermutations( const VERTEX_t i );
 

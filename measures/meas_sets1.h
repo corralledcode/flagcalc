@@ -978,9 +978,11 @@ public:
     {
         neighborstype* ns = (*rec->nsptrs)[idx];
         auto g = ns->g;
-        valms& v = rec->alloc_valms(idx,mtset);
-        v.seti = make_setitr<setitrpaths>(g,ns,ps[0]->v.iv,ps[1]->v.iv);
-        return v.seti;
+        // valms& v = rec->alloc_valms(idx,mtset);
+        // v.seti = make_setitr<setitrpaths>(g,ns,ps[0]->v.iv,ps[1]->v.iv);
+        // return v.seti;
+        return make_setitr<setitrpaths>(g,ns,ps[0]->v.iv,ps[1]->v.iv);
+
     }
 
     Pathsset( mrecords* recin ) : set(recin,"Pathss", "Paths between two vertices set (ordered)")
