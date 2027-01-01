@@ -674,10 +674,10 @@ public:
 class edgecnttally : public tally {
 public:
     LONGINT takemeas( neighborstype* ns, const params& ps ) override {
-        return edgecnt(ns->g);
+        return static_cast<long long int>(edgecnt(ns->g));
     }
     LONGINT takemeas( const WORKSPACEINDEX_t idx, const params& ps ) override {
-        return edgecnt((*rec->gptrs)[idx]);
+        return static_cast<long long int>(edgecnt((*rec->gptrs)[idx]));
     }
     edgecnttally(mrecords* recin) : tally( recin, "edgecm", "Graph's edge count") {}
 };
@@ -2177,26 +2177,22 @@ public:
     BOOL_t takemeas(neighborstype* ns, const params& ps) override
     {
         graphtype* g = ns->g;
-//        if (ps.size() == 2 && (ps[0]->t == mtset || ps[0]->t == mttuple) && (ps[1]->t == mtset || ps[1]->t == mttuple) ) {
-            auto s1 = ps[0]->seti->getitrpos(false);
-            auto s2 = ps[1]->seti->getitrpos(false);
-            bool res = false;
-            while (!s1.ended() && !res)
+        auto s1 = ps[0]->seti->getitrpos(false);
+        auto s2 = ps[1]->seti->getitrpos(false);
+        BOOL_t res = false;
+        while (!s1.ended() && !res)
+        {
+            const valms& vv1 = s1.getnext();
+            VERTEX_t v1 = vv1.v.iv;
+            while (!s2.ended() && !res)
             {
-                VERTEX_t v1 = s1.getnext().v.iv;
-                while (!s2.ended() && !res)
-                {
-                    VERTEX_t v2 = s2.getnext().v.iv;
-                    res = res || g->am->view.get_edge(v1,v2);
-                }
-                s2.reset();
+                const valms& vv2 = s2.getnext();
+                VERTEX_t v2 = vv2.v.iv;
+                res = res || g->am->view.get_edge(v1,v2);
             }
-            // delete s1;
-            // delete s2;
-            return res;
-//        }
-//        std::cout << "Wrong number or types of parameters passed to Nssc\n";
-//        return false;
+            s2.reset();
+        }
+        return res;
     }
     BOOL_t takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {

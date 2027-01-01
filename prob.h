@@ -583,7 +583,13 @@ public:
             }
             // If the generated graph is simple, convert it to an adjacency list and return
             if (is_simple) {
-                memset(gptr->am,0,sizeof(bool)*n*n);
+                const size_t dim = static_cast<size_t>(gptr->dim);
+                const size_t wpr = gptr->am->view.words_per_row;
+
+                // 1. Zero the bit-packed buffer (`dim * words_per_row` 64-bit words)
+                if (dim > 0 && gptr->am->view.data) {
+                    std::fill_n(gptr->am->view.data, dim * wpr, 0ULL);
+                }
                 for (const auto& edge : unique_edges) {
                     gptr->am->view.set_edge(edge.u, edge.v);
                 }

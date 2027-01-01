@@ -415,7 +415,20 @@ struct formulavalue {
 };
 
 class formulaclass {
+protected:
+    mutable std::deque<valms> eval_pool {};
 public:
+    valms& alloc_valms(measuretype type, bool owns_ptrs = true) const {
+        valms& slot = eval_pool.emplace_back();
+        slot.t = type;
+        slot.owns_ptrs = owns_ptrs;
+        return slot;
+    }
+
+    void clear_pool() const {
+        eval_pool.clear();
+    }
+
     std::vector<qclass*> boundvariables {};
     formulaclass* criterion {};
     formulaclass* cntforquota {}; // for foqanyn and foqexistsnunique

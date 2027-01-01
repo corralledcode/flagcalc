@@ -31,7 +31,7 @@ struct valms
     vals v{};
     SETITR_ptr seti = nullptr;
     valms* uv = nullptr;
-    bool owns_seti = true;
+    bool owns_ptrs = true;
 
     valms() = default;
     ~valms();

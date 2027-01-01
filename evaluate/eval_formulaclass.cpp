@@ -1694,7 +1694,7 @@ const valms* evalmformula::evalinternal( formulaclass& fc, namedparams& context,
                 newres.seti = make_setitr<setitrformulae>(rec, idx, fc.v.ss.elts, context,threadcountforeval ); // doesn't compute in time, that is, misses variables in a quantifier
                 return std::move(&newres);
             case mtstring:
-                newres.v.rv = fc.v.v.v.rv;
+                newres.v.rv = fc.v.v.v.rv ? new std::string(*fc.v.v.v.rv) : nullptr;
                 return &newres;
             case mtgraph:
                 newres.v.nsv = fc.v.v.v.nsv;
@@ -1724,7 +1724,8 @@ const valms* evalmformula::evalinternal( formulaclass& fc, namedparams& context,
         {
             const valms* v;
             bool iterderef = false;
-            valms& res = alloc_valms(mtdiscrete);
+            valms& res = alloc_valms(mtdiscrete,false);
+            const valms* resptr;
             if (fc.fcright)
             {
                 v = evalinternal(*fc.fcright,context,threadnumber);
@@ -1744,6 +1745,8 @@ const valms* evalmformula::evalinternal( formulaclass& fc, namedparams& context,
                 auto idx = evalinternal(*fc.fcleft,context,threadnumber);
                 LONGINT idxv = 0;
                 switch (idx->t) {
+                case mtdiscrete: idxv = idx->v.iv;
+                    break;
                 case mtbool: idxv = idx->v.bv ? 1 : 0;
                     break;
                 case mtcontinuous:
@@ -1752,7 +1755,7 @@ const valms* evalmformula::evalinternal( formulaclass& fc, namedparams& context,
                 }
                 if (!pos.ended())
                     while (i++ <= idxv && !pos.ended())
-                        res = pos.getnext();
+                        resptr = &pos.getnext();
                 else {
                     std::cerr << "Dereferencing beyond end of set, index == " << i << "\n";
                     res.v.iv = 0;
@@ -1766,6 +1769,7 @@ const valms* evalmformula::evalinternal( formulaclass& fc, namedparams& context,
                 // if (res.t == mtset || res.t == mttuple)
                 // res.seti->// incusecount();
             }
+            res = *resptr;
             return &res;
         }
     case formulaoperator::fovariable:
@@ -5798,6 +5802,7 @@ formulaclass* parseformulainternal(
             std::string tok2 = tok.substr(1,tok.size()-2);
             fv.v.v.rv = new std::string(tok2);
             fv.v.t = mtstring;
+            fv.v.owns_ptrs = false; // hack, ought to be more memory mindful
             fv.ss.elts.clear();
             return fccombine(fv,nullptr,nullptr,formulaoperator::foconstant);
         }

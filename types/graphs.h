@@ -238,13 +238,9 @@ public:
             maxdegree=0;
             return;
         }
-        //dim = g->dim;
         maxdegree = 0;
         if (computeneighbors && dim < COMPUTENEIGHBORSCUTOFF)
         {
-            neighborslist = (VERTEX_t*)calloc(dim * dim, sizeof(VERTEX_t));
-            nonneighborslist = (VERTEX_t*)calloc(dim * dim, sizeof(VERTEX_t));
-            degrees = (VERTEX_t*)calloc(dim,sizeof(VERTEX_t) );
             computeneighborslist();
         }
     }
@@ -546,7 +542,7 @@ void connectedpartition(graphtype *g, neighborstype *ns, std::vector<BOOL_t*>& o
 
 void CUDAconnectedpartition( const graphtype* g, const neighborstype* ns, std::vector<bool*>& outv );
 
-graphtype* graphcomplement( const graphtype* g, const neighborstype* ns );
+void graphcomplement(const graphtype* src_g, graphtype* dst_g);
 
 
 #endif //GRAPHS_H

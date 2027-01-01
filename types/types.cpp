@@ -671,7 +671,6 @@ void mtconverttograph( const valms& vin, neighborstype*& vout )
 
             int dim = vertices.size();
             auto g = new graphtype(dim);
-            memset(g->am,false,dim*dim*sizeof(bool));
             for (VERTEX_t i = 0; i < vertexindices.size(); ++i)
                 for (VERTEX_t j = i+1; j < vertexindices.size(); ++j) {
                     if (tempedges[i] == j || tempedges[j] == i)

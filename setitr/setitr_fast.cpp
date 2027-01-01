@@ -662,6 +662,9 @@ public:
                 if (sz <= cutoff && cutoff != INT_MAX) break;
             }
             break;
+        case formulaoperator::fosetminus:
+            sz = (casts_aint)[0]->sz_parentset;
+            break;
             /*
         case formulaoperator::fosymmdiff:
                 */
@@ -771,7 +774,7 @@ public:
         }
             case formulaoperator::fosetxor: { // Plural XOR (elements in an odd number of sets);
 
-                auto out = make_setitr<abstractsetitrint>(sz);
+                out = make_setitr<abstractsetitrint>(sz);
                 uint64_t* __restrict dst = out->data();
 
                 for (const abstractsetitrint* c : casts_aint) {
@@ -785,7 +788,7 @@ public:
             }
         case formulaoperator::fosetminus:
             {
-                auto out = make_setitr<abstractsetitrint>(sz);
+                out = make_setitr<abstractsetitrint>(sz);
                 uint64_t* __restrict dst = out->data();
 
                 if (casts_aint.empty()) break;

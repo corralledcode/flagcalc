@@ -342,30 +342,92 @@ public:
 };
 
 
+
 class nEset : public set
 {
 public:
     // graphtype* ginv;
 
+
+    SETITR_ptr takemeas(neighborstype* ns, const params& ps) override
+    {
+        const auto* g = ns->g;
+        const size_t dim = static_cast<size_t>(g->dim);
+        auto itr = make_setitr<setitr2dwrapper>(g->dim);
+
+        if (dim == 0) {
+            return itr;
+        }
+
+        const size_t src_wpr = g->am->view.words_per_row;
+        const size_t dst_wpr = (dim + 63) / 64;
+        const uint64_t* __restrict src = g->am->view.data;
+        uint64_t* __restrict dst = itr->data();
+
+        const unsigned rem = dim & 63;
+        const uint64_t last_word_mask = (rem == 0) ? ~0ULL : ((1ULL << rem) - 1);
+        const size_t valid_wpr = std::min(src_wpr, dst_wpr);
+
+        // Rows 0 .. dim - 2: zero lower triangle [0, u], invert upper triangle [u + 1, dim - 1]
+        for (size_t u = 0; u + 1 < dim; ++u) {
+            const uint64_t* __restrict srow = src + u * src_wpr;
+            uint64_t* __restrict drow = dst + u * dst_wpr;
+
+            const size_t start_col  = u + 1;
+            const size_t start_word = start_col >> 6;
+            const unsigned start_bit = start_col & 63;
+            const uint64_t upper_mask = ~0ULL << start_bit; // Clears diagonal (u, u) and all bits < u
+
+            // 1. Zero words strictly in the lower triangle without reading `srow`
+            for (size_t w = 0; w < start_word; ++w) {
+                drow[w] = 0ULL;
+            }
+
+            // 2. Invert upper-triangle words
+            for (size_t w = start_word; w < valid_wpr; ++w) {
+                uint64_t word = ~srow[w];
+                if (w == start_word) {
+                    word &= upper_mask;
+                }
+                if (w + 1 == dst_wpr) {
+                    word &= last_word_mask;
+                }
+                drow[w] = word;
+            }
+
+            // 3. Zero any remaining words if dst_wpr > src_wpr
+            for (size_t w = valid_wpr; w < dst_wpr; ++w) {
+                drow[w] = 0ULL;
+            }
+        }
+
+        // Final row (u = dim - 1) has no upper-triangle neighbors -> all zeros
+        std::fill_n(dst + (dim - 1) * dst_wpr, dst_wpr, 0ULL);
+
+        itr->invalidate();
+        return itr;
+    }
+
+
+
+/*
     SETITR_ptr takemeas(neighborstype* ns, const params& ps ) override
     {
         auto g = ns->g;
         auto ginv = new graphtype(g->dim);
-        for (VERTEX_t i = 0; i < g->dim; ++i)
-        {
-            for (VERTEX_t j = i+1; j < g->dim; ++j)
-            {
-                bool val = !g->am->view.get_edge(i,j);
-                ginv->am->view.write_edge(i,j,val);
-            }
+        graphcomplement(g, ginv);
+
+        const VERTEX_t dim = g->dim;
+        const size_t nw = g->am->view.words_per_row * dim;
+
+        auto itr = make_setitr<setitr2dwrapper>( g->dim);
+        if (nw > 0) {
+            std::memcpy(itr->data(), ginv->am->view.data, nw * sizeof(uint64_t));
         }
-        // ginv->adjacencymatrix[(g->dim-1)*g->dim + g->dim-1] = false;
-        // auto itr = new setitredges(ginv);
-        auto itr = make_setitr<setitr2dwrapper>( ginv->am->view.data, g->dim);
         delete ginv;
         return itr;
     }
-
+*/
     SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps ) override
     {
         auto ns = (*rec->nsptrs)[idx];
@@ -690,8 +752,13 @@ public:
 
 
 inline neighborstype* pathsubgraphaddedges( graphtype* gout, std::vector<VERTEX_t> vv) {
-    auto dim = gout->dim;
-    memset(gout->am,false,dim*dim*sizeof(bool));
+    const size_t dim = static_cast<size_t>(gout->dim);
+    const size_t wpr = gout->am->view.words_per_row;
+
+    // 1. Zero the bit-packed buffer (`dim * words_per_row` 64-bit words)
+    if (dim > 0 && gout->am->view.data) {
+        std::fill_n(gout->am->view.data, dim * wpr, 0ULL);
+    }
     for (VERTEX_t i = 0; i+1 < dim; ++i)
     {
         gout->am->view.set_edge(i,i+1);
@@ -704,7 +771,12 @@ inline void inducedsubgraphedges( graphtype& g, std::vector<VERTEX_t> vv, const 
     auto dimg = g.dim;
     if (dim == 0)
         return;
-    memset(gout->am,false,dim*dim*sizeof(bool));
+    const size_t wpr = gout->am->view.words_per_row;
+
+    // 1. Zero the bit-packed buffer (`dim * words_per_row` 64-bit words)
+    if (dim > 0 && gout->am->view.data) {
+        std::fill_n(gout->am->view.data, dim * wpr, 0ULL);
+    }
     for (VERTEX_t i = 0; i+1 < dim; ++i)
         for (VERTEX_t j = i+1; j < dim; ++j)
         {
@@ -799,7 +871,12 @@ inline void subgraphvertices( const graphtype& g, const std::vector<valms>& vv,
 inline void subgraphedges( const graphtype& g, const std::vector<VERTEX_t>& vmap, std::vector<std::pair<VERTEX_t,VERTEX_t>>& eout, const graphtype* gout) {
     auto dim = gout->dim;
     auto dimg = g.dim;
-    memset(gout->am,false,dim*dim*sizeof(bool));
+    const size_t wpr = gout->am->view.words_per_row;
+
+    // 1. Zero the bit-packed buffer (`dim * words_per_row` 64-bit words)
+    if (dim > 0 && gout->am->view.data) {
+        std::fill_n(gout->am->view.data, dim * wpr, 0ULL);
+    }
     std::vector<VERTEX_t> vinv;
     vinv.resize(dimg);
     for (VERTEX_t i = 0; i < vmap.size(); ++i)

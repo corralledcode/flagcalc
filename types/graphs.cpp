@@ -72,6 +72,9 @@
 #include <vector>
 #include <string>
 #include <sstream>
+#include <cstddef>
+#include <cstdint>
+
 
 
 #include "../mathfn.h"
@@ -95,6 +98,12 @@ bool neighbors::computeneighborslist()
 }
 bool neighbors::CPUcomputeneighborslist() {
     maxdegree = EMPTY_VERTEX;
+    free(neighborslist);
+    free(nonneighborslist);
+    free(degrees);
+    neighborslist = (VERTEX_t*)calloc(dim * dim, sizeof(VERTEX_t));
+    nonneighborslist = (VERTEX_t*)calloc(dim * dim, sizeof(VERTEX_t));
+    degrees = (VERTEX_t*)calloc(dim,sizeof(VERTEX_t) );
     auto nondegrees = new VERTEX_t[dim];
     for (VERTEX_t n = 0; n < dim; ++n) {
         degrees[n] = 0;
@@ -1510,7 +1519,7 @@ std::vector<graphmorphism>* enumisomorphisms( neighborstype* ns1, neighborstype*
 
 EDGE_t edgecnt( const graphtype* g ) {
     EDGE_t res = 0;
-    for (VERTEX_t n = 0; n < g->dim-1; ++n) {
+    for (VERTEX_t n = 0; n+1 < g->dim; ++n) {
         for (VERTEX_t i = n+1; i < g->dim; ++i) {
             if (g->am->view.get_edge(n,i)) {
                 res++;
@@ -2486,13 +2495,17 @@ void partitionintoncomponents( const VERTEX_t size, const VERTEX_t n, std::vecto
                 max = max < sequence[j] ? sequence[j] : max;
                 if (elts[j]) {
                     subsets[j] = i;
-                    count = count > i ? count : i;
+                    count = count != EMPTY_VERTEX && count > i ? count : i;
                 }
             }
 
         }
         delete[] elts;
-        if (++count == n)
+        if (count == EMPTY_VERTEX)
+            count = 0;
+        else
+            ++count;
+        if (count == n)
             partitions.push_back(subsets);
         else
             delete[] subsets;
@@ -5293,6 +5306,46 @@ void connectedpartition(graphtype *g, neighborstype *ns, std::vector<BOOL_t*>& o
     }
 }
 
+#ifdef BITPACKED
+
+
+void graphcomplement(const graphtype* src_g, graphtype* dst_g)
+{
+    if (!src_g || !dst_g || src_g->dim != dst_g->dim) {
+        return;
+    }
+
+    const size_t dim = static_cast<size_t>(src_g->dim);
+    if (dim == 0) {
+        return;
+    }
+
+    const size_t wpr = src_g->am->view.words_per_row;
+    const uint64_t* __restrict src = src_g->am->view.data;
+    uint64_t* __restrict dst = dst_g->am->view.data;
+
+    // Mask for valid bits in the final 64-bit word of each row
+    const unsigned rem = dim & 63;
+    const uint64_t last_word_mask = (rem == 0) ? ~0ULL : ((1ULL << rem) - 1);
+
+    for (size_t u = 0; u < dim; ++u) {
+        const uint64_t* __restrict srow = src + u * wpr;
+        uint64_t* __restrict drow = dst + u * wpr;
+
+        // 1. Invert full 64-bit words
+        for (size_t w = 0; w + 1 < wpr; ++w) {
+            drow[w] = ~srow[w];
+        }
+
+        // 2. Invert final word and mask off unused padding bits >= dim
+        drow[wpr - 1] = (~srow[wpr - 1]) & last_word_mask;
+
+        // 3. Clear diagonal bit (u, u) so complement has no self-loops
+        drow[u >> 6] &= ~(1ULL << (u & 63));
+    }
+}
+#else
+
 graphtype* graphcomplement( const graphtype* g, const neighborstype* ns )
 {
     auto res = new graphtype(g->dim);
@@ -5307,3 +5360,5 @@ graphtype* graphcomplement( const graphtype* g, const neighborstype* ns )
     }
     return res;
 }
+
+#endif

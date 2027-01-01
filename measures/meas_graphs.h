@@ -150,7 +150,6 @@ public:
             mtconverttostring(Upos.getnext(),vlabel);
             gout->vertexlabels[i++] = *vlabel;
         }
-        memset(gout->am,false,dim*dim*sizeof(bool));
         delete vlabel;
         VERTEX_t v1, v2;
         auto vout1 = new std::string;
@@ -191,7 +190,7 @@ public:
         delete vout2;
         // delete Upos;
         // delete Fpos;
-        neighborstype* out = new neighborstype(gout);
+        auto out = new neighborstype(gout);
         return out;
     }
     GraphonVEgmeas( mrecords* recin ) : gmeas(recin,"GraphonVEg", "graph on given vertices and edges")
@@ -349,7 +348,6 @@ public:
     {
         auto dim = ps[0]->v.iv;
         auto g = new graphtype(dim);
-        memset(g->am,false,dim*dim*sizeof(bool));
         auto out = new neighbors(g);
         return out;
     }
@@ -378,7 +376,6 @@ public:
             dim = 3;
         }
         auto g = new graphtype(dim);
-        memset(g->am,false,dim*dim*sizeof(bool));
         for (VERTEX_t i = 0; i+1 < dim; ++i)
         {
             g->am->view.set_edge(i,i+1);
@@ -419,7 +416,6 @@ public:
             dim += psize;
         }
         auto g = new graphtype(dim);
-        memset(g->am,false,dim*dim*sizeof(bool));
         for (VERTEX_t i = 0; i < vv.size(); ++i)
             for (VERTEX_t j = i+1; j < vv.size(); ++j)
                 for (auto v1 : vv[i])
@@ -451,14 +447,14 @@ class Complementgmeas : public gmeas
 public:
     neighborstype* takemeas(neighborstype* ns, const params& ps ) override
     {
-        auto gcomplement = graphcomplement(ns->g,ns);
-        auto res = new neighborstype(gcomplement);
-        return res;
     }
     neighborstype* takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
     {
         auto ns = (*rec->nsptrs)[idx];
-        return this->takemeas(ns,ps);
+        valms& ginv = rec->alloc_valms(idx, mtgraph);
+        ginv.v.nsv->g = new graphtype(ns->g->dim);
+        graphcomplement(ns->g,ginv.v.nsv->g);
+        return ginv.v.nsv;
     }
     Complementgmeas( mrecords* recin ) : gmeas(recin, "Complementg", "Complement of a graph") {}
 };

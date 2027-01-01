@@ -435,7 +435,7 @@ public:
     valms& alloc_valms(measuretype type, bool owns_seti = true) const {
         valms& slot = eval_pool.emplace_back();
         slot.t = type;
-        slot.owns_seti = owns_seti;
+        slot.owns_ptrs = owns_seti;
         return slot;
     }
 
@@ -673,7 +673,7 @@ public:
     valms& alloc_valms(const WORKSPACEINDEX_t idxin, measuretype type, bool owns_seti = true) const {
         valms& slot = eval_pool[idxin].emplace_back();
         slot.t = type;
-        slot.owns_seti = owns_seti;
+        slot.owns_ptrs = owns_seti;
         return slot;
     }
 

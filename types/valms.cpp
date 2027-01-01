@@ -12,7 +12,8 @@
 valms::valms(const valms& other)
     : t(other.t), v(other.v),
       seti(other.seti && (other.t == mtset || other.t == mttuple) ? other.seti->clone() : nullptr), // or nullptr if seti shouldn't be cloned
-      uv(other.uv) {}
+      uv(other.uv),
+      owns_ptrs(other.owns_ptrs)  {};
 
 valms& valms::operator=(const valms& other)
 {
@@ -21,6 +22,7 @@ valms& valms::operator=(const valms& other)
         v = other.v;
         seti = other.seti && (other.t == mtset || other.t == mttuple) ? other.seti->clone() : nullptr; // or nullptr
         uv = other.uv;
+        owns_ptrs = other.owns_ptrs;
     }
     return *this;
 }
@@ -36,23 +38,32 @@ void valms::clear() noexcept
     switch (t) {
         case mtset:
         case mttuple:
-            if (owns_seti && seti)
+            if (owns_ptrs && seti)
             {
                 delete seti;
                 seti = nullptr;
             }
             break;
-        case mtstring:
+    case mtstring:
+        if (owns_ptrs && v.rv)
+        {
             delete v.rv;
             v.rv = nullptr;
+        }
             break;
-        case mtgraph:
-            delete v.nsv;
-            v.nsv = nullptr;
+    case mtgraph:
+            if (owns_ptrs && v.nsv)
+            {
+                delete v.nsv;
+                v.nsv = nullptr;
+            }
             break;
-        case mtuncast:
+    case mtuncast:
+        if (owns_ptrs && uv)
+        {
             delete uv;
             uv = nullptr;
+        }
             break;
         default:
             break;
