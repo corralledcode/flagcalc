@@ -2909,15 +2909,20 @@ public:
         auto C = static_cast<bool*>(malloc(g->dim * sizeof(bool)));
         memset (C, false, g->dim * sizeof(bool));
         while (!itrC.ended())
-            C[itrC.getnext().v.iv] = true;;
+        {
+            const valms& n = itrC.getnext();
+            C[n.v.iv] = true;;
+        }
         // delete itrC;
         bool res = true;
         while (!itrA.ended() && res)
         {
-            VERTEX_t v1 = itrA.getnext().v.iv;
+            const valms& vv1 = itrA.getnext();
+            VERTEX_t v1 = vv1.v.iv;
             while (!itrB.ended() && res)
             {
-                VERTEX_t v2 = itrB.getnext().v.iv;
+                const valms& vv2 = itrB.getnext();
+                VERTEX_t v2 = vv2.v.iv;
                 std::vector<std::vector<VERTEX_t>> out {};
                 pathsbetweentuples( g, ns, v1, v2, out );
                 for (auto p : out)

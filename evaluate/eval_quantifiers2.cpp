@@ -14,7 +14,7 @@ const valms* eval_sum_cpu(evalmformula& emf,
                              namedparams& context,
                              THREADINDEX_t threadnumber)
 {
-    valms& res = emf.alloc_valms(mtcontinuous);
+    valms& res = emf.alloc_valms(threadnumber,mtcontinuous);
     res.v.dv = 0;
     while (!qm.ended())
     {
@@ -43,7 +43,7 @@ const valms* eval_product_cpu(evalmformula& emf,
                              namedparams& context,
                              THREADINDEX_t threadnumber)
 {
-    valms& res = emf.alloc_valms(mtcontinuous);
+    valms& res = emf.alloc_valms(threadnumber,mtcontinuous);
     res.v.dv = 1;
     while (!qm.ended())
     {
@@ -72,7 +72,7 @@ const valms* eval_min_cpu(evalmformula& emf,
                              namedparams& context,
                              THREADINDEX_t threadnumber)
 {
-    valms& res = emf.alloc_valms(mtcontinuous);
+    valms& res = emf.alloc_valms(threadnumber,mtcontinuous);
     double min = std::numeric_limits<double>::infinity();
     while (!qm.ended())
     {
@@ -86,7 +86,6 @@ const valms* eval_min_cpu(evalmformula& emf,
             }
         }
         auto v = emf.evalinternal(*fc.fcright, context,threadnumber);
-        double out;
         mtconverttocontinuous(*v,res.v.dv);
         if (min == std::numeric_limits<double>::infinity() || min == -std::numeric_limits<double>::infinity())
             min = res.v.dv;
@@ -94,6 +93,7 @@ const valms* eval_min_cpu(evalmformula& emf,
             min = res.v.dv < min ? res.v.dv : min;
         qm.multipleadvance();
     }
+    res.v.dv = min;
     return &res;
 }
 
@@ -104,7 +104,7 @@ const valms* eval_max_cpu(evalmformula& emf,
                              namedparams& context,
                              THREADINDEX_t threadnumber)
 {
-    valms& res = emf.alloc_valms(mtcontinuous);
+    valms& res = emf.alloc_valms(threadnumber,mtcontinuous);
     double max = -std::numeric_limits<double>::infinity();
     while (!qm.ended())
     {
@@ -123,9 +123,10 @@ const valms* eval_max_cpu(evalmformula& emf,
         if (max == -std::numeric_limits<double>::infinity() || max == std::numeric_limits<double>::infinity())
             max = res.v.dv;
         else
-            max = res.v.dv < max ? res.v.dv : max;
+            max = res.v.dv > max ? res.v.dv : max;
         qm.multipleadvance();
     }
+    res.v.dv = max;
     return &res;
 }
 
@@ -136,7 +137,7 @@ const valms* eval_range_cpu(evalmformula& emf,
                              namedparams& context,
                              THREADINDEX_t threadnumber)
 {
-    valms& res = emf.alloc_valms(mtcontinuous);
+    valms& res = emf.alloc_valms(threadnumber,mtcontinuous);
     double max = -std::numeric_limits<double>::infinity();
     double min = std::numeric_limits<double>::infinity();
     while (!qm.ended())
@@ -174,7 +175,7 @@ const valms* eval_average_cpu(evalmformula& emf,
                              namedparams& context,
                              THREADINDEX_t threadnumber)
 {
-    valms& res = emf.alloc_valms(mtcontinuous);
+    valms& res = emf.alloc_valms(threadnumber,mtcontinuous);
     res.v.dv = 0;
     size_t count = 0;
     while (!qm.ended())
@@ -206,7 +207,7 @@ const valms* eval_tally_cpu(evalmformula& emf,
                              namedparams& context,
                              THREADINDEX_t threadnumber)
 {
-    valms& res = emf.alloc_valms(mtdiscrete);
+    valms& res = emf.alloc_valms(threadnumber,mtdiscrete);
     res.v.iv = 0;
     while (!qm.ended())
     {
@@ -235,7 +236,7 @@ const valms* eval_count_cpu(evalmformula& emf,
                              namedparams& context,
                              THREADINDEX_t threadnumber)
 {
-    valms& res = emf.alloc_valms(mtdiscrete);
+    valms& res = emf.alloc_valms(threadnumber,mtdiscrete);
     res.v.iv = 0;
     while (!qm.ended())
     {

@@ -36,7 +36,7 @@ const valms* eval_anyn_cpu(evalmformula& emf,
     {
         return &FALSE_VALMS;
     }
-    valms& newres = emf.alloc_valms(res->t);
+    valms& newres = emf.alloc_valms(threadnumber,res->t);
     idealizeset(tot,newres);
     return &newres;
 }

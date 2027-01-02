@@ -1067,9 +1067,9 @@ void evalmformula::threadevalcriterion(formulaclass* fc, formulaclass* criterion
         *res = *this->evalinternal(*fc, *context,threadnumber);
 }
 
-void evalmformula::threadeval(formulaclass* fc, namedparams* context, valms* res, const THREADINDEX_t threadnumber)
+void evalmformula::threadeval(formulaclass* fc, namedparams& context, valms* res, const THREADINDEX_t threadnumber)
 {
-    *res = *this->evalinternal(*fc, *context, threadnumber);
+    *res = *this->evalinternal(*fc, context, threadnumber);
 }
 
 void evalmformula::partitionmerge( formulaclass* fc, namedparams* context, WORKSPACEINDEX_t contextidxA, WORKSPACEINDEX_t  contextidxB,
@@ -1125,7 +1125,7 @@ void quantifiermanager::prepwork()
             const valms* v = emf->evalinternal(*fc.fcright->boundvariables[j]->superset, context,threadnumber);
             if (v->t == mtdiscrete || v->t == mtcontinuous)
             { // treat an integer n as NN(n) (i.e. as the set of all natural numbers strictly less than n, including zero)
-                valms& w = emf->alloc_valms(mtset);
+                valms& w = emf->alloc_valms(threadnumber,mtset);
                 if (v->t == mtcontinuous)
                     w.v.iv = static_cast<long long int>(v->v.dv);
                 else
@@ -1257,9 +1257,33 @@ void quantifiermanager::cleanup()
     context.params.resize(originalcontextsize);
 }
 
-void quantifiermanager::threadsafeadvance(WORKSPACEINDEX_t& pos, std::vector<valms>& ress, const THREADINDEX_t tc)
+void quantifiermanager::threadsafeadvance(WORKSPACEINDEX_t& pos, std::vector<valms*>& ress, const THREADINDEX_t tc)
 {
     pos = 0;
+
+/*
+    std::vector<namedparams> contexts(tc);
+std::vector<std::vector<valms>> context_storage(tc); // Owns deep copies for each thread
+
+while (pos < tc && k < supersetpos.size()) {
+    contexts[pos] = context;
+    context_storage[pos].resize(context.size());
+
+    for (size_t idx = 0; idx < context.size(); ++idx) {
+        if (context[idx].second) {
+            // Deep-copies the current valms (cloning `seti` while `curr_val_` is valid!)
+            context_storage[pos][idx] = *context[idx].second;
+            contexts[pos][idx].second = &context_storage[pos][idx];
+        }
+    }
+
+    multipleadvance();
+    ++pos;
+}
+*/
+
+
+
     std::vector<namedparams> contexts {};
     contexts.resize(tc);
     while (pos < tc && k < supersetpos.size())
@@ -1271,47 +1295,76 @@ void quantifiermanager::threadsafeadvance(WORKSPACEINDEX_t& pos, std::vector<val
     }
 
 
-    std::vector<std::future<void>> t;
-    t.resize(pos);
+
+
+
+    std::vector<std::future<void>> t(pos);
     ress.resize(pos);
-    for (size_t m = 0; m < pos; ++m)
-        t[m] = std::async(&evalmformula::threadeval,emf,fc.fcright,&contexts[m],&ress[m],m);
-    for (int m = 0; m < pos ; ++m)
+
+    for (size_t m = 0; m < pos; ++m) {
+        ress[m] = &emf->alloc_valms(m, mtuncast); // Non-null slot in thread `m`'s pool
+        t[m] = std::async(std::launch::async, [&, m]() {
+            emf->threadeval(fc.fcright, contexts[m], ress[m], m);
+        });
+    }
+
+
+    // for (size_t m = 0; m < pos; ++m) {
+        // t[m] = std::async(std::launch::async,
+                          // &evalmformula::threadeval,
+                          // emf,
+                          // fc.fcright,
+                          // std::ref(contexts[m]), // Passes namedparams& without copying or rvalue binding failure
+                          // std::ref(ress[m]),     // Also wrap ress[m] if threadeval takes it by non-const reference!
+                          // m);
+    // }
+
+    for (size_t m = 0; m < pos; ++m) {
         t[m].get();
+    }
+
 }
 
-void quantifiermanager::threadsafeadvancewithcriterion(WORKSPACEINDEX_t& pos, std::vector<bool>& c, std::vector<valms*>& ress, const THREADINDEX_t tc)
+void quantifiermanager::threadsafeadvancewithcriterion(WORKSPACEINDEX_t& pos,
+                                                     std::vector<uint8_t>& c,
+                                                     std::vector<valms*>& ress,
+                                                     const THREADINDEX_t tc)
 {
     pos = 0;
-    std::vector<namedparams> contexts {};
-    contexts.resize(tc);
-    while (pos < tc && k < supersetpos.size())
-    {
+    std::vector<namedparams> contexts(tc);
+    while (pos < tc && k < supersetpos.size()) {
         contexts[pos] = context;
         multipleadvance();
-        pos++;
+        ++pos;
     }
-    std::vector<std::future<void>> t;
-    t.resize(pos);
+
+    if (pos == 0) {
+        ress.clear();
+        c.clear();
+        return;
+    }
+
+    emf->init_eval_pools(tc);
+    std::vector<std::future<void>> t(pos);
     ress.resize(pos);
-    c.resize(pos);
-    std::vector<valms> cress;
-    cress.resize(pos);
-    for (WORKSPACEINDEX_t m = 0; m < pos; ++m)
-        t[m] = std::async(&evalmformula::threadeval,emf,criterion,&contexts[m],&cress[m],m);
-    for (WORKSPACEINDEX_t m = 0; m < pos; ++m)
+    c.assign(pos, 0);
+    std::vector<valms> cress(pos);
+
+    for (WORKSPACEINDEX_t m = 0; m < pos; ++m) {
+        ress[m] = &emf->alloc_valms(m,mtuncast); // Non-null slot in thread `m`'s pool
+        t[m] = std::async(std::launch::async, [&, m]() {
+            emf->threadeval(criterion, contexts[m], &cress[m], m);
+            if (cress[m].v.bv) {
+                c[m] = 1;
+                emf->threadeval(fc.fcright, contexts[m], ress[m], m);
+            }
+        });
+    }
+    for (WORKSPACEINDEX_t m = 0; m < pos; ++m) {
         t[m].get();
-    for (WORKSPACEINDEX_t m = 0; m < pos; ++m)
-        if (cress[m].v.bv)
-        {
-            t[m] = std::async(&evalmformula::threadeval,emf,fc.fcright,&contexts[m],*&ress[m],m);
-            c[m] = true;
-        } else
-            c[m] = false;
-    for (int m = 0; m < pos ; ++m)
-        if (cress[m].v.bv)
-            t[m].get();
+    }
 }
+
 
 quantifiermanager::quantifiermanager( evalmformula* emfin, formulaclass& fcin, namedparams& contextin, const THREADINDEX_t threadnumberin ) : emf{emfin}, fc{fcin}, context{contextin},
     threadnumber{threadnumberin} {}
@@ -1680,7 +1733,7 @@ const valms* evalmformula::evalinternal( formulaclass& fc, namedparams& context,
     switch (fc.fo) {
     case formulaoperator::foconstant:
         {
-            valms& newres = alloc_valms(fc.v.v.t);
+            valms& newres = alloc_valms(threadnumber,fc.v.v.t);
             switch (fc.v.v.t)
             {
             case mtbool: newres.v.bv = fc.v.v.v.bv;
@@ -1715,7 +1768,7 @@ const valms* evalmformula::evalinternal( formulaclass& fc, namedparams& context,
                 mtconverttocontinuous(*a,r);
                 ps.push_back(r);
             }
-            valms& res = alloc_valms(mtcontinuous);
+            valms& res = alloc_valms(threadnumber,mtcontinuous);
             res.v.dv = fn(ps);
             return &res;
     }
@@ -1724,7 +1777,7 @@ const valms* evalmformula::evalinternal( formulaclass& fc, namedparams& context,
         {
             const valms* v;
             bool iterderef = false;
-            valms& res = alloc_valms(mtdiscrete,false);
+            valms& res = alloc_valms(threadnumber,mtdiscrete,false);
             const valms* resptr;
             if (fc.fcright)
             {
@@ -1797,7 +1850,7 @@ const valms* evalmformula::evalinternal( formulaclass& fc, namedparams& context,
 
     case (formulaoperator::foelt):
         {
-            valms& newres = alloc_valms(mtbool);
+            valms& newres = alloc_valms(threadnumber,mtbool);
             const valms* set = evalinternal(*fc.fcright,context, threadnumber );
             const valms* itm = evalinternal( *fc.fcleft,context, threadnumber);
 
@@ -1821,7 +1874,7 @@ const valms* evalmformula::evalinternal( formulaclass& fc, namedparams& context,
         {
             const valms* set1 = evalinternal(*fc.fcleft, context, threadnumber );
             const valms* set2 = evalinternal( *fc.fcright, context, threadnumber );
-            valms& newres = alloc_valms(mtset);
+            valms& newres = alloc_valms(threadnumber,mtset);
             if (set2->t == mtset || set2->t == mttuple)
                 switch (set1->t) {
                 case mtset: {
@@ -4571,7 +4624,7 @@ const valms* evalmformula::evalinternal( formulaclass& fc, namedparams& context,
         return b ? &TRUE_VALMS : &FALSE_VALMS;
     }
 
-    valms& newres = alloc_valms(resright->t);
+    valms& newres = alloc_valms(threadnumber,resright->t);
     switch(resleft->t) {
         case mtbool:
             switch (resright->t)

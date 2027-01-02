@@ -42,18 +42,18 @@ const valms* eval_setops_cpu(evalmformula& emf,
                              namedparams& context,
                              THREADINDEX_t threadnumber)
 {
-    size_t i = 0;
-    setitrsubset* subset = nullptr;
+    // size_t i = 0;
+    // setitrsubset* subset = nullptr;
     if constexpr (Extracted)
     {
         if (qm.supersetpos.size() > 1)
             std::cerr << "supersetpos.size() > 1 not implemented yet" << std::endl;
-        subset = make_setitr<setitrsubset>(qm.supersetpos[0].parent);
+        // subset = make_setitr<setitrsubset>(qm.supersetpos[0].parent);
     }
 
     std::vector<const setitr*> composite {};
     bool first = true;
-    valms& res = emf.alloc_valms(mtset);
+    valms& res = emf.alloc_valms(threadnumber,mtset);
     while (!qm.ended())
     {
         if constexpr (HasCriterion)
@@ -62,17 +62,17 @@ const valms* eval_setops_cpu(evalmformula& emf,
             if (!crit_val || !to_mtbool(*crit_val).v.bv)
             {
                 qm.multipleadvance();
-                i++;
+                // i++;
                 continue;
             }
         }
-        if constexpr (Extracted)
-        {
-            subset->set(i);
-            qm.multipleadvance();
-            i++;
-            continue;
-        }
+        // if constexpr (Extracted)
+        // {
+            // subset->set(i);
+            // qm.multipleadvance();
+            // i++;
+            // continue;
+        // }
         const valms* rhs = emf.evalinternal(*fc.fcright, context, threadnumber);
         if (first)
         {
@@ -86,6 +86,7 @@ const valms* eval_setops_cpu(evalmformula& emf,
 
         qm.multipleadvance();
     }
+
     std::unique_ptr<abstractops> abstractops;
     if (res.t == mtset)
         abstractops = getsetops(composite);
@@ -122,7 +123,7 @@ const valms* eval_tuple_cpu(evalmformula& emf,
 
         qm.multipleadvance();
     }
-    valms& newres = emf.alloc_valms(mttuple);
+    valms& newres = emf.alloc_valms(threadnumber,mttuple);
     idealizeset(tot,newres);
 
     return &newres;

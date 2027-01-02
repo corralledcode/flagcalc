@@ -8,6 +8,121 @@
 #include "meas_sets0.h"
 #include "setitr/setitr_derived2.h"
 
+
+
+
+#include <algorithm>
+#include <cstddef>
+#include <iostream>
+#include <numeric>
+#include <vector>
+
+class Permset : public set
+{
+private:
+    static size_t compute_factorial(size_t n) noexcept {
+        size_t res = 1;
+        for (size_t i = 2; i <= n; ++i) {
+            res *= i;
+        }
+        return res;
+    }
+
+public:
+    SETITR_ptr takemeas(const WORKSPACEINDEX_t idx, const params& ps) override
+    {
+        if (ps.size() != 1 || !ps[0] || !ps[0]->seti) {
+            std::cerr << "Error in Permset::takemeas\n";
+            exit(1);
+        }
+
+        // 1. Collect & deduplicate input set elements once
+        auto itr = ps[0]->seti->getitrpos(false);
+        std::vector<const valms*> elems;
+        elems.reserve(ps[0]->seti->getsize());
+
+        bool allint = true;
+        while (!itr.ended()) {
+            const valms& item = itr.getnext();
+            bool dup = false;
+            for (const valms* existing : elems) {
+                if (mtareequalgenerous(*existing, item)) {
+                    dup = true;
+                    break;
+                }
+            }
+            if (!dup) {
+                elems.push_back(&item);
+                allint = allint && (item.t == mtdiscrete);
+            }
+        }
+
+        const size_t n = elems.size();
+        if (n == 0) {
+            // 1 empty permutation tuple: { () }
+            std::vector<valms> single_empty(1);
+            single_empty[0].t = mttuple;
+            single_empty[0].seti = make_setitr<setitr>();
+            return make_setitr<setitr>(std::move(single_empty));
+        }
+
+        const size_t total_perms = compute_factorial(n);
+        std::vector<valms> totalitylocal;
+        totalitylocal.reserve(total_perms); // Pre-reserve exact n! capacity -> zero reallocations!
+
+        if (allint) {
+            // Fast integer path: sort values directly and permute a single `std::vector<EDGE_t>` in place
+            std::vector<EDGE_t> current_perm(n);
+            for (size_t i = 0; i < n; ++i) {
+                current_perm[i] = static_cast<EDGE_t>(elems[i]->v.iv);
+            }
+            std::sort(current_perm.begin(), current_perm.end());
+
+            do {
+                auto slice = std::make_unique<EDGE_t[]>(n);
+                std::copy_n(current_perm.data(), n, slice.get());
+
+                valms& slot = totalitylocal.emplace_back();
+                slot.t = mttuple;
+                slot.seti = make_setitr<setitrtuple<EDGE_t>>(n, std::move(slice));
+            } while (std::next_permutation(current_perm.begin(), current_perm.end()));
+        } else {
+            // General element path: permute indices [0 .. n - 1] in place
+            std::vector<size_t> perm_idx(n);
+            std::iota(perm_idx.begin(), perm_idx.end(), 0);
+
+            do {
+                std::vector<valms> tuple_elems;
+                tuple_elems.reserve(n);
+                for (size_t i = 0; i < n; ++i) {
+                    tuple_elems.push_back(*elems[perm_idx[i]]);
+                }
+
+                valms& slot = totalitylocal.emplace_back();
+                slot.t = mttuple;
+                slot.seti = make_setitr<setitr>(std::move(tuple_elems));
+            } while (std::next_permutation(perm_idx.begin(), perm_idx.end()));
+        }
+
+        return make_setitr<setitr>(std::move(totalitylocal));
+    }
+
+    SETITR_ptr takemeas(neighborstype* ns, const params& ps) override
+    {
+        return this->takemeas(EMPTY_WORKSPACEINDEX, ps);
+    }
+
+    Permset(mrecords* recin) : set(recin, "Perms", "Set of permutation tuples")
+    {
+        nps.add_parameter(mtset, "set");
+        bindnamedparams();
+    }
+};
+
+
+
+
+/*
 class Permset : public set
 {
 public:
@@ -86,7 +201,7 @@ public:
         bindnamedparams();
     }
 };
-
+*/
 
 class nWalksvset : public set
 {
@@ -549,12 +664,12 @@ public:
         {
             // if (f.size() <= idx)
                 // f.resize(idx+1);
-            int size = ps[0]->v.iv;
+            LONGINT size = ps[0]->v.iv;
             // f[idx] = new setitrint(size-1);
             // return f[idx];
             SETITR_ptr f;
             if (size > 0)
-                f = make_setitr<setitrint>(size);
+                f = make_setitr<setitrint>(size,true);
             else
                 f = make_setitr<setitrint>(0);
             return f;
@@ -1011,11 +1126,11 @@ class TupletoSet : public set
             {
                 if (!s->computed)
                     s->compute();
-                std::vector<valms> totality {};
+                std::vector<const valms*> totality {};
                 auto r = s->getitrpos(false);
                 while (!r.ended())
                 {
-                    totality.push_back(r.getnext());
+                    totality.push_back(&r.getnext());
                 }
                 auto res = make_setitr<setitr>(totality);
                 // delete r;

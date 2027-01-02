@@ -614,9 +614,9 @@ public:
 
     void cleanup();
 
-    void threadsafeadvance(WORKSPACEINDEX_t& pos, std::vector<valms>& ress, const THREADINDEX_t tc);
+    void threadsafeadvance(WORKSPACEINDEX_t& pos, std::vector<valms*>& ress, const THREADINDEX_t tc);
 
-    void threadsafeadvancewithcriterion(WORKSPACEINDEX_t& pos, std::vector<bool>& c, std::vector<valms*>& ress, const THREADINDEX_t tc);
+    void threadsafeadvancewithcriterion(WORKSPACEINDEX_t& pos, std::vector<uint8_t>& c, std::vector<valms*>& ress, const THREADINDEX_t tc);
     quantifiermanager( evalmformula* emfin, formulaclass& fcin, namedparams& contextin, const THREADINDEX_t threadnumberin );
 
     virtual ~quantifiermanager();

@@ -137,6 +137,7 @@ set(CORE_SOURCES
         features/feature_C.h
         setitr/setitr.cpp
         setitr/setitr.cpp
+        evaluate/eval_quantifiers4.cpp
         # ... other essential core files
 )
 

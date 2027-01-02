@@ -763,6 +763,7 @@ bool mtareequal( const valms& vin, const valms& win ) { // initially overloaded 
         return false;
     switch (vin.t) {
         case mtbool:
+            return vin.v.bv == win.v.bv;
         case mtdiscrete:
             return vin.v.iv == win.v.iv;
         case mtcontinuous:

@@ -52,11 +52,11 @@ void valms::clear() noexcept
         }
             break;
     case mtgraph:
-            if (owns_ptrs && v.nsv)
-            {
-                delete v.nsv;
-                v.nsv = nullptr;
-            }
+            // if (owns_ptrs && v.nsv)
+            // {
+                // delete v.nsv;
+                // v.nsv = nullptr;
+            // }
             break;
     case mtuncast:
         if (owns_ptrs && uv)

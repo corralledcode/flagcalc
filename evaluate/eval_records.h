@@ -416,8 +416,51 @@ public:
 
 class evalmformula : public evalformula
 {
+private:
+    struct alignas(64) ThreadValmsPool {
+        std::deque<valms> pool {};
+    };
+
+    mutable std::vector<ThreadValmsPool> eval_pools {1}; // Default 1 pool so thread 0 works out of the box
+
+public:
+    void init_eval_pools(size_t max_threads) const {
+        const size_t needed = (max_threads > 0) ? max_threads : 1;
+        if (eval_pools.size() < needed) {
+            eval_pools.resize(needed);
+        }
+    }
+
+    valms& alloc_valms(THREADINDEX_t threadnumber, measuretype type, bool owns_ptrs = true) const {
+        assert(static_cast<size_t>(threadnumber) < eval_pools.size()
+               && "threadnumber out of bounds; call init_eval_pools(tc) before spawning threads");
+        valms& slot = eval_pools[threadnumber].pool.emplace_back();
+        slot.t = type;
+        slot.owns_ptrs = owns_ptrs;
+        return slot;
+    }
+
+    // Convenience overload for single-threaded callers
+    valms& alloc_valms(measuretype type, bool owns_ptrs = true) const {
+        return alloc_valms(0, type, owns_ptrs);
+    }
+
+    void clear_pool(THREADINDEX_t threadnumber) const {
+        if (static_cast<size_t>(threadnumber) < eval_pools.size()) {
+            eval_pools[threadnumber].pool.clear();
+        }
+    }
+
+    void clear_all_pools() const {
+        for (auto& entry : eval_pools) {
+            entry.pool.clear();
+        }
+    }
+
+
+
 protected:
-    mutable std::deque<valms> eval_pool {};
+    // mutable std::deque<valms> eval_pool {};
 
     void quantifiermultipleadvance( formulaclass &fc, std::vector<itrpos*> &supersetpos, int &k, std::vector<std::pair<std::string,valms>> &context, std::vector<int> &i, std::vector<std::pair<int,int>> &a );
     int partitionforsort( std::vector<int> &arr, int start, int end, formulaclass* fc, namedparams& context, std::vector<valms>* v, const THREADINDEX_t threadnumber );
@@ -432,16 +475,16 @@ public:
     // }
 
 
-    valms& alloc_valms(measuretype type, bool owns_seti = true) const {
-        valms& slot = eval_pool.emplace_back();
-        slot.t = type;
-        slot.owns_ptrs = owns_seti;
-        return slot;
-    }
+    // valms& alloc_valms(measuretype type, bool owns_seti = true) const {
+        // valms& slot = eval_pool.emplace_back();
+        // slot.t = type;
+        // slot.owns_ptrs = owns_seti;
+        // return slot;
+    // }
 
-    void clear_pool() const {
-        eval_pool.clear();
-    }
+    // void clear_pool() const {
+        // eval_pool.clear();
+    // }
 
     WORKSPACEINDEX_t idx = EMPTY_WORKSPACEINDEX;
     neighborstype* ns {};
@@ -453,7 +496,7 @@ public:
     const valms* eval( formulaclass& fc, namedparams& context, const THREADINDEX_t threadnumber = 0) override;
     const valms* evalinternal( formulaclass& fc, namedparams& context, const THREADINDEX_t threadnumber );
     void threadevalcriterion(formulaclass* fc, formulaclass* criterion, namedparams* context, bool* c, valms* res, const THREADINDEX_t threadnumber);
-    void threadeval(formulaclass* fc, namedparams* context, valms* res, const THREADINDEX_t threadnumber);
+    void threadeval(formulaclass* fc, namedparams& context, valms* res, const THREADINDEX_t threadnumber);
     void partitionmerge( formulaclass* fc, namedparams* context, WORKSPACEINDEX_t contextidxA, WORKSPACEINDEX_t contextidxB,
         std::vector<std::vector<valms>>* v1, std::vector<std::vector<valms>>* v2, std::vector<std::pair<VERTEX_t,VERTEX_t>>* a, const THREADINDEX_t threadnumber );
 #ifdef FLAGCALC_CUDA
@@ -1000,6 +1043,8 @@ inline THREADINDEX_t evalmformula::setthreadcountforeval( const THREADINDEX_t in
             }
         }
     }
+    // clear_all_pools();
+    init_eval_pools(threadcountforeval);
     return in;
 }
 
@@ -1051,14 +1096,14 @@ inline const valms* evalmformula::evalpslit( const int l, namedparams& context, 
         if (!ps[i] || !tmpps[i].second) {
             continue;
         }
-        valms& vout = alloc_valms(tmpps[i].second->t,false);
+        valms& vout = alloc_valms(threadnumber,tmpps[i].second->t,false);
         // converted_ps[i].t = tmpps[i].second->t;
         mtconverttype1(*ps[i],vout);
         // mtconverttype1(*ps[i], converted_ps[i]);
         // ps[i] = &converted_ps[i];
         ps[i] = &vout;
     }
-    valms& r = alloc_valms(a.t, false);
+    valms& r = alloc_valms(threadnumber,a.t, false);
     if (subgraph)
     {
         switch (r.t)

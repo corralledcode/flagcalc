@@ -41,7 +41,7 @@ const valms* eval_set_cpu(evalmformula& emf,
 {
     if constexpr (Extracted && !HasCriterion)
     {
-        valms& newres = emf.alloc_valms(mtset);
+        valms& newres = emf.alloc_valms(threadnumber,mtset);
         newres.seti = qm.supersetpos[0].parent->clone();
         return &newres;
     }
@@ -89,7 +89,7 @@ const valms* eval_set_cpu(evalmformula& emf,
 
         qm.multipleadvance();
     }
-    valms& newres = emf.alloc_valms(mtset);
+    valms& newres = emf.alloc_valms(threadnumber,mtset);
     if constexpr (!Extracted)
         idealizeset(tot,newres);
     else
